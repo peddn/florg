@@ -1,12 +1,14 @@
 <script setup>
-// The lesson blocks of a learning group, one card per month.
+// The lesson blocks of a learning group, one card per month. Choosing a
+// block emits it.
 import { computed } from 'vue'
 
-import { formatDayMonth, formatMonth, periodRange } from '../format'
+import { formatDayMonth, formatMonth, hintLabel, periodRange } from '../format'
 
 const props = defineProps({
   blocks: { type: Array, required: true },
 })
+const emit = defineEmits(['choose'])
 
 const months = computed(() => {
   const months = []
@@ -39,16 +41,47 @@ const months = computed(() => {
         <span class="text-slate-500 tabular-nums">{{ month.lessons }} Std.</span>
       </h3>
       <ul class="divide-y divide-slate-100 text-sm">
-        <li
-          v-for="block in month.blocks"
-          :key="block.id"
-          class="grid grid-cols-[6rem_1fr_auto] gap-2 px-4 py-1.5"
-        >
-          <span class="tabular-nums">{{ formatDayMonth(block.date) }}</span>
-          <span class="text-slate-600">{{ periodRange(block) }}</span>
-          <span v-if="block.cycle_week" class="font-medium text-slate-500">
-            {{ block.cycle_week === 1 ? 'A' : 'B' }}
-          </span>
+        <li v-for="block in month.blocks" :key="block.id">
+          <button
+            type="button"
+            class="grid w-full grid-cols-[6rem_1fr_auto] gap-x-2 px-4 py-1.5 text-left hover:bg-slate-50"
+            @click="emit('choose', block)"
+          >
+            <span
+              class="tabular-nums"
+              :class="{ 'text-slate-500 line-through': block.status === 'cancelled' }"
+            >
+              {{ formatDayMonth(block.date) }}
+            </span>
+            <span
+              class="text-slate-600"
+              :class="{ 'line-through': block.status === 'cancelled' }"
+            >
+              {{ periodRange(block) }}
+            </span>
+            <span class="font-medium text-slate-500">
+              {{ block.cycle_week ? (block.cycle_week === 1 ? 'A' : 'B') : '' }}
+            </span>
+            <span
+              v-if="block.status === 'cancelled'"
+              class="col-span-2 col-start-2 wrap-anywhere text-slate-600"
+            >
+              Ausfall<template v-if="block.cancel_reason">: {{ block.cancel_reason }}</template>
+            </span>
+            <span
+              v-else-if="block.origin === 'manual'"
+              class="col-span-2 col-start-2 text-slate-600"
+            >
+              von Hand angelegt
+            </span>
+            <span
+              v-for="hint in block.hints"
+              :key="hint"
+              class="col-span-2 col-start-2 font-medium text-amber-800"
+            >
+              Hinweis: {{ hintLabel(hint) }}
+            </span>
+          </button>
         </li>
       </ul>
     </section>

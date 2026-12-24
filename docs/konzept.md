@@ -134,7 +134,7 @@ Nicht im Startkatalog: 1.1 und alle weiteren entwicklungsbezogenen Abschnitte, 1
 - Z5a: Blöcke lassen sich auch von Hand anlegen, aber nicht löschen oder verschieben. Wer einen Block verschieben will, markiert ihn als Ausfall (Z6) und legt einen neuen an. Außer beim Abgleich (Z5b) und beim Zurücksetzen eines Tages (Z5c) verschwinden Blöcke nur mit ihrem ganzen Schuljahr (P7).
 - Z5b: Ändern sich Stundenplan, unterrichtsfreie Zeiten oder der erste oder letzte Schultag, gleicht florg die Blöcke ab, auch rückwirkend. Geändert werden nur unberührte Blöcke. Geteilte, ausgefallene, gehaltene und von Hand angelegte Blöcke sowie Blöcke mit Daten bleiben und belegen ihre Stunden. Danach meldet florg, wie viele Blöcke neu, geändert und entfernt sind. Die Regeln stehen in `docs/datenmodell.md` (D-B1 bis D-B6).
 - Z5c: Ein Tag einer Lerngruppe lässt sich auf den Stundenplan zurücksetzen, etwa nach einem Versehen. Geteilte, ausgefallene und von Hand angelegte Blöcke dieses Tages verschwinden, und der Tag entsteht neu aus dem Stundenplan. Gehaltene Blöcke und Blöcke mit Daten bleiben.
-- Z6: Blöcke können als Ausfall markiert werden (Krankheit, Wandertag, Praktikum), mit optionalem Grund.
+- Z6: Blöcke können als Ausfall markiert werden (Krankheit, Wandertag, Praktikum), mit optionalem Grund. Ein Ausfall lässt sich zurücknehmen.
 - Z7: Das verfügbare Stundenbudget je Gruppe ist die Summe der Dauern aller nicht ausgefallenen Blöcke. Es rechnet sich laufend neu und steht in der Liste der Lerngruppen und auf der Seite der Gruppe.
 - Z8: Eine Lerngruppe besteht aus Schülern, die aus verschiedenen Klassen stammen können. Jeder Schüler hat Vorname und Anrede (er, sie oder nur Vorname). Nachname und Klasse sind optional.
 - Z8a: Entscheidend ist die Zugehörigkeit zur Lerngruppe. Die Klasse ist ein Merkmal des Schülers im Schuljahr: eine Bezeichnung aus einer gepflegten Liste. Ein Schüler kann ohne Klasse in einer Lerngruppe sein.
@@ -343,7 +343,7 @@ Stufe 1 wäre als ein einziger Pull Request zu groß zum Testen. Sie wird deshal
 | D3 | Lerngruppen mit Mitgliedern | Lerngruppen anlegen und Schüler zuordnen | erledigt |
 | E1 | Stundenplan mit A/B-Wochen | Stundenpläne anlegen, kopieren und Stunden eintragen | erledigt |
 | E2 | Unterrichtsblöcke erzeugen und abgleichen, Stundenbudget | Alle Blöcke des Jahres und das Budget je Gruppe | erledigt |
-| E3 | Blöcke von Hand ändern: teilen, Ausfall, anlegen, Tag zurücksetzen | Das Budget folgt den Änderungen, ein Versehen lässt sich zurücknehmen | offen |
+| E3 | Blöcke von Hand ändern: teilen, Ausfall, anlegen, Tag zurücksetzen | Das Budget folgt den Änderungen, ein Versehen lässt sich zurücknehmen | erledigt |
 | F | Schuljahreswechsel: Schüler aus einem anderen Schuljahr übernehmen, Hinweis im CSV-Import (Z9a). Spätestens vor Stufe 4 | Schüler ins nächste Schuljahr übernehmen, ohne sie neu anzulegen | offen |
 | G | Datensicherung: Befehl `florg backup`, Anleitung zum Sichern und Zurückspielen (P1 bis P4). Unabhängig von E und F, vor den ersten echten Schülerdaten | Sicherung erzeugen und zurückspielen | offen |
 | H | Vollständige Löschung je Schüler und je Schuljahr (P6 bis P9). Nach E und F | Einen Schüler und ein Schuljahr mit allen Daten löschen | offen |

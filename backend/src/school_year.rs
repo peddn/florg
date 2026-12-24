@@ -24,7 +24,7 @@ use crate::{
     },
     error::ApiError,
     learning_group::any_period_outside,
-    lesson_block::{BlockChanges, WithBlockChanges, reconcile},
+    lesson_block::{BlockChanges, WithBlockChanges, any_kept_outside, reconcile},
     timetable::ensure_timetables_fit,
     validate::clean_name,
 };
@@ -340,6 +340,12 @@ async fn update(
     if any_period_outside(&transaction, id, input.start_date, input.end_date).await? {
         return Err(ApiError::invalid(
             "Mindestens ein Eintritt oder Austritt in einer Lerngruppe läge dann außerhalb des Schuljahres. Ändere ihn zuerst.",
+        ));
+    }
+
+    if any_kept_outside(&transaction, id, input.start_date, input.end_date).await? {
+        return Err(ApiError::invalid(
+            "Mindestens ein von Hand geänderter Unterrichtsblock läge dann außerhalb des Schuljahres. Setze zuerst seinen Tag zurück.",
         ));
     }
 

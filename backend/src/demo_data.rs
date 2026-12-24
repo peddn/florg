@@ -7,7 +7,7 @@
 //! Every pull request that introduces new kinds of data extends `fill` and
 //! `clear` here.
 
-use anyhow::{Result, bail};
+use anyhow::{Context, Result, bail};
 use std::collections::HashMap;
 
 use chrono::{Duration, NaiveDate};
@@ -24,7 +24,7 @@ use crate::{
         timetable_entry,
     },
     learning_group::{add_period, insert as insert_group, insert_members, set_period},
-    lesson_block::reconcile,
+    lesson_block::{cancel_block, insert_manual, reconcile, split_block},
     school_class::insert as insert_class,
     school_year::insert_with_free_periods,
     student::insert_student,
@@ -339,6 +339,20 @@ fn example_student(index: usize) -> (&'static str, &'static str, FormOfAddress) 
     (first_name, last_name, form_of_address)
 }
 
+/// The only block of a learning group on a day.
+async fn block_on(
+    db: &impl ConnectionTrait,
+    group_id: i32,
+    date: NaiveDate,
+) -> Result<lesson_block::Model> {
+    lesson_block::Entity::find()
+        .filter(lesson_block::Column::LearningGroupId.eq(group_id))
+        .filter(lesson_block::Column::Date.eq(date))
+        .one(db)
+        .await?
+        .context("the example timetable has a lesson on this day")
+}
+
 async fn fill(db: &impl ConnectionTrait, today: NaiveDate) -> Result<String> {
     let template = next_school_year(today);
     let year = insert_with_free_periods(
@@ -455,6 +469,17 @@ async fn fill(db: &impl ConnectionTrait, today: NaiveDate) -> Result<String> {
         replace_entries(db, &timetable, &entries).await?;
     }
     reconcile(db, year.id).await?;
+
+    // In the second week, the second lesson of a double lesson is
+    // cancelled, and another double lesson moves from Tuesday to Friday.
+    let monday = year.start_date + Duration::days(6);
+    let double = block_on(db, groups["7a Technik"].0.id, monday).await?;
+    let second = split_block(db, double, 1).await?;
+    cancel_block(db, second, Some("Schulversammlung")).await?;
+    let moved = block_on(db, groups["7b Technik"].0.id, monday + Duration::days(1)).await?;
+    let group_id = moved.learning_group_id;
+    cancel_block(db, moved, Some("Wandertag")).await?;
+    insert_manual(db, group_id, monday + Duration::days(4), 1, 2).await?;
 
     Ok(year.name)
 }

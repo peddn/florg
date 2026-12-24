@@ -25,8 +25,9 @@ const EXPECTED: Counts = Counts {
     group_memberships: 140,
     timetables: 2,
     timetable_entries: 64,
-    // Checked against a separate count of the calendar.
-    lesson_blocks: 407,
+    // 407 from the timetable, checked against a separate count of the
+    // calendar. One is split, and one was created by hand.
+    lesson_blocks: 409,
 };
 
 async fn get(app: &TestApp, browser: &mut common::Browser, uri: &str) -> Value {
@@ -92,7 +93,7 @@ async fn empty_database_is_filled_with_the_next_school_year() {
         [
             "5a Werken (WG, 16, 110 Std.)",
             "6a Werken (WG, 17, 108 Std.)",
-            "7a Technik (Te, 18, 148 Std.)",
+            "7a Technik (Te, 18, 147 Std.)",
             "7b Technik (Te, 19, 76 Std.)",
             "8a/b Technik Gruppe 1 (Te, 18, 93 Std.)",
             "8a/b Technik Gruppe 2 (Te, 18, 95 Std.)",

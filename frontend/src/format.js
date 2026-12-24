@@ -47,6 +47,30 @@ export function periodRange(block) {
   return last === block.first_period ? `${last}. Stunde` : `${block.first_period}.–${last}. Stunde`
 }
 
+// Labels of `lesson_block.hints`, short for the list and as a sentence.
+const HINTS = {
+  free_day: {
+    label: 'freier Tag',
+    text: 'Der Tag ist unterrichtsfrei. Der Block zählt trotzdem zu den Stunden.',
+  },
+  off_timetable: {
+    label: 'nicht im Stundenplan',
+    text: 'Der geteilte Block passt nicht mehr zum Stundenplan. Setze den Tag zurück, wenn er wieder dem Stundenplan folgen soll.',
+  },
+  collision: {
+    label: 'doppelt belegt',
+    text: 'Zur selben Zeit hat eine andere Lerngruppe Unterricht.',
+  },
+}
+
+export function hintLabel(hint) {
+  return HINTS[hint]?.label ?? hint
+}
+
+export function hintText(hint) {
+  return HINTS[hint]?.text ?? hint
+}
+
 // What a change did to the lesson blocks, or null if nothing.
 export function blockChangesText(changes) {
   const parts = [

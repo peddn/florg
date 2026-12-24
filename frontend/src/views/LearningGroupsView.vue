@@ -101,6 +101,9 @@ async function create(input) {
               >
                 {{ group.name }}
               </RouterLink>
+              <span v-if="group.hint_count > 0" class="block text-sm font-medium text-amber-800">
+                {{ group.hint_count === 1 ? '1 Hinweis' : `${group.hint_count} Hinweise` }} zu Blöcken
+              </span>
             </td>
             <td class="hidden px-4 py-3 sm:table-cell">{{ group.subject_name }}</td>
             <td class="px-4 py-3 text-right tabular-nums">{{ group.member_count }}</td>

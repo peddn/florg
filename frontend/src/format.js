@@ -18,6 +18,13 @@ export function formatRange(start, end) {
   return start === end ? formatDate(start) : `${formatDate(start)} – ${formatDate(end)}`
 }
 
+// Today as an ISO date in local time, comparable with the dates of the API.
+export function today() {
+  const now = new Date()
+  const pad = (value) => String(value).padStart(2, '0')
+  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`
+}
+
 // Labels of `school_free_period.kind`.
 export const FREE_PERIOD_KINDS = [
   { value: 'holiday', label: 'Ferien' },

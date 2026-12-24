@@ -23,6 +23,7 @@ const generalLinks = [
 const yearLinks = [
   { name: 'students', label: 'Schüler', below: [] },
   { name: 'learningGroups', label: 'Lerngruppen', below: ['learningGroup'] },
+  { name: 'timetable', label: 'Stundenplan', below: [] },
   { name: 'schoolYear', label: 'Unterrichtsfreie Zeiten', below: [] },
 ]
 

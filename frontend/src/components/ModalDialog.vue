@@ -16,6 +16,8 @@ defineProps({
   description: { type: String, default: null },
   // For content that needs room, such as a table.
   wide: { type: Boolean, default: false },
+  // Stay open on a click next to the window, so no work gets lost.
+  keepOpen: { type: Boolean, default: false },
 })
 
 // Whether the window is open. The content only exists while it is, so a
@@ -31,6 +33,7 @@ const open = defineModel('open', { type: Boolean, required: true })
         class="fixed top-1/2 left-1/2 z-30 max-h-[calc(100dvh-2rem)] w-[calc(100vw-2rem)] -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-xl bg-white p-5 text-slate-900 shadow-xl"
         :class="wide ? 'max-w-4xl' : 'max-w-xl'"
         :aria-describedby="description ? undefined : ''"
+        @interact-outside="keepOpen && $event.preventDefault()"
       >
         <DialogTitle class="text-lg font-semibold">{{ title }}</DialogTitle>
         <DialogDescription v-if="description" class="mt-1 text-sm text-slate-600">

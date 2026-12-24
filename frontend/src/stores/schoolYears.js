@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia'
 
 import { api } from '../api'
+import { today } from '../format'
 
 // Where the browser remembers the school year chosen last.
 const ACTIVE_KEY = 'florg.activeSchoolYear'
@@ -8,13 +9,6 @@ const ACTIVE_KEY = 'florg.activeSchoolYear'
 function storedActiveId() {
   const id = Number(window.localStorage.getItem(ACTIVE_KEY))
   return Number.isInteger(id) && id > 0 ? id : null
-}
-
-// Today as an ISO date in local time, comparable with the dates of the API.
-function today() {
-  const now = new Date()
-  const pad = (value) => String(value).padStart(2, '0')
-  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`
 }
 
 // School years and their school-free periods.

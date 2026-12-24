@@ -20,13 +20,14 @@ use crate::{
     calendar::{self, SchoolYearTemplate},
     entity::{
         enrollment, group_membership, learning_group, school_class, school_free_period,
-        school_year, student, student::FormOfAddress, subject,
+        school_year, student, student::FormOfAddress, subject, timetable, timetable_entry,
     },
     learning_group::{add_period, insert as insert_group, insert_members, set_period},
     school_class::insert as insert_class,
     school_year::insert_with_free_periods,
     student::insert_student,
     subject::insert as insert_subject,
+    timetable::{EntryInput, TimetableInput, insert as insert_timetable, replace_entries},
 };
 
 const SUBJECTS: [(&str, &str); 4] = [
@@ -95,6 +96,38 @@ const GROUPS: [GroupSpec; 8] = [
 /// first school day.
 const GROUP_CHANGE: (&str, &str, i64, i64) =
     ("8a/b Technik Gruppe 1", "8a/b Technik Gruppe 2", 154, 223);
+
+/// Lessons of one learning group on one day: weekday (1 = Monday), first
+/// and last period, week of the cycle, name of the group.
+type LessonSpec = (i32, i32, i32, Option<i32>, &'static str);
+
+const WEEK_A: Option<i32> = Some(1);
+const WEEK_B: Option<i32> = Some(2);
+
+/// The lessons both timetables share.
+const LESSONS: [LessonSpec; 13] = [
+    (1, 3, 4, None, "5a Werken"),
+    (1, 5, 6, None, "6a Werken"),
+    (2, 1, 2, None, "7b Technik"),
+    (2, 3, 5, WEEK_A, "8a/b Technik Gruppe 1"),
+    (2, 3, 5, WEEK_B, "8a/b Technik Gruppe 2"),
+    (3, 1, 4, None, "9a/b Ernährung und Soziales"),
+    (3, 5, 6, None, "9a/b BLO-P"),
+    (4, 1, 2, WEEK_A, "8a/b Technik Gruppe 1"),
+    (4, 1, 2, WEEK_B, "8a/b Technik Gruppe 2"),
+    (4, 3, 4, None, "7a Technik"),
+    (4, 8, 9, None, "9a/b BLO-P"),
+    (5, 3, 4, WEEK_A, "5a Werken"),
+    (5, 3, 4, WEEK_B, "6a Werken"),
+];
+
+/// Name of a timetable, its first day counted in days after the first
+/// school day, and the lessons only this timetable has. The second one
+/// starts on a Monday and moves a double lesson of "7a Technik".
+const TIMETABLES: [(&str, i64, LessonSpec); 2] = [
+    ("ab September", 0, (1, 1, 2, None, "7a Technik")),
+    ("2. Halbjahr", 153, (5, 5, 6, None, "7a Technik")),
+];
 
 /// Students that have not been assigned to a class yet.
 const STUDENTS_WITHOUT_CLASS: usize = 2;
@@ -205,6 +238,8 @@ pub struct Counts {
     pub students: u64,
     pub learning_groups: u64,
     pub group_memberships: u64,
+    pub timetables: u64,
+    pub timetable_entries: u64,
 }
 
 impl Counts {
@@ -218,14 +253,16 @@ impl std::fmt::Display for Counts {
         write!(
             f,
             "{} Schuljahre, {} unterrichtsfreie Zeiten, {} Fächer, {} Klassen, {} Schüler, \
-             {} Lerngruppen mit {} Mitgliedschaften",
+             {} Lerngruppen mit {} Mitgliedschaften, {} Stundenpläne mit {} Einträgen",
             self.school_years,
             self.free_periods,
             self.subjects,
             self.school_classes,
             self.students,
             self.learning_groups,
-            self.group_memberships
+            self.group_memberships,
+            self.timetables,
+            self.timetable_entries
         )
     }
 }
@@ -249,12 +286,16 @@ async fn count(db: &impl ConnectionTrait) -> Result<Counts> {
         students: student::Entity::find().count(db).await?,
         learning_groups: learning_group::Entity::find().count(db).await?,
         group_memberships: group_membership::Entity::find().count(db).await?,
+        timetables: timetable::Entity::find().count(db).await?,
+        timetable_entries: timetable_entry::Entity::find().count(db).await?,
     })
 }
 
 /// Deletes all domain data. Account, sessions and login tokens stay (E3).
 async fn clear(db: &impl ConnectionTrait) -> Result<()> {
     // Dependent rows first.
+    timetable_entry::Entity::delete_many().exec(db).await?;
+    timetable::Entity::delete_many().exec(db).await?;
     group_membership::Entity::delete_many().exec(db).await?;
     learning_group::Entity::delete_many().exec(db).await?;
     enrollment::Entity::delete_many().exec(db).await?;
@@ -381,6 +422,31 @@ async fn fill(db: &impl ConnectionTrait, today: NaiveDate) -> Result<String> {
     )
     .await?;
     add_period(db, from_group, student_id, Some(back_on), None).await?;
+
+    // Both timetables count from the first school week as week A.
+    for (name, starts_after, extra) in TIMETABLES {
+        let input = TimetableInput {
+            name: name.to_owned(),
+            valid_from: year.start_date + Duration::days(starts_after),
+            cycle_length: 2,
+            cycle_anchor_date: Some(year.start_date),
+        };
+        let timetable = insert_timetable(db, year.id, input).await?;
+        let entries: Vec<_> = LESSONS
+            .into_iter()
+            .chain([extra])
+            .flat_map(|(weekday, first, last, cycle_week, group)| {
+                let learning_group_id = groups[group].0.id;
+                (first..=last).map(move |period| EntryInput {
+                    learning_group_id,
+                    weekday,
+                    period,
+                    cycle_week,
+                })
+            })
+            .collect();
+        replace_entries(db, &timetable, &entries).await?;
+    }
 
     Ok(year.name)
 }

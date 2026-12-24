@@ -145,16 +145,44 @@ pub fn count_school_days(
     end: NaiveDate,
     free_periods: &[(NaiveDate, NaiveDate)],
 ) -> u32 {
+    school_days(start, end, free_periods).count() as u32
+}
+
+/// Lists the school days of a period in order (D-F6).
+fn school_days(
+    start: NaiveDate,
+    end: NaiveDate,
+    free_periods: &[(NaiveDate, NaiveDate)],
+) -> impl Iterator<Item = NaiveDate> {
     start
         .iter_days()
-        .take_while(|day| *day <= end)
+        .take_while(move |day| *day <= end)
         .filter(|day| !matches!(day.weekday(), Weekday::Sat | Weekday::Sun))
-        .filter(|day| {
+        .filter(move |day| {
             !free_periods
                 .iter()
                 .any(|(first, last)| first <= day && day <= last)
         })
-        .count() as u32
+}
+
+/// Returns the Monday of the calendar week of a day.
+pub fn monday_of(day: NaiveDate) -> NaiveDate {
+    day - Duration::days(day.weekday().num_days_from_monday().into())
+}
+
+/// Lists the school weeks of a period by their Monday, in order. A school
+/// week has at least one school day (D-B1a). Its Monday may be free or lie
+/// before the period.
+pub fn school_weeks(
+    start: NaiveDate,
+    end: NaiveDate,
+    free_periods: &[(NaiveDate, NaiveDate)],
+) -> Vec<NaiveDate> {
+    let mut weeks: Vec<_> = school_days(start, end, free_periods)
+        .map(monday_of)
+        .collect();
+    weeks.dedup();
+    weeks
 }
 
 #[cfg(test)]
@@ -163,6 +191,20 @@ mod tests {
 
     fn date(year: i32, month: u32, day: u32) -> NaiveDate {
         NaiveDate::from_ymd_opt(year, month, day).unwrap()
+    }
+
+    #[test]
+    fn school_weeks_need_a_single_school_day() {
+        // Tuesday 15 September to Friday 9 October 2026. The second week
+        // is free except for its Friday, the third is free altogether.
+        let free = [
+            (date(2026, 9, 21), date(2026, 9, 24)),
+            (date(2026, 9, 28), date(2026, 10, 2)),
+        ];
+        assert_eq!(
+            school_weeks(date(2026, 9, 15), date(2026, 10, 9), &free),
+            [date(2026, 9, 14), date(2026, 9, 21), date(2026, 10, 5)]
+        );
     }
 
     #[test]

@@ -11,3 +11,5 @@ pub mod school_year;
 pub mod session;
 pub mod student;
 pub mod subject;
+pub mod timetable;
+pub mod timetable_entry;

@@ -247,7 +247,7 @@ async fn free_periods_can_be_added_changed_and_deleted() {
     );
 
     let response = session.request("DELETE", &period_uri, None).await;
-    assert_eq!(response.status(), StatusCode::NO_CONTENT);
+    assert_eq!(response.status(), StatusCode::OK);
     assert_eq!(session.get(&year_uri).await["school_days"], 185);
 
     let response = session.request("DELETE", &period_uri, None).await;

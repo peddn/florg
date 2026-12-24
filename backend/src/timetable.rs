@@ -21,6 +21,7 @@ use crate::{
     db::now,
     entity::{learning_group, school_year, timetable, timetable_entry},
     error::ApiError,
+    lesson_block::{BlockChanges, reconcile},
     school_year::{find_year, free_ranges},
     validate::clean_name,
 };
@@ -68,6 +69,7 @@ struct Entry {
 #[derive(Serialize)]
 struct Created {
     id: i32,
+    block_changes: BlockChanges,
 }
 
 #[derive(Deserialize)]
@@ -107,7 +109,7 @@ async fn find_timetable(db: &impl ConnectionTrait, id: i32) -> Result<timetable:
         .ok_or(ApiError::NOT_FOUND)
 }
 
-async fn timetables_of(
+pub async fn timetables_of(
     db: &impl ConnectionTrait,
     year_id: i32,
 ) -> Result<Vec<timetable::Model>, ApiError> {
@@ -118,7 +120,7 @@ async fn timetables_of(
         .await?)
 }
 
-async fn entries_of(
+pub async fn entries_of(
     db: &impl ConnectionTrait,
     timetable_ids: Vec<i32>,
 ) -> Result<Vec<timetable_entry::Model>, ApiError> {
@@ -131,7 +133,7 @@ async fn entries_of(
         .await?)
 }
 
-async fn school_weeks_of(
+pub async fn school_weeks_of(
     db: &impl ConnectionTrait,
     year: &school_year::Model,
 ) -> Result<Vec<NaiveDate>, ApiError> {
@@ -407,8 +409,13 @@ async fn create(
             .collect();
         replace_entries(&transaction, &timetable, &entries).await?;
     }
+    let block_changes = reconcile(&transaction, year_id).await?;
     transaction.commit().await?;
-    Ok((StatusCode::CREATED, Json(Created { id: timetable.id })))
+    let created = Created {
+        id: timetable.id,
+        block_changes,
+    };
+    Ok((StatusCode::CREATED, Json(created)))
 }
 
 /// Changes name, first day and cycle of a timetable.
@@ -416,7 +423,7 @@ async fn update(
     State(state): State<AppState>,
     Path(id): Path<i32>,
     Json(input): Json<TimetableInput>,
-) -> Result<StatusCode, ApiError> {
+) -> Result<Json<BlockChanges>, ApiError> {
     let transaction = state.db.begin().await?;
     let timetable = find_timetable(&transaction, id).await?;
     let year = find_year(&transaction, timetable.school_year_id).await?;
@@ -441,8 +448,9 @@ async fn update(
     timetable.cycle_anchor_date = Set(input.cycle_anchor_date);
     timetable.updated_at = Set(now());
     timetable.update(&transaction).await?;
+    let changes = reconcile(&transaction, year.id).await?;
     transaction.commit().await?;
-    Ok(StatusCode::NO_CONTENT)
+    Ok(Json(changes))
 }
 
 /// Replaces the lessons of a timetable.
@@ -450,25 +458,27 @@ async fn update_entries(
     State(state): State<AppState>,
     Path(id): Path<i32>,
     Json(input): Json<EntriesInput>,
-) -> Result<StatusCode, ApiError> {
+) -> Result<Json<BlockChanges>, ApiError> {
     let transaction = state.db.begin().await?;
     let timetable = find_timetable(&transaction, id).await?;
     replace_entries(&transaction, &timetable, &input.entries).await?;
+    let changes = reconcile(&transaction, timetable.school_year_id).await?;
     transaction.commit().await?;
-    Ok(StatusCode::NO_CONTENT)
+    Ok(Json(changes))
 }
 
 /// Deletes a timetable with its lessons.
 async fn remove(
     State(state): State<AppState>,
     Path(id): Path<i32>,
-) -> Result<StatusCode, ApiError> {
+) -> Result<Json<BlockChanges>, ApiError> {
     let transaction = state.db.begin().await?;
-    find_timetable(&transaction, id).await?;
+    let timetable = find_timetable(&transaction, id).await?;
     delete_entries_of(&transaction, id).await?;
     timetable::Entity::delete_by_id(id)
         .exec(&transaction)
         .await?;
+    let changes = reconcile(&transaction, timetable.school_year_id).await?;
     transaction.commit().await?;
-    Ok(StatusCode::NO_CONTENT)
+    Ok(Json(changes))
 }

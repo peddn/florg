@@ -149,7 +149,7 @@ pub fn count_school_days(
 }
 
 /// Lists the school days of a period in order (D-F6).
-fn school_days(
+pub fn school_days(
     start: NaiveDate,
     end: NaiveDate,
     free_periods: &[(NaiveDate, NaiveDate)],
@@ -185,6 +185,20 @@ pub fn school_weeks(
     weeks
 }
 
+/// Week of the A/B cycle a day belongs to: 1 = A, 2 = B. `weeks` are the
+/// school weeks of the school year and `anchor` the Monday of a week A.
+/// Only school weeks count (D-B1b). `None` if the day or the anchor lies
+/// in no school week.
+pub fn cycle_week(weeks: &[NaiveDate], anchor: NaiveDate, day: NaiveDate) -> Option<i32> {
+    let position = weeks.binary_search(&monday_of(day)).ok()?;
+    let anchor = weeks.binary_search(&anchor).ok()?;
+    Some(if position.abs_diff(anchor) % 2 == 0 {
+        1
+    } else {
+        2
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -205,6 +219,24 @@ mod tests {
             school_weeks(date(2026, 9, 15), date(2026, 10, 9), &free),
             [date(2026, 9, 14), date(2026, 9, 21), date(2026, 10, 5)]
         );
+    }
+
+    #[test]
+    fn free_weeks_do_not_count_in_the_cycle() {
+        let weeks = [
+            date(2026, 9, 14),
+            date(2026, 9, 21),
+            // The week of 28 September is free.
+            date(2026, 10, 5),
+        ];
+        let week = |anchor, day| cycle_week(&weeks, anchor, day);
+        assert_eq!(week(weeks[0], date(2026, 9, 18)), Some(1));
+        assert_eq!(week(weeks[0], date(2026, 9, 21)), Some(2));
+        assert_eq!(week(weeks[0], date(2026, 9, 30)), None);
+        assert_eq!(week(weeks[0], date(2026, 10, 9)), Some(1));
+        // The anchor may lie after the day.
+        assert_eq!(week(weeks[2], date(2026, 9, 15)), Some(1));
+        assert_eq!(week(weeks[1], date(2026, 9, 15)), Some(2));
     }
 
     #[test]

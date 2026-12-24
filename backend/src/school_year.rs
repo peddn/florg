@@ -24,6 +24,7 @@ use crate::{
     },
     error::ApiError,
     learning_group::any_period_outside,
+    lesson_block::{BlockChanges, WithBlockChanges, reconcile},
     timetable::ensure_timetables_fit,
     validate::clean_name,
 };
@@ -320,7 +321,7 @@ async fn update(
     State(state): State<AppState>,
     Path(id): Path<i32>,
     Json(input): Json<SchoolYearInput>,
-) -> Result<Json<SchoolYearDetail>, ApiError> {
+) -> Result<Json<WithBlockChanges<SchoolYearDetail>>, ApiError> {
     let input = input.validated()?;
 
     let transaction = state.db.begin().await?;
@@ -349,10 +350,14 @@ async fn update(
     year.updated_at = Set(now());
     year.update(&transaction).await?;
     ensure_timetables_fit(&transaction, id).await?;
+    let block_changes = reconcile(&transaction, id).await?;
 
     let detail = load_detail(&transaction, id).await?;
     transaction.commit().await?;
-    Ok(Json(detail))
+    Ok(Json(WithBlockChanges {
+        data: detail,
+        block_changes,
+    }))
 }
 
 /// Deletes a school year together with its free periods, unless students,
@@ -413,7 +418,7 @@ async fn create_period(
     State(state): State<AppState>,
     Path(school_year_id): Path<i32>,
     Json(input): Json<FreePeriodInput>,
-) -> Result<(StatusCode, Json<FreePeriod>), ApiError> {
+) -> Result<(StatusCode, Json<WithBlockChanges<FreePeriod>>), ApiError> {
     let transaction = state.db.begin().await?;
     let year = find_year(&transaction, school_year_id).await?;
     let input = input.validated(&year)?;
@@ -432,8 +437,13 @@ async fn create_period(
     .insert(&transaction)
     .await?;
     ensure_timetables_fit(&transaction, year.id).await?;
+    let block_changes = reconcile(&transaction, year.id).await?;
     transaction.commit().await?;
-    Ok((StatusCode::CREATED, Json(period.into())))
+    let created = WithBlockChanges {
+        data: period.into(),
+        block_changes,
+    };
+    Ok((StatusCode::CREATED, Json(created)))
 }
 
 async fn find_period(
@@ -451,7 +461,7 @@ async fn update_period(
     State(state): State<AppState>,
     Path(id): Path<i32>,
     Json(input): Json<FreePeriodInput>,
-) -> Result<Json<FreePeriod>, ApiError> {
+) -> Result<Json<WithBlockChanges<FreePeriod>>, ApiError> {
     let transaction = state.db.begin().await?;
     let period = find_period(&transaction, id).await?;
     let year = find_year(&transaction, period.school_year_id).await?;
@@ -465,18 +475,25 @@ async fn update_period(
     period.updated_at = Set(now());
     let period = period.update(&transaction).await?;
     ensure_timetables_fit(&transaction, year.id).await?;
+    let block_changes = reconcile(&transaction, year.id).await?;
     transaction.commit().await?;
-    Ok(Json(period.into()))
+    Ok(Json(WithBlockChanges {
+        data: period.into(),
+        block_changes,
+    }))
 }
 
 /// Deletes a free period.
 async fn remove_period(
     State(state): State<AppState>,
     Path(id): Path<i32>,
-) -> Result<StatusCode, ApiError> {
-    find_period(&state.db, id).await?;
+) -> Result<Json<BlockChanges>, ApiError> {
+    let transaction = state.db.begin().await?;
+    let period = find_period(&transaction, id).await?;
     school_free_period::Entity::delete_by_id(id)
-        .exec(&state.db)
+        .exec(&transaction)
         .await?;
-    Ok(StatusCode::NO_CONTENT)
+    let changes = reconcile(&transaction, period.school_year_id).await?;
+    transaction.commit().await?;
+    Ok(Json(changes))
 }

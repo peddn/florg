@@ -19,10 +19,12 @@ use sea_orm::{
 use crate::{
     calendar::{self, SchoolYearTemplate},
     entity::{
-        enrollment, group_membership, learning_group, school_class, school_free_period,
-        school_year, student, student::FormOfAddress, subject, timetable, timetable_entry,
+        enrollment, group_membership, learning_group, lesson_block, school_class,
+        school_free_period, school_year, student, student::FormOfAddress, subject, timetable,
+        timetable_entry,
     },
     learning_group::{add_period, insert as insert_group, insert_members, set_period},
+    lesson_block::reconcile,
     school_class::insert as insert_class,
     school_year::insert_with_free_periods,
     student::insert_student,
@@ -240,6 +242,7 @@ pub struct Counts {
     pub group_memberships: u64,
     pub timetables: u64,
     pub timetable_entries: u64,
+    pub lesson_blocks: u64,
 }
 
 impl Counts {
@@ -253,7 +256,8 @@ impl std::fmt::Display for Counts {
         write!(
             f,
             "{} Schuljahre, {} unterrichtsfreie Zeiten, {} Fächer, {} Klassen, {} Schüler, \
-             {} Lerngruppen mit {} Mitgliedschaften, {} Stundenpläne mit {} Einträgen",
+             {} Lerngruppen mit {} Mitgliedschaften, {} Stundenpläne mit {} Einträgen, \
+             {} Unterrichtsblöcke",
             self.school_years,
             self.free_periods,
             self.subjects,
@@ -262,7 +266,8 @@ impl std::fmt::Display for Counts {
             self.learning_groups,
             self.group_memberships,
             self.timetables,
-            self.timetable_entries
+            self.timetable_entries,
+            self.lesson_blocks
         )
     }
 }
@@ -288,12 +293,14 @@ async fn count(db: &impl ConnectionTrait) -> Result<Counts> {
         group_memberships: group_membership::Entity::find().count(db).await?,
         timetables: timetable::Entity::find().count(db).await?,
         timetable_entries: timetable_entry::Entity::find().count(db).await?,
+        lesson_blocks: lesson_block::Entity::find().count(db).await?,
     })
 }
 
 /// Deletes all domain data. Account, sessions and login tokens stay (E3).
 async fn clear(db: &impl ConnectionTrait) -> Result<()> {
     // Dependent rows first.
+    lesson_block::Entity::delete_many().exec(db).await?;
     timetable_entry::Entity::delete_many().exec(db).await?;
     timetable::Entity::delete_many().exec(db).await?;
     group_membership::Entity::delete_many().exec(db).await?;
@@ -447,6 +454,7 @@ async fn fill(db: &impl ConnectionTrait, today: NaiveDate) -> Result<String> {
             .collect();
         replace_entries(db, &timetable, &entries).await?;
     }
+    reconcile(db, year.id).await?;
 
     Ok(year.name)
 }

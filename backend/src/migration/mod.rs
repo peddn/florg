@@ -13,6 +13,7 @@ mod m20261126_000004_create_student_and_enrollment;
 mod m20261126_000005_create_learning_group_tables;
 mod m20261126_000006_allow_returning_group_members;
 mod m20261224_000007_create_timetable_tables;
+mod m20261224_000008_create_lesson_block;
 
 pub struct Migrator;
 
@@ -27,6 +28,7 @@ impl MigratorTrait for Migrator {
             Box::new(m20261126_000005_create_learning_group_tables::Migration),
             Box::new(m20261126_000006_allow_returning_group_members::Migration),
             Box::new(m20261224_000007_create_timetable_tables::Migration),
+            Box::new(m20261224_000008_create_lesson_block::Migration),
         ]
     }
 }

@@ -95,7 +95,7 @@ Das Backend kennt neben dem Serverstart zwei Befehle. In der Entwicklung stehen 
 
 ## Beispieldaten
 
-Zum Ausprobieren und Testen füllt ein Befehl die Datenbank mit Beispieldaten: das Schuljahr nach dem laufenden mit Ferien und Feiertagen, vier Fächer, acht Klassen, 140 Schüler mit erfundenen Namen und acht Lerngruppen, davon vier klassenübergreifend, sowie zwei Stundenpläne mit A/B-Wechsel. Jeder Lauf erzeugt dieselben Daten.
+Zum Ausprobieren und Testen füllt ein Befehl die Datenbank mit Beispieldaten: das Schuljahr nach dem laufenden mit Ferien und Feiertagen, vier Fächer, acht Klassen, 140 Schüler mit erfundenen Namen und acht Lerngruppen, davon vier klassenübergreifend, sowie zwei Stundenpläne mit A/B-Wechsel und die Unterrichtsblöcke daraus. Jeder Lauf erzeugt dieselben Daten.
 
 ```sh
 cd backend
@@ -108,7 +108,7 @@ Enthält die Datenbank schon Fachdaten, bricht der Befehl ab. Mit `--reset` lös
 cargo run -- demo-data --reset
 ```
 
-- `--reset` löscht Schuljahre, unterrichtsfreie Zeiten, Fächer, Klassen, Schüler, Lerngruppen und Stundenpläne. Konto und Sitzungen bleiben erhalten, du bleibst also angemeldet.
+- `--reset` löscht Schuljahre, unterrichtsfreie Zeiten, Fächer, Klassen, Schüler, Lerngruppen, Stundenpläne und Unterrichtsblöcke. Konto und Sitzungen bleiben erhalten, du bleibst also angemeldet.
 - `--reset` ist gesperrt, solange SMTP-Werte gesetzt sind. Das schützt eine Instanz im Betrieb vor einem Versehen.
 - Das Backend darf dabei weiterlaufen. Lade danach die Seite im Browser neu.
 - Offene Anmeldelinks bleiben ebenfalls erhalten und zählen weiter zur Grenze von drei Links in 15 Minuten.

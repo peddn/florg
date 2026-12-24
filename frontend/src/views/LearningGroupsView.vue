@@ -84,8 +84,9 @@ async function create(input) {
         <thead class="border-b border-slate-200 text-sm text-slate-500">
           <tr>
             <th scope="col" class="px-4 py-2 font-medium">Name</th>
-            <th scope="col" class="px-4 py-2 font-medium">Fach</th>
+            <th scope="col" class="hidden px-4 py-2 font-medium sm:table-cell">Fach</th>
             <th scope="col" class="px-4 py-2 text-right font-medium">Schüler</th>
+            <th scope="col" class="px-4 py-2 text-right font-medium">Stunden</th>
           </tr>
         </thead>
         <tbody class="divide-y divide-slate-200">
@@ -101,8 +102,9 @@ async function create(input) {
                 {{ group.name }}
               </RouterLink>
             </td>
-            <td class="px-4 py-3">{{ group.subject_name }}</td>
+            <td class="hidden px-4 py-3 sm:table-cell">{{ group.subject_name }}</td>
             <td class="px-4 py-3 text-right tabular-nums">{{ group.member_count }}</td>
+            <td class="px-4 py-3 text-right tabular-nums">{{ group.lesson_budget }}</td>
           </tr>
         </tbody>
       </table>

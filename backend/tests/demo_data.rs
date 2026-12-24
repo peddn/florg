@@ -25,6 +25,8 @@ const EXPECTED: Counts = Counts {
     group_memberships: 140,
     timetables: 2,
     timetable_entries: 64,
+    // Checked against a separate count of the calendar.
+    lesson_blocks: 407,
 };
 
 async fn get(app: &TestApp, browser: &mut common::Browser, uri: &str) -> Value {
@@ -77,24 +79,25 @@ async fn empty_database_is_filled_with_the_next_school_year() {
         .iter()
         .map(|group| {
             format!(
-                "{} ({}, {})",
+                "{} ({}, {}, {} Std.)",
                 group["name"].as_str().unwrap(),
                 group["subject_short_name"].as_str().unwrap(),
-                group["member_count"]
+                group["member_count"],
+                group["lesson_budget"]
             )
         })
         .collect();
     assert_eq!(
         names,
         [
-            "5a Werken (WG, 16)",
-            "6a Werken (WG, 17)",
-            "7a Technik (Te, 18)",
-            "7b Technik (Te, 19)",
-            "8a/b Technik Gruppe 1 (Te, 18)",
-            "8a/b Technik Gruppe 2 (Te, 18)",
-            "9a/b BLO-P (BLO-P, 16)",
-            "9a/b Ernährung und Soziales (ES, 17)",
+            "5a Werken (WG, 16, 110 Std.)",
+            "6a Werken (WG, 17, 108 Std.)",
+            "7a Technik (Te, 18, 148 Std.)",
+            "7b Technik (Te, 19, 76 Std.)",
+            "8a/b Technik Gruppe 1 (Te, 18, 93 Std.)",
+            "8a/b Technik Gruppe 2 (Te, 18, 95 Std.)",
+            "9a/b BLO-P (BLO-P, 16, 148 Std.)",
+            "9a/b Ernährung und Soziales (ES, 17, 148 Std.)",
         ]
     );
 

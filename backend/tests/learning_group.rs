@@ -396,7 +396,7 @@ async fn school_year_cannot_shrink_past_a_membership() {
     for free_period in free_periods.as_array().unwrap() {
         let uri = format!("/api/free-periods/{}", free_period["id"]);
         let response = f.request("DELETE", &uri, None).await;
-        assert_eq!(response.status(), StatusCode::NO_CONTENT);
+        assert_eq!(response.status(), StatusCode::OK);
     }
     let year = |start: &str, end: &str| {
         Some(value!({ "name": "2026/27", "start_date": start, "end_date": end }))

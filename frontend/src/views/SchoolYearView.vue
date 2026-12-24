@@ -5,8 +5,9 @@ import { useRoute, useRouter } from 'vue-router'
 import ConfirmDialog from '../components/ConfirmDialog.vue'
 import FreePeriodForm from '../components/FreePeriodForm.vue'
 import ModalDialog from '../components/ModalDialog.vue'
+import NoticeMessage from '../components/NoticeMessage.vue'
 import SchoolYearForm from '../components/SchoolYearForm.vue'
-import { formatRange, kindLabel } from '../format'
+import { blockChangesText, formatRange, kindLabel } from '../format'
 import { useSchoolYearsStore } from '../stores/schoolYears'
 
 const store = useSchoolYearsStore()
@@ -17,6 +18,8 @@ const year = computed(() => store.current)
 const loadError = ref(null)
 const busy = ref(false)
 const error = ref(null)
+// What the last change did to the lesson blocks.
+const notice = ref(null)
 
 // The open window, or null: { type, period? } with the types 'editYear',
 // 'deleteYear', 'newPeriod', 'editPeriod' and 'deletePeriod'.
@@ -40,6 +43,7 @@ watch(
       return
     }
     dialog.value = null
+    notice.value = null
     const result = await store.loadCurrent(id)
     loadError.value = result.message
   },
@@ -48,6 +52,7 @@ watch(
 
 function show(type, period = null) {
   error.value = null
+  notice.value = null
   dialog.value = { type, period }
 }
 
@@ -80,8 +85,19 @@ async function run(request) {
   return result
 }
 
+// Runs a change that moves school days and tells what became of the
+// lesson blocks.
+async function runWithBlocks(request) {
+  const result = await run(request)
+  if (result.ok) {
+    // Deleting a free period answers with the changes alone.
+    notice.value = blockChangesText(result.data.block_changes ?? result.data)
+  }
+  return result
+}
+
 function saveYear(input) {
-  return run(store.update(year.value.id, input))
+  return runWithBlocks(store.update(year.value.id, input))
 }
 
 async function removeYear() {
@@ -92,15 +108,15 @@ async function removeYear() {
 }
 
 function addPeriod(input) {
-  return run(store.addFreePeriod(year.value.id, input))
+  return runWithBlocks(store.addFreePeriod(year.value.id, input))
 }
 
 function savePeriod(input) {
-  return run(store.updateFreePeriod(year.value.id, dialog.value.period.id, input))
+  return runWithBlocks(store.updateFreePeriod(year.value.id, dialog.value.period.id, input))
 }
 
 function removePeriod() {
-  return run(store.removeFreePeriod(year.value.id, dialog.value.period.id))
+  return runWithBlocks(store.removeFreePeriod(year.value.id, dialog.value.period.id))
 }
 </script>
 
@@ -110,6 +126,7 @@ function removePeriod() {
     <p v-else-if="!year" class="mt-4 text-slate-500">Wird geladen …</p>
 
     <template v-else>
+      <NoticeMessage v-model="notice" />
       <section class="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
         <h1 class="text-2xl font-semibold">Schuljahr {{ year.name }}</h1>
         <p class="mt-1 text-slate-600">{{ formatRange(year.start_date, year.end_date) }}</p>

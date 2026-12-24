@@ -33,7 +33,7 @@ Die Module bauen aufeinander auf: Zeitgerüst → Jahresplanung → Wochenplanun
 | --- | --- | --- |
 | Schuljahr | `school_year` | Zeitraum mit Schultagen, Ferien und Feiertagen |
 | Lerngruppe | `learning_group` | Die Schüler, die gemeinsam unterrichtet werden. Nicht gleich Klasse: Gruppen können geteilt oder klassenübergreifend sein |
-| Stundenplan | `timetable` | Wochenraster eines Schuljahres mit allen Lerngruppen und einem Gültigkeitszeitraum |
+| Stundenplan | `timetable` | Wochenraster eines Schuljahres mit allen Lerngruppen. Gilt ab einem Beginn, bis der nächste Stundenplan beginnt |
 | Unterrichtsblock | `lesson_block` | Aufeinanderfolgende Stunden einer Gruppe an einem Tag. Kleinste Einheit für Nachweis und Bewertung |
 | Katalog | `catalog` | Ein Lehrplan in einer bestimmten Version, als Baum aus Abschnitten und Kompetenzen |
 | Kompetenz | `competency` | Eine Kompetenzerwartung aus einem Katalog oder eine selbst angelegte |
@@ -125,13 +125,14 @@ Nicht im Startkatalog: 1.1 und alle weiteren entwicklungsbezogenen Abschnitte, 1
 
 - Z1: Ein Schuljahr hat Beginn, Ende, Ferien und Feiertage. Daraus ergeben sich die Schultage.
 - Z1a: Feiertage werden berechnet. Ferien kommen aus einer mitgelieferten Datendatei auf Grundlage der amtlichen Ferienordnung (derzeit bis Schuljahr 2029/30). Beim Anlegen eines Schuljahres füllt florg beides vor, alles bleibt von Hand änderbar.
-- Z2: Ein Stundenplan gilt für ein Schuljahr und enthält alle Lerngruppen. Er ordnet Wochentag und Stunde einer Lerngruppe zu; das Fach ergibt sich aus der Lerngruppe. Er hat einen Gültigkeitszeitraum, weil er sich unterjährig ändern kann.
-- Z2a: Ein Stundenplan kann im Wechsel von A- und B-Woche laufen. Gezählt werden nur Schulwochen, also Wochen mit mindestens einem Schultag.
+- Z2: Ein Stundenplan gilt für ein Schuljahr und enthält alle Lerngruppen. Er ordnet Wochentag und Stunde einer Lerngruppe zu; das Fach ergibt sich aus der Lerngruppe. Er gilt ab seinem Beginn, bis der nächste Stundenplan beginnt oder das Schuljahr endet. Ein neuer Stundenplan kann als Kopie eines vorhandenen beginnen.
+- Z2a: Ein Stundenplan kann im Wechsel von A- und B-Woche laufen. Gezählt werden nur Schulwochen, also Wochen mit mindestens einem Schultag. Auch eine Woche mit nur ein oder zwei Schultagen zählt.
 - Z3: Aus Schultagen und Stundenplan erzeugt florg alle Unterrichtsblöcke des Schuljahres.
 - Z4: Aufeinanderfolgende Stunden derselben Gruppe am selben Tag bilden automatisch einen Block. Ein Block hat eine Dauer in Unterrichtsstunden.
 - Z5: Ein Block lässt sich von Hand teilen, etwa wenn die zweite Stunde ausfällt.
-- Z5a: Blöcke lassen sich auch von Hand anlegen, aber nicht löschen oder verschieben. Wer einen Block verschieben will, markiert ihn als Ausfall (Z6) und legt einen neuen an. Außer beim Abgleich (Z5b) verschwinden Blöcke nur mit ihrem ganzen Schuljahr (P7).
-- Z5b: Ändern sich Stundenplan oder unterrichtsfreie Zeiten, gleicht florg die Blöcke ab, auch rückwirkend. Geändert werden nur unberührte Blöcke. Geteilte, ausgefallene, gehaltene und von Hand angelegte Blöcke sowie Blöcke mit Daten bleiben und belegen ihre Stunden. Die Regeln stehen in `docs/datenmodell.md` (D-B1 bis D-B6).
+- Z5a: Blöcke lassen sich auch von Hand anlegen, aber nicht löschen oder verschieben. Wer einen Block verschieben will, markiert ihn als Ausfall (Z6) und legt einen neuen an. Außer beim Abgleich (Z5b) und beim Zurücksetzen eines Tages (Z5c) verschwinden Blöcke nur mit ihrem ganzen Schuljahr (P7).
+- Z5b: Ändern sich Stundenplan, unterrichtsfreie Zeiten oder der erste oder letzte Schultag, gleicht florg die Blöcke ab, auch rückwirkend. Geändert werden nur unberührte Blöcke. Geteilte, ausgefallene, gehaltene und von Hand angelegte Blöcke sowie Blöcke mit Daten bleiben und belegen ihre Stunden. Die Regeln stehen in `docs/datenmodell.md` (D-B1 bis D-B6).
+- Z5c: Ein Tag einer Lerngruppe lässt sich auf den Stundenplan zurücksetzen, etwa nach einem Versehen. Geteilte, ausgefallene und von Hand angelegte Blöcke dieses Tages verschwinden, und der Tag entsteht neu aus dem Stundenplan. Gehaltene Blöcke und Blöcke mit Daten bleiben.
 - Z6: Blöcke können als Ausfall markiert werden (Krankheit, Wandertag, Praktikum), mit optionalem Grund.
 - Z7: Das verfügbare Stundenbudget je Gruppe ist die Summe der Dauern aller nicht ausgefallenen Blöcke. Es rechnet sich laufend neu.
 - Z8: Eine Lerngruppe besteht aus Schülern, die aus verschiedenen Klassen stammen können. Jeder Schüler hat Vorname und Anrede (er, sie oder nur Vorname). Nachname und Klasse sind optional.
@@ -339,7 +340,9 @@ Stufe 1 wäre als ein einziger Pull Request zu groß zum Testen. Sie wird deshal
 | D1 | Zweite Menüzeile mit Auswahl des Schuljahres, Fächer, Klassen | Schuljahr umschalten, Fächer und Klassen pflegen | erledigt |
 | D2 | Schüler mit Schuljahreseintrag, CSV-Import | Schüler eines Schuljahres pflegen und als Liste einlesen | erledigt |
 | D3 | Lerngruppen mit Mitgliedern | Lerngruppen anlegen und Schüler zuordnen | erledigt |
-| E | Stundenplan mit A/B-Wochen, Blockerzeugung, Stundenbudget | Alle Blöcke des Jahres und das Budget je Gruppe | offen |
+| E1 | Stundenplan mit A/B-Wochen | Stundenpläne anlegen, kopieren und Stunden eintragen | erledigt |
+| E2 | Unterrichtsblöcke erzeugen und abgleichen, Stundenbudget | Alle Blöcke des Jahres und das Budget je Gruppe | offen |
+| E3 | Blöcke von Hand ändern: teilen, Ausfall, anlegen, Tag zurücksetzen | Das Budget folgt den Änderungen, ein Versehen lässt sich zurücknehmen | offen |
 | F | Schuljahreswechsel: Schüler aus einem anderen Schuljahr übernehmen, Hinweis im CSV-Import (Z9a). Spätestens vor Stufe 4 | Schüler ins nächste Schuljahr übernehmen, ohne sie neu anzulegen | offen |
 | G | Datensicherung: Befehl `florg backup`, Anleitung zum Sichern und Zurückspielen (P1 bis P4). Unabhängig von E und F, vor den ersten echten Schülerdaten | Sicherung erzeugen und zurückspielen | offen |
 | H | Vollständige Löschung je Schüler und je Schuljahr (P6 bis P9). Nach E und F | Einen Schüler und ein Schuljahr mit allen Daten löschen | offen |

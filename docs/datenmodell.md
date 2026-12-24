@@ -242,19 +242,22 @@ Ein Schüler kann in mehreren Lerngruppen sein. Die Datumsfelder decken Wechsel 
 
 ### timetable
 
-Ein Stundenplan mit Gültigkeitszeitraum. Ändert sich der Plan während des Jahres, wird ein neuer Stundenplan angelegt, der den alten ablöst.
+Ein Stundenplan gilt ab seinem Beginn, bis der nächste Stundenplan des Schuljahres beginnt oder das Schuljahr endet. Ändert sich der Plan während des Jahres, wird ein neuer Stundenplan angelegt, der den alten ablöst. Das Ende wird berechnet und nicht gespeichert.
 
 | Feld | Typ | Pflicht | Bedeutung |
 | --- | --- | --- | --- |
 | `id` | Ganzzahl | ja | Primärschlüssel |
 | `school_year_id` | Fremdschlüssel | ja | Schuljahr |
 | `name` | Text | ja | z. B. "ab September" |
-| `valid_from` | Datum | ja | Erster Tag der Gültigkeit |
-| `valid_to` | Datum | nein | Leer bedeutet: bis Schuljahresende |
+| `valid_from` | Datum | ja | Erster Tag der Gültigkeit, eindeutig je Schuljahr |
 | `cycle_length` | Ganzzahl | ja | 1 = jede Woche gleich, 2 = Wechsel von A- und B-Woche |
-| `cycle_anchor_date` | Datum | nein | Ein Tag in einer Schulwoche, die A-Woche ist. Pflicht bei `cycle_length` 2 |
+| `cycle_anchor_date` | Datum | nein | Montag einer Schulwoche, die A-Woche ist. Pflicht bei `cycle_length` 2, sonst leer |
 
-Die Gültigkeitszeiträume der Stundenpläne eines Schuljahres überschneiden sich nicht.
+- `valid_from` liegt im Schuljahr. Die A-Woche ist eine Schulwoche (D-B1a) des Schuljahres. Sie darf vor `valid_from` liegen, damit der Wechsel über einen neuen Stundenplan hinweg weiterläuft. Der gespeicherte Montag selbst kann frei sein.
+- Eine Änderung am Schuljahr oder an unterrichtsfreien Zeiten wird abgelehnt, wenn danach ein `valid_from` außerhalb des Schuljahres läge oder eine festgelegte A-Woche keine Schulwoche mehr wäre.
+- Ein neuer Stundenplan kann die Stunden eines anderen Stundenplans desselben Schuljahres übernehmen. Danach sind beide unabhängig.
+- `cycle_length` lässt sich nur auf 1 ändern, wenn kein Eintrag nur für A oder B gilt.
+- Wird ein Stundenplan gelöscht, werden seine Einträge mitgelöscht. In seinem Zeitraum gilt dann der vorige Stundenplan weiter.
 
 ### timetable_entry
 
@@ -266,10 +269,10 @@ Eine einzelne Stunde im Wochenraster.
 | `timetable_id` | Fremdschlüssel | ja | Stundenplan |
 | `learning_group_id` | Fremdschlüssel | ja | Lerngruppe |
 | `weekday` | Ganzzahl | ja | 1 = Montag bis 5 = Freitag |
-| `period` | Ganzzahl | ja | Nummer der Unterrichtsstunde am Tag |
+| `period` | Ganzzahl | ja | Nummer der Unterrichtsstunde am Tag, 1 bis 10. Eine Mittagspause hat eine eigene Nummer |
 | `cycle_week` | Ganzzahl | nein | Leer = jede Woche, 1 = nur A-Woche, 2 = nur B-Woche |
 
-Je Stundenplan, Wochentag, Stunde und Woche im Wechsel gibt es höchstens einen Eintrag. Ein Eintrag für jede Woche schließt Einträge für A oder B auf demselben Platz aus.
+Je Stundenplan, Wochentag, Stunde und Woche im Wechsel gibt es höchstens einen Eintrag. Ein Eintrag für jede Woche schließt Einträge für A oder B auf demselben Platz aus. Die Einträge eines Stundenplans werden immer gemeinsam gespeichert, damit der Abgleich der Blöcke (D-B3) keine Zwischenstände sieht.
 
 ### lesson_block
 
@@ -282,7 +285,7 @@ Je Stundenplan, Wochentag, Stunde und Woche im Wechsel gibt es höchstens einen 
 | `duration` | Ganzzahl | ja | Dauer in Unterrichtsstunden, mindestens 1 |
 | `status` | Text | ja | `planned`, `held` oder `cancelled` |
 | `cancel_reason` | Text | nein | Grund bei Ausfall |
-| `origin` | Text | ja | `generated` (aus dem Stundenplan) oder `manual` (von Hand angelegt oder geändert) |
+| `origin` | Text | ja | `generated` (aus dem Stundenplan), `split` (von Hand geteilt) oder `manual` (von Hand angelegt) |
 
 Je Lerngruppe, Datum und erster Stunde gibt es höchstens einen Block.
 
@@ -313,15 +316,17 @@ Je Lerngruppe, Datum und erster Stunde gibt es höchstens einen Block.
 ### Regeln zur Erzeugung der Blöcke
 
 - D-B1: Für jeden Schultag eines Schuljahres, der in keiner unterrichtsfreien Zeit liegt, erzeugt florg aus dem an diesem Tag gültigen Stundenplan die Blöcke (Regel Z3).
-- D-B1a: Eine Schulwoche ist eine Kalenderwoche von Montag bis Freitag mit mindestens einem Schultag. Wochen, die ganz in unterrichtsfreie Zeiten fallen, sind keine Schulwochen.
+- D-B1a: Eine Schulwoche ist eine Kalenderwoche von Montag bis Freitag mit mindestens einem Schultag, auch wenn es nur einer oder zwei sind. Wochen, die ganz in unterrichtsfreie Zeiten fallen, sind keine Schulwochen.
 - D-B1b: Bei einem Stundenplan mit A/B-Wechsel zählen nur Schulwochen. Die Schulwoche des Ankerdatums ist eine A-Woche, die nächste Schulwoche eine B-Woche, dann wieder A. Ferien unterbrechen die Zählung, verschieben sie aber nicht: Nach den Ferien folgt die Woche, die vorher nicht dran war.
 - D-B2: Aufeinanderfolgende Stunden derselben Lerngruppe am selben Tag ergeben einen Block mit entsprechender Dauer (Z4).
-- D-B3: Ändern sich Stundenplan oder unterrichtsfreie Zeiten, gleicht florg die Blöcke im ganzen Gültigkeitszeitraum ab, auch rückwirkend. Geändert oder gelöscht werden nur unberührte Blöcke: Status `planned`, Ursprung `generated` und ohne Daten. Passt ein unberührter Block weiterhin, bleibt er mit seiner `id` bestehen.
+- D-B3: Ändern sich Stundenplan, unterrichtsfreie Zeiten oder der erste oder letzte Schultag, gleicht florg die Blöcke im ganzen Schuljahr ab, auch rückwirkend. Geändert oder gelöscht werden nur unberührte Blöcke: Status `planned`, Ursprung `generated` und ohne Daten. Passt ein unberührter Block weiterhin, bleibt er mit seiner `id` bestehen. Er passt, wenn Lerngruppe, Tag und erste Stunde gleich sind; seine Dauer wird angepasst.
 - D-B3a: Blöcke, die nach D-B4 bestehen bleiben, belegen ihre Stunden. Für diese Stunden erzeugt florg bei derselben Lerngruppe am selben Tag nichts neu. Die übrigen Stunden werden nach D-B2 zu Blöcken zusammengefasst.
 - D-B3b: Einen Sonderfall für den ersten Stundenplan gibt es nicht: Wird er mitten im Jahr angelegt, entstehen auch die vergangenen Blöcke ab `valid_from`. Für einen Planwechsel wird ein neuer Stundenplan angelegt, statt den laufenden zu ändern. Sonst ändern sich auch vergangene Blöcke ohne Nachweis.
-- D-B4: Blöcke mit Status `held` oder `cancelled`, Blöcke mit Ursprung `manual` und Blöcke, an denen Daten hängen, werden beim Abgleich nie geändert oder gelöscht. Passt ein solcher Block nicht mehr zum Stundenplan, zeigt florg das als Hinweis an.
-- D-B5: Teilen eines Blocks (Z5) verkürzt den bestehenden Block und legt für den Rest einen neuen an. Beide erhalten den Ursprung `manual`.
-- D-B5a: Blöcke lassen sich von Hand teilen, als Ausfall markieren und anlegen, aber nicht löschen oder verschieben (Z5a). Ein gelöschter oder verschobener Block käme beim nächsten Abgleich zurück.
+- D-B4: Blöcke mit Status `held` oder `cancelled`, Blöcke mit Ursprung `split` oder `manual` und Blöcke, an denen Daten hängen, werden beim Abgleich nie geändert oder gelöscht. florg zeigt einen Hinweis in drei Fällen: Ein geteilter Block passt nicht mehr zum Stundenplan, ein nicht ausgefallener Block liegt an einem unterrichtsfreien Tag, oder zwei nicht ausgefallene Blöcke verschiedener Lerngruppen liegen in derselben Stunde.
+- D-B4a: Eine Änderung am ersten oder letzten Schultag wird abgelehnt, wenn danach ein Block nach D-B4 außerhalb des Schuljahres läge.
+- D-B5: Teilen eines Blocks (Z5) verkürzt den bestehenden Block und legt für den Rest einen neuen an. Beide erhalten den Ursprung `split`.
+- D-B5a: Blöcke lassen sich von Hand teilen, als Ausfall markieren und anlegen, aber nicht löschen oder verschieben (Z5a). Ein gelöschter oder verschobener Block käme beim nächsten Abgleich zurück. Von Hand angelegt wird ein Block nur in Stunden, in denen kein nicht ausgefallener Block liegt, auch nicht der einer anderen Lerngruppe.
+- D-B5b: "Tag zurücksetzen" (Z5c) löscht für eine Lerngruppe an einem Tag alle Blöcke, die nicht `held` sind und keine Daten haben, und erzeugt den Tag nach D-B1 bis D-B3a neu. Das ist die einzige Ausnahme von D-B5a.
 - D-B6: Das Stundenbudget einer Lerngruppe ist die Summe von `duration` über alle Blöcke, deren Status nicht `cancelled` ist (Z7). Es wird berechnet und nicht gespeichert.
 
 ## Bewusst weggelassen in Stufe 1
@@ -338,5 +343,4 @@ Je Lerngruppe, Datum und erster Stunde gibt es höchstens einen Block.
 
 ## Offene Punkte zu Stufe 1
 
-1. Zählt eine Woche mit nur einem oder zwei Schultagen als Schulwoche für den A/B-Wechsel? Regel D-B1a sagt ja. Das ist an der Schule zu prüfen.
-2. Zählt eine zugeordnete Lerneinheit als "Daten" im Sinne von D-B3? Das wird vor Stufe 2 festgelegt.
+1. Zählt eine zugeordnete Lerneinheit als "Daten" im Sinne von D-B3? Das wird vor Stufe 2 festgelegt.

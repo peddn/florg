@@ -16,6 +16,8 @@ Bezeichner folgen dem Glossar in `docs/konzept.md`, Abschnitt 2.
 - D6: Aufzählungswerte (z. B. Status) werden als englischer Text gespeichert und im Code als Enum geführt.
 - D7: Schemaänderungen laufen ausschließlich über Migrationen.
 - D8: Es gibt genau ein Konto je Instanz. Tabellen tragen deshalb keinen Besitzer.
+- D9: Vollständig gelöscht wird nur je Schüler und je Schuljahr (`docs/konzept.md`, P6 und P7). Die Löschsperren in Teil 2 gelten für das einfache Löschen, nicht für diese beiden Wege. Jede Tabelle mit Schülerdaten außer `student` selbst hat deshalb einen eindeutigen Bezug zu Schüler und Schuljahr, direkt oder über einen Block oder eine Lerngruppe. Das ist vor Stufe 4 für Notizen ohne Block und vor Stufe 5 für Zeugnistexte festzulegen.
+- D10: Der Befehl `florg backup` (`docs/konzept.md`, P1) nutzt eine Funktion von SQLite. Bei einem Wechsel zu PostgreSQL ersetzt ihn `pg_dump`.
 
 ## Teil 1: Gesamtmodell (grob)
 
@@ -82,7 +84,7 @@ erDiagram
 
 ### Andockpunkte, die Stufe 1 schon berücksichtigt
 
-- `lesson_block` ist der Anker für Nachweis, Anwesenheit und Beobachtung (Regeln B1, W3). Deshalb bekommt jeder Block eine stabile `id` und wird nie gelöscht, sobald Daten an ihm hängen (Regel D-B4 unten).
+- `lesson_block` ist der Anker für Nachweis, Anwesenheit und Beobachtung (Regeln B1, W3). Deshalb bekommt jeder Block eine stabile `id` und wird nie einzeln gelöscht, sobald Daten an ihm hängen (Regel D-B4 unten). Er verschwindet dann nur mit seinem ganzen Schuljahr (D9).
 - `learning_group` trägt später die Katalogversion (K2), die Kompetenzauswahl (K5), die Themenbereiche und die Leistungsnachweise.
 - `student` ist unabhängig vom Schuljahr, damit Beobachtungen über Jahre weiterlaufen (Z9, B10). Die Zugehörigkeit zu Klasse und Lerngruppe ist je Schuljahr eigens gespeichert.
 - `lesson_block.learning_unit_id` kommt in Stufe 2 als neues, optionales Feld dazu. Stufe 1 braucht es nicht.
@@ -156,7 +158,7 @@ Ferien, Feiertage und andere unterrichtsfreie Tage. Ein einzelner Tag hat gleich
 
 Eine unterrichtsfreie Zeit liegt vollständig im Schuljahr, und ihr erster Tag liegt nicht nach dem letzten. Unterrichtsfreie Zeiten dürfen sich überschneiden, etwa ein Feiertag in den Ferien.
 
-Wird ein Schuljahr gelöscht, werden seine unterrichtsfreien Zeiten mitgelöscht. Sobald Schuljahreseinträge, Lerngruppen oder Stundenpläne an einem Schuljahr hängen, lässt es sich nicht mehr löschen.
+Wird ein Schuljahr gelöscht, werden seine unterrichtsfreien Zeiten mitgelöscht. Sobald Schuljahreseinträge, Lerngruppen oder Stundenpläne an einem Schuljahr hängen, lässt es sich nicht mehr einfach löschen, sondern nur vollständig mit allem, was daran hängt (D9).
 
 ### subject
 
@@ -201,7 +203,7 @@ Ein Schüler in einem Schuljahr (Schuljahreseintrag), optional mit seiner Klasse
 | `school_year_id` | Fremdschlüssel | ja | Schuljahr |
 | `school_class_id` | Fremdschlüssel | nein | Klasse in diesem Schuljahr; leer bedeutet: ohne Klasse |
 
-Ein Schüler hat je Schuljahr höchstens einen Schuljahreseintrag. Wird der letzte Schuljahreseintrag eines Schülers entfernt, wird auch der Schüler gelöscht. Mit einem Schuljahreseintrag enden die Mitgliedschaften des Schülers in den Lerngruppen dieses Schuljahres.
+Ein Schüler hat je Schuljahr höchstens einen Schuljahreseintrag. Wird der letzte Schuljahreseintrag eines Schülers entfernt, wird auch der Schüler gelöscht. Mit einem Schuljahreseintrag enden die Mitgliedschaften des Schülers in den Lerngruppen dieses Schuljahres. Hängen in diesem Schuljahr schon Daten am Schüler, etwa Fehlzeiten, Beobachtungen oder Noten, lässt sich der Eintrag nicht entfernen, sondern nur der Schüler vollständig löschen (D9). Mitgliedschaften zählen nicht als solche Daten.
 
 Regeln zum Schuljahreswechsel (Z9a):
 
@@ -219,7 +221,7 @@ Regeln zum Schuljahreswechsel (Z9a):
 | `subject_id` | Fremdschlüssel | ja | Fach |
 | `name` | Text | ja | z. B. "7a/b Technik Gruppe 1", eindeutig je Schuljahr |
 
-Der Name ist je Schuljahr eindeutig, ohne Rücksicht auf Groß- und Kleinschreibung. Listen sortieren Lerngruppen wie Klassen: nach der Zahl am Anfang, dann nach dem Rest. Wird eine Lerngruppe gelöscht, werden ihre Mitgliedschaften mitgelöscht. Sobald Stundenpläne oder Unterrichtsblöcke an ihr hängen, lässt sie sich nicht mehr löschen.
+Der Name ist je Schuljahr eindeutig, ohne Rücksicht auf Groß- und Kleinschreibung. Listen sortieren Lerngruppen wie Klassen: nach der Zahl am Anfang, dann nach dem Rest. Wird eine Lerngruppe gelöscht, werden ihre Mitgliedschaften mitgelöscht. Sobald Stundenpläne oder Unterrichtsblöcke an ihr hängen, lässt sie sich nicht mehr einzeln löschen, sondern nur mit ihrem Schuljahr (D9).
 
 ### group_membership
 
@@ -317,7 +319,7 @@ Je Lerngruppe, Datum und erster Stunde gibt es höchstens einen Block.
 - D-B3: Ändern sich Stundenplan oder unterrichtsfreie Zeiten, gleicht florg die Blöcke im ganzen Gültigkeitszeitraum ab, auch rückwirkend. Geändert oder gelöscht werden nur unberührte Blöcke: Status `planned`, Ursprung `generated` und ohne Daten. Passt ein unberührter Block weiterhin, bleibt er mit seiner `id` bestehen.
 - D-B3a: Blöcke, die nach D-B4 bestehen bleiben, belegen ihre Stunden. Für diese Stunden erzeugt florg bei derselben Lerngruppe am selben Tag nichts neu. Die übrigen Stunden werden nach D-B2 zu Blöcken zusammengefasst.
 - D-B3b: Einen Sonderfall für den ersten Stundenplan gibt es nicht: Wird er mitten im Jahr angelegt, entstehen auch die vergangenen Blöcke ab `valid_from`. Für einen Planwechsel wird ein neuer Stundenplan angelegt, statt den laufenden zu ändern. Sonst ändern sich auch vergangene Blöcke ohne Nachweis.
-- D-B4: Blöcke mit Status `held` oder `cancelled`, Blöcke mit Ursprung `manual` und Blöcke, an denen Daten hängen, werden nie automatisch geändert oder gelöscht. Passt ein solcher Block nicht mehr zum Stundenplan, zeigt florg das als Hinweis an.
+- D-B4: Blöcke mit Status `held` oder `cancelled`, Blöcke mit Ursprung `manual` und Blöcke, an denen Daten hängen, werden beim Abgleich nie geändert oder gelöscht. Passt ein solcher Block nicht mehr zum Stundenplan, zeigt florg das als Hinweis an.
 - D-B5: Teilen eines Blocks (Z5) verkürzt den bestehenden Block und legt für den Rest einen neuen an. Beide erhalten den Ursprung `manual`.
 - D-B5a: Blöcke lassen sich von Hand teilen, als Ausfall markieren und anlegen, aber nicht löschen oder verschieben (Z5a). Ein gelöschter oder verschobener Block käme beim nächsten Abgleich zurück.
 - D-B6: Das Stundenbudget einer Lerngruppe ist die Summe von `duration` über alle Blöcke, deren Status nicht `cancelled` ist (Z7). Es wird berechnet und nicht gespeichert.

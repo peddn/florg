@@ -130,7 +130,7 @@ Nicht im Startkatalog: 1.1 und alle weiteren entwicklungsbezogenen Abschnitte, 1
 - Z3: Aus Schultagen und Stundenplan erzeugt florg alle Unterrichtsblöcke des Schuljahres.
 - Z4: Aufeinanderfolgende Stunden derselben Gruppe am selben Tag bilden automatisch einen Block. Ein Block hat eine Dauer in Unterrichtsstunden.
 - Z5: Ein Block lässt sich von Hand teilen, etwa wenn die zweite Stunde ausfällt.
-- Z5a: Blöcke lassen sich auch von Hand anlegen, aber nicht löschen oder verschieben. Wer einen Block verschieben will, markiert ihn als Ausfall (Z6) und legt einen neuen an.
+- Z5a: Blöcke lassen sich auch von Hand anlegen, aber nicht löschen oder verschieben. Wer einen Block verschieben will, markiert ihn als Ausfall (Z6) und legt einen neuen an. Außer beim Abgleich (Z5b) verschwinden Blöcke nur mit ihrem ganzen Schuljahr (P7).
 - Z5b: Ändern sich Stundenplan oder unterrichtsfreie Zeiten, gleicht florg die Blöcke ab, auch rückwirkend. Geändert werden nur unberührte Blöcke. Geteilte, ausgefallene, gehaltene und von Hand angelegte Blöcke sowie Blöcke mit Daten bleiben und belegen ihre Stunden. Die Regeln stehen in `docs/datenmodell.md` (D-B1 bis D-B6).
 - Z6: Blöcke können als Ausfall markiert werden (Krankheit, Wandertag, Praktikum), mit optionalem Grund.
 - Z7: Das verfügbare Stundenbudget je Gruppe ist die Summe der Dauern aller nicht ausgefallenen Blöcke. Es rechnet sich laufend neu.
@@ -206,7 +206,7 @@ Nicht im Startkatalog: 1.1 und alle weiteren entwicklungsbezogenen Abschnitte, 1
 - N10: Fehlende erhalten "nicht teilgenommen". Das zählt nicht in den Schnitt und kann nachgetragen werden.
 - N11: Sterne fließen nicht in Noten ein. Sie werden bei der Notenfindung daneben angezeigt.
 - N12: Der Zeitraum hängt an der Zeugnisart. Vorbelegung: Zwischenzeugnis bis zum Halbjahr, Jahreszeugnis über das ganze Schuljahr.
-- N13: Ausgaben sind die Notenliste je Gruppe und die Leistungsübersicht je Schüler mit Nachweisen, Schnitt, Sterneverlauf je Abschnitt und Notizen.
+- N13: Ausgaben sind die Notenliste je Gruppe und die Leistungsübersicht je Schüler mit Nachweisen, Schnitt, Sterneverlauf je Abschnitt und Notizen. Die Leistungsübersicht ist Teil der Schülerübersicht (P5) und keine eigene Seite daneben.
 
 ## 10 Modul Kosten
 
@@ -238,7 +238,7 @@ Nicht im Startkatalog: 1.1 und alle weiteren entwicklungsbezogenen Abschnitte, 1
 - L10: Die Anwendung ist nur über HTTPS erreichbar. Im Betrieb übernimmt das ein vorgeschalteter Reverse-Proxy; florg selbst lauscht nur lokal. Die öffentliche Adresse steht in der Konfiguration (`FLORG_PUBLIC_URL`). Anmeldelinks werden nur aus ihr gebildet, nie aus Angaben der Anfrage.
 - L11: Die SMTP-Zugangsdaten stehen in einer Konfigurationsdatei oder in Umgebungsvariablen auf dem Server, nie in der Datenbank und nicht in der Oberfläche. Die Verbindung zum Mailserver ist verschlüsselt.
 - L11a: Sind keine SMTP-Werte gesetzt, schreibt florg die Mail mit dem Anmeldelink ins Server-Protokoll, statt sie zu verschicken. Das dient der Entwicklung und als Notweg, wenn der Mailversand ausfällt. L5 gilt unverändert: Der Link aus dem Protokoll funktioniert nur in dem Browser, der ihn angefordert hat. florg warnt beim Start, und die Anmeldeseite weist darauf hin. Unvollständige SMTP-Werte sind ein Startfehler.
-- L12: Zwei Befehle auf dem Server gehören zum Betrieb: Konto anlegen oder dessen Adresse ändern, Testmail verschicken. Eine Adressänderung beendet alle Sitzungen und verwirft offene Anmeldelinks. Einen Befehl, der einen Anmeldelink ausgibt, gibt es nicht.
+- L12: Drei Befehle auf dem Server gehören zum Betrieb: Konto anlegen oder dessen Adresse ändern, Testmail verschicken, Datenbank sichern (P1). Eine Adressänderung beendet alle Sitzungen und verwirft offene Anmeldelinks. Einen Befehl, der einen Anmeldelink ausgibt, gibt es nicht.
 - L13: Kryptografie, Zufallszahlen, Hashing, Cookies und Mailversand kommen aus etablierten Bibliotheken und werden nicht selbst geschrieben. Sitzungen liegen in der eigenen Tabelle `session`; selbst geschrieben sind dabei nur das Nachschlagen und die Ablaufprüfung.
 
 ### Entwicklung und Test
@@ -248,10 +248,23 @@ Nicht im Startkatalog: 1.1 und alle weiteren entwicklungsbezogenen Abschnitte, 1
 - E3: Enthält die Datenbank schon Fachdaten, bricht der Befehl ab. Mit dem Zusatz `--reset` löscht er vorher alle Fachdaten. Konto, Sitzungen und offene Anmeldelinks bleiben erhalten.
 - E4: `--reset` verweigert den Dienst, wenn der Mailversand eingerichtet ist. So trifft er keine Instanz im Betrieb.
 
+### Datensicherung
+
+- P1: Der Befehl `florg backup` schreibt im laufenden Betrieb eine geprüfte Kopie der Datenbank in ein Verzeichnis. Er ändert die Datenbank nicht, auch nicht ihr Schema. So hält er vor einem Update den alten Stand fest. Die Kopie ist nur für ihren Besitzer lesbar.
+- P2: Der Befehl behält die letzten 30 Kopien. Die Zahl ist einstellbar. Er löscht nur Dateien, die er selbst angelegt hat.
+- P3: Zeitplan, Verschlüsselung und die Kopie auf ein zweites System übernehmen Werkzeuge des Servers, nicht florg (L13). Die README beschreibt einen Weg, auch für das Zurückspielen. Auf dem zweiten System gilt dieselbe Aufbewahrung wie in P2.
+- P3a: Nach dem Zurückspielen gehört "Überall abmelden" dazu, weil mit der Kopie auch alte Sitzungen zurückkommen.
+- P4: Die Datensicherung ist eingerichtet und einmal zurückgespielt, bevor echte Schülerdaten in florg stehen.
+
 ### Datenschutz
 
 - Die Daten liegen auf einem vom Lehrer privat gemieteten Server. Ob das für Schülerdaten zulässig ist, klärt jeder Nutzer mit Schulleitung oder Datenschutzbeauftragtem. Dieses Dokument trifft dazu keine rechtliche Aussage.
-- florg unterstützt datensparsames Arbeiten: Kürzel statt Klarnamen als Option, verschlüsselte Übertragung, vollständiger Export und Löschung je Schüler, Gruppe und Schuljahr.
+- florg unterstützt datensparsames Arbeiten: Kürzel statt Klarnamen als Option, verschlüsselte Übertragung, eine vollständige Übersicht je Schüler (P5) und die vollständige Löschung je Schüler und je Schuljahr (P6 bis P9).
+- P5: Je Schüler zeigt eine Übersicht alle über ihn gespeicherten Daten aus allen Schuljahren, als Text kopierbar und als PDF druckbar. Sie nennt keine anderen Schüler. Freitext in Notizen kann florg darauf nicht prüfen; die Übersicht weist darauf hin. Für Gruppen genügen die Listen aus W7, S13 und N13, für ein ganzes Schuljahr die Datensicherung.
+- P6: Ein Schüler lässt sich mit allen Daten aus allen Schuljahren löschen. "Aus dem Schuljahr entfernen" ist nur für Korrekturen da: Hängen in diesem Schuljahr schon Daten am Schüler, verweigert florg das und verweist auf das vollständige Löschen.
+- P7: Ein Schuljahr lässt sich mit allem löschen, was daran hängt: unterrichtsfreie Zeiten, Lerngruppen, Stundenpläne, Unterrichtsblöcke und deren Daten. Schüler ohne weiteres Schuljahr werden mitgelöscht. Fächer, Klassen, Kataloge und Vorlagen bleiben. Eine einzelne Lerngruppe mit Stundenplan oder Blöcken lässt sich nur so löschen.
+- P8: Vor P6 und P7 zeigt florg in einem Modal, wie viel gelöscht wird. Bei P7 wird zusätzlich der Name des Schuljahres eingetippt.
+- P9: Gelöschte Daten werden in der Datenbankdatei überschrieben. In Sicherungen bleiben sie, bis diese ablaufen (P2). Wird eine ältere Sicherung zurückgespielt, muss die Löschung wiederholt werden.
 
 ### Import und Export
 
@@ -285,6 +298,7 @@ Nicht im Startkatalog: 1.1 und alle weiteren entwicklungsbezogenen Abschnitte, 1
 - Aufrunden auf Einkaufseinheiten
 - Erzeugen amtlicher Zeugnisformulare
 - Noten mit Tendenzen
+- Automatische Löschung nach Ablauf einer Frist
 
 ## 13 Offene Punkte
 
@@ -306,7 +320,7 @@ Es gibt keinen Zeitdruck. Die Anwendung wird 2026 nicht produktiv genutzt. Jede 
 | 1 | Grundgerüst, Login, Schuljahr, Lerngruppen, Schüler, Stundenplan, Unterrichtsblöcke | Alle Blöcke des Jahres und das Stundenbudget sind sichtbar |
 | 2 | Katalogimport, Themenbereiche, Lerneinheiten, Kompetenzzuordnung | Die Jahresplanung steht |
 | 3 | Wochenansicht und Unterrichtsnachweis | Der Nachweis entsteht aus der Planung |
-| 4 | Anwesenheit, Sternebewertung, Notizen | Die Beobachtungen laufen |
+| 4 | Anwesenheit, Sternebewertung, Notizen, Schülerübersicht (P5) | Die Beobachtungen laufen |
 | 5 | Satzbausteine und Zeugnistexte | Zeugnisbemerkungen entstehen aus den Beobachtungen |
 | 6 | Noten mit Kriterienraster | Die Notenverwaltung ist komplett |
 | 7 | Rohmaterial, Stücklisten, Kostenauswertung | Die Kostenkalkulation ist komplett |
@@ -327,6 +341,8 @@ Stufe 1 wäre als ein einziger Pull Request zu groß zum Testen. Sie wird deshal
 | D3 | Lerngruppen mit Mitgliedern | Lerngruppen anlegen und Schüler zuordnen | erledigt |
 | E | Stundenplan mit A/B-Wochen, Blockerzeugung, Stundenbudget | Alle Blöcke des Jahres und das Budget je Gruppe | offen |
 | F | Schuljahreswechsel: Schüler aus einem anderen Schuljahr übernehmen, Hinweis im CSV-Import (Z9a). Spätestens vor Stufe 4 | Schüler ins nächste Schuljahr übernehmen, ohne sie neu anzulegen | offen |
+| G | Datensicherung: Befehl `florg backup`, Anleitung zum Sichern und Zurückspielen (P1 bis P4). Unabhängig von E und F, vor den ersten echten Schülerdaten | Sicherung erzeugen und zurückspielen | offen |
+| H | Vollständige Löschung je Schüler und je Schuljahr (P6 bis P9). Nach E und F | Einen Schüler und ein Schuljahr mit allen Daten löschen | offen |
 
 ## 15 Arbeitsregeln für die Umsetzung
 

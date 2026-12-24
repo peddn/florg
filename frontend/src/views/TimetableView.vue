@@ -4,10 +4,11 @@ import { useRoute } from 'vue-router'
 
 import ConfirmDialog from '../components/ConfirmDialog.vue'
 import ModalDialog from '../components/ModalDialog.vue'
+import NoticeMessage from '../components/NoticeMessage.vue'
 import TimetableEditor from '../components/TimetableEditor.vue'
 import TimetableForm from '../components/TimetableForm.vue'
 import TimetableGrid from '../components/TimetableGrid.vue'
-import { formatDate, formatRange, today } from '../format'
+import { blockChangesText, formatDate, formatRange, today } from '../format'
 import { useLearningGroupsStore } from '../stores/learningGroups'
 import { useSchoolYearsStore } from '../stores/schoolYears'
 import { useTimetablesStore } from '../stores/timetables'
@@ -22,6 +23,8 @@ const year = computed(() => schoolYears.active)
 const loadError = ref(null)
 const busy = ref(false)
 const error = ref(null)
+// What the last change did to the lesson blocks.
+const notice = ref(null)
 
 // The open window, or null: 'new', 'edit', 'lessons' or 'delete'.
 const dialog = ref(null)
@@ -39,6 +42,8 @@ const selected = computed(() => {
     null
   )
 })
+// Changing a timetable that has started also changes days in the past.
+const alreadyValid = computed(() => selected.value?.valid_from < today())
 const places = computed(() => toPlaces(selected.value?.entries ?? []))
 
 watch(
@@ -49,6 +54,7 @@ watch(
     }
     dialog.value = null
     selectedId.value = null
+    notice.value = null
     const id = Number(yearId)
     const [timetables, groups] = await Promise.all([store.load(id), learningGroups.load(id)])
     loadError.value = timetables.message ?? groups.message
@@ -58,6 +64,7 @@ watch(
 
 function show(type) {
   error.value = null
+  notice.value = null
   dialog.value = type
 }
 
@@ -75,6 +82,8 @@ async function run(request) {
   busy.value = false
   if (result.ok) {
     dialog.value = null
+    // Creating answers with the new timetable around the changes.
+    notice.value = blockChangesText(result.data.block_changes ?? result.data)
   } else {
     error.value = result.message
   }
@@ -134,6 +143,8 @@ const secondaryClass =
         Stundenplan anlegen
       </button>
     </div>
+
+    <NoticeMessage v-model="notice" />
 
     <p v-if="loadError" class="mt-4 text-red-700" role="alert">{{ loadError }}</p>
     <p
@@ -217,6 +228,10 @@ const secondaryClass =
         title="Stundenplan ändern"
         @update:open="setOpen"
       >
+        <p v-if="alreadyValid" class="mb-3 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900">
+          Dieser Stundenplan gilt schon seit {{ formatDate(selected.valid_from) }}. Eine Änderung
+          wirkt auch auf vergangene Tage. Lege für einen Wechsel einen neuen Stundenplan an.
+        </p>
         <TimetableForm
           :timetable="selected"
           :year="year"
@@ -238,6 +253,10 @@ const secondaryClass =
       keep-open
       @update:open="setOpen"
     >
+      <p v-if="alreadyValid" class="mb-3 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900">
+        Dieser Stundenplan gilt schon seit {{ formatDate(selected.valid_from) }}. Eine Änderung
+        wirkt auch auf vergangene Tage. Lege für einen Wechsel einen neuen Stundenplan an.
+      </p>
       <p v-if="learningGroups.list?.length === 0" class="text-slate-700">
         Lege zuerst unter
         <RouterLink

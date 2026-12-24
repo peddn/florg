@@ -18,6 +18,47 @@ export function formatRange(start, end) {
   return start === end ? formatDate(start) : `${formatDate(start)} – ${formatDate(end)}`
 }
 
+const dayMonthFormat = new Intl.DateTimeFormat('de-DE', {
+  weekday: 'short',
+  day: '2-digit',
+  month: '2-digit',
+  timeZone: 'UTC',
+})
+
+// "Di., 15.09."
+export function formatDayMonth(iso) {
+  return dayMonthFormat.format(new Date(`${iso}T00:00:00Z`))
+}
+
+const monthFormat = new Intl.DateTimeFormat('de-DE', {
+  month: 'long',
+  year: 'numeric',
+  timeZone: 'UTC',
+})
+
+// "September 2026" for "2026-09"
+export function formatMonth(isoMonth) {
+  return monthFormat.format(new Date(`${isoMonth}-01T00:00:00Z`))
+}
+
+// The lessons of a block: "3. Stunde" or "3.–5. Stunde".
+export function periodRange(block) {
+  const last = block.first_period + block.duration - 1
+  return last === block.first_period ? `${last}. Stunde` : `${block.first_period}.–${last}. Stunde`
+}
+
+// What a change did to the lesson blocks, or null if nothing.
+export function blockChangesText(changes) {
+  const parts = [
+    [changes.created, 'neu'],
+    [changes.changed, 'geändert'],
+    [changes.removed, 'entfernt'],
+  ]
+    .filter(([count]) => count > 0)
+    .map(([count, label]) => `${count} ${label}`)
+  return parts.length === 0 ? null : `Unterrichtsblöcke: ${parts.join(', ')}.`
+}
+
 // Today as an ISO date in local time, comparable with the dates of the API.
 export function today() {
   const now = new Date()

@@ -5,15 +5,18 @@ import { useRoute, useRouter } from 'vue-router'
 import BusyButton from '../components/BusyButton.vue'
 import ConfirmDialog from '../components/ConfirmDialog.vue'
 import LearningGroupForm from '../components/LearningGroupForm.vue'
+import LessonBlockList from '../components/LessonBlockList.vue'
 import MemberPicker from '../components/MemberPicker.vue'
 import ModalDialog from '../components/ModalDialog.vue'
 import { formatDate, fullName } from '../format'
 import { useLearningGroupsStore } from '../stores/learningGroups'
+import { useLessonBlocksStore } from '../stores/lessonBlocks'
 import { useSubjectsStore } from '../stores/masterData'
 import { useSchoolYearsStore } from '../stores/schoolYears'
 import { useStudentsStore } from '../stores/students'
 
 const store = useLearningGroupsStore()
+const lessonBlocks = useLessonBlocksStore()
 const students = useStudentsStore()
 const subjects = useSubjectsStore()
 const schoolYears = useSchoolYearsStore()
@@ -23,6 +26,7 @@ const router = useRouter()
 const group = computed(() => store.current)
 const year = computed(() => schoolYears.active)
 const loadError = ref(null)
+const blocksError = ref(null)
 const busy = ref(false)
 const error = ref(null)
 
@@ -78,8 +82,12 @@ watch(
       return
     }
     dialog.value = null
-    const result = await store.loadCurrent(groupId)
+    const [result, blocks] = await Promise.all([
+      store.loadCurrent(groupId),
+      lessonBlocks.load(Number(groupId)),
+    ])
     loadError.value = result.message
+    blocksError.value = blocks.message
     // An address that names the wrong school year is corrected.
     if (result.ok && String(result.data.school_year_id) !== String(route.params.yearId)) {
       await router.replace({
@@ -286,6 +294,26 @@ function periodText(member) {
           </tbody>
         </table>
       </div>
+
+      <h2 class="mt-8 text-xl font-semibold">Unterrichtsblöcke</h2>
+      <p v-if="blocksError" class="mt-3 text-red-700" role="alert">{{ blocksError }}</p>
+      <p v-else-if="lessonBlocks.list === null" class="mt-3 text-slate-500">Wird geladen …</p>
+      <p v-else-if="lessonBlocks.list.length === 0" class="mt-3 text-slate-600">
+        Es gibt noch keine Blöcke. Sie entstehen, sobald die Lerngruppe im
+        <RouterLink
+          :to="{ name: 'timetable', params: { yearId: route.params.yearId } }"
+          class="text-teal-800 underline"
+          >Stundenplan</RouterLink
+        >
+        steht.
+      </p>
+      <template v-else>
+        <p class="mt-1 text-slate-600" data-testid="lesson-budget">
+          <span class="font-semibold text-slate-900">{{ lessonBlocks.budget }} Stunden</span>
+          in {{ lessonBlocks.list.length }} Blöcken
+        </p>
+        <LessonBlockList class="mt-3" :blocks="lessonBlocks.list" />
+      </template>
 
       <ModalDialog
         :open="dialog?.type === 'edit'"

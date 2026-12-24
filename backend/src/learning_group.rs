@@ -24,6 +24,7 @@ use crate::{
         timetable_entry,
     },
     error::ApiError,
+    lesson_block::lesson_budgets,
     school_class::sort_key,
     student::{StudentRow, load_rows as load_students},
     validate::{clean_name, same_name},
@@ -56,6 +57,8 @@ struct GroupSummary {
     subject_name: String,
     subject_short_name: String,
     member_count: usize,
+    /// Lessons of all blocks that are not cancelled (D-B6).
+    lesson_budget: i64,
 }
 
 #[derive(Serialize)]
@@ -116,7 +119,10 @@ async fn find_year(db: &impl ConnectionTrait, id: i32) -> Result<school_year::Mo
         .ok_or(ApiError::NOT_FOUND)
 }
 
-async fn find_group(db: &impl ConnectionTrait, id: i32) -> Result<learning_group::Model, ApiError> {
+pub async fn find_group(
+    db: &impl ConnectionTrait,
+    id: i32,
+) -> Result<learning_group::Model, ApiError> {
     learning_group::Entity::find_by_id(id)
         .one(db)
         .await?
@@ -474,7 +480,8 @@ async fn list(
         .collect();
     // A student with several periods in a group counts once.
     let mut members: HashMap<i32, HashSet<i32>> = HashMap::new();
-    let group_ids = groups.iter().map(|group| group.id).collect();
+    let group_ids: Vec<_> = groups.iter().map(|group| group.id).collect();
+    let budgets = lesson_budgets(&state.db, group_ids.clone()).await?;
     for membership in memberships_of(&state.db, group_ids).await? {
         members
             .entry(membership.learning_group_id)
@@ -493,6 +500,7 @@ async fn list(
                 subject_name: subject.name.clone(),
                 subject_short_name: subject.short_name.clone(),
                 member_count: members.get(&group.id).map_or(0, HashSet::len),
+                lesson_budget: budgets.get(&group.id).copied().unwrap_or(0),
             })
         })
         .collect();

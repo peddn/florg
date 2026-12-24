@@ -11,6 +11,7 @@ import SchoolYearsView from '../views/SchoolYearsView.vue'
 import SchoolYearView from '../views/SchoolYearView.vue'
 import StudentsView from '../views/StudentsView.vue'
 import SubjectsView from '../views/SubjectsView.vue'
+import TimetableView from '../views/TimetableView.vue'
 
 const router = createRouter({
   history: createWebHistory(),
@@ -30,6 +31,11 @@ const router = createRouter({
       path: '/schuljahre/:yearId(\\d+)/lerngruppen/:groupId(\\d+)',
       name: 'learningGroup',
       component: LearningGroupView,
+    },
+    {
+      path: '/schuljahre/:yearId(\\d+)/stundenplan',
+      name: 'timetable',
+      component: TimetableView,
     },
     { path: '/faecher', name: 'subjects', component: SubjectsView },
     { path: '/klassen', name: 'schoolClasses', component: SchoolClassesView },

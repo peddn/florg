@@ -9,7 +9,9 @@ use tower_http::{
     trace::TraceLayer,
 };
 
-use crate::{AppState, auth, learning_group, school_class, school_year, student, subject};
+use crate::{
+    AppState, auth, learning_group, school_class, school_year, student, subject, timetable,
+};
 
 /// Builds the application router.
 ///
@@ -25,7 +27,8 @@ pub fn router(state: AppState, frontend_dir: Option<&Path>) -> Router {
         .merge(subject::routes())
         .merge(school_class::routes())
         .merge(student::routes())
-        .merge(learning_group::routes());
+        .merge(learning_group::routes())
+        .merge(timetable::routes());
     let protected = auth::http::with_session_check(protected, state.clone());
     let api = Router::new()
         .route("/health", get(health))

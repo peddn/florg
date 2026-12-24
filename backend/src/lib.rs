@@ -20,6 +20,7 @@ pub mod school_year;
 pub mod student;
 pub mod student_import;
 pub mod subject;
+pub mod timetable;
 pub mod validate;
 
 use sea_orm::DatabaseConnection;

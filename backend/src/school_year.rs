@@ -9,8 +9,8 @@ use axum::{
 };
 use chrono::NaiveDate;
 use sea_orm::{
-    ActiveModelTrait, ColumnTrait, ConnectionTrait, DatabaseConnection, EntityTrait,
-    IntoActiveModel, PaginatorTrait, QueryFilter, QueryOrder, Set, TransactionTrait,
+    ActiveModelTrait, ColumnTrait, ConnectionTrait, EntityTrait, IntoActiveModel, PaginatorTrait,
+    QueryFilter, QueryOrder, Set, TransactionTrait,
 };
 use serde::{Deserialize, Serialize};
 
@@ -20,10 +20,11 @@ use crate::{
     entity::{
         enrollment, learning_group,
         school_free_period::{self, Kind},
-        school_year,
+        school_year, timetable,
     },
     error::ApiError,
     learning_group::any_period_outside,
+    timetable::ensure_timetables_fit,
     validate::clean_name,
 };
 
@@ -143,7 +144,7 @@ impl FreePeriodInput {
     }
 }
 
-async fn find_year(db: &impl ConnectionTrait, id: i32) -> Result<school_year::Model, ApiError> {
+pub async fn find_year(db: &impl ConnectionTrait, id: i32) -> Result<school_year::Model, ApiError> {
     school_year::Entity::find_by_id(id)
         .one(db)
         .await?
@@ -179,6 +180,18 @@ async fn ensure_name_is_free(
         ));
     }
     Ok(())
+}
+
+/// First and last day of every free period of a school year.
+pub async fn free_ranges(
+    db: &impl ConnectionTrait,
+    school_year_id: i32,
+) -> Result<Vec<(NaiveDate, NaiveDate)>, ApiError> {
+    Ok(find_periods(db, school_year_id)
+        .await?
+        .iter()
+        .map(|period| (period.start_date, period.end_date))
+        .collect())
 }
 
 async fn load_detail(db: &impl ConnectionTrait, id: i32) -> Result<SchoolYearDetail, ApiError> {
@@ -300,9 +313,9 @@ async fn detail(
     Ok(Json(load_detail(&state.db, id).await?))
 }
 
-/// Changes name and dates of a school year. Its free periods and the dates
-/// on which members joined or left its learning groups must still lie
-/// within it afterwards.
+/// Changes name and dates of a school year. Its free periods, the dates on
+/// which members joined or left its learning groups and its timetables must
+/// still fit afterwards.
 async fn update(
     State(state): State<AppState>,
     Path(id): Path<i32>,
@@ -335,14 +348,15 @@ async fn update(
     year.end_date = Set(input.end_date);
     year.updated_at = Set(now());
     year.update(&transaction).await?;
+    ensure_timetables_fit(&transaction, id).await?;
 
     let detail = load_detail(&transaction, id).await?;
     transaction.commit().await?;
     Ok(Json(detail))
 }
 
-/// Deletes a school year together with its free periods, unless students
-/// are still enrolled in it.
+/// Deletes a school year together with its free periods, unless students,
+/// learning groups or timetables still belong to it.
 async fn remove(
     State(state): State<AppState>,
     Path(id): Path<i32>,
@@ -365,6 +379,15 @@ async fn remove(
     if groups > 0 {
         return Err(ApiError::conflict(
             "Das Schuljahr hat noch Lerngruppen. Lösche sie zuerst.",
+        ));
+    }
+    let timetables = timetable::Entity::find()
+        .filter(timetable::Column::SchoolYearId.eq(id))
+        .count(&transaction)
+        .await?;
+    if timetables > 0 {
+        return Err(ApiError::conflict(
+            "Das Schuljahr hat noch Stundenpläne. Lösche sie zuerst.",
         ));
     }
     delete_periods_of(&transaction, id).await?;
@@ -391,7 +414,8 @@ async fn create_period(
     Path(school_year_id): Path<i32>,
     Json(input): Json<FreePeriodInput>,
 ) -> Result<(StatusCode, Json<FreePeriod>), ApiError> {
-    let year = find_year(&state.db, school_year_id).await?;
+    let transaction = state.db.begin().await?;
+    let year = find_year(&transaction, school_year_id).await?;
     let input = input.validated(&year)?;
     let now = now();
 
@@ -405,13 +429,15 @@ async fn create_period(
         updated_at: Set(now),
         ..Default::default()
     }
-    .insert(&state.db)
+    .insert(&transaction)
     .await?;
+    ensure_timetables_fit(&transaction, year.id).await?;
+    transaction.commit().await?;
     Ok((StatusCode::CREATED, Json(period.into())))
 }
 
 async fn find_period(
-    db: &DatabaseConnection,
+    db: &impl ConnectionTrait,
     id: i32,
 ) -> Result<school_free_period::Model, ApiError> {
     school_free_period::Entity::find_by_id(id)
@@ -426,8 +452,9 @@ async fn update_period(
     Path(id): Path<i32>,
     Json(input): Json<FreePeriodInput>,
 ) -> Result<Json<FreePeriod>, ApiError> {
-    let period = find_period(&state.db, id).await?;
-    let year = find_year(&state.db, period.school_year_id).await?;
+    let transaction = state.db.begin().await?;
+    let period = find_period(&transaction, id).await?;
+    let year = find_year(&transaction, period.school_year_id).await?;
     let input = input.validated(&year)?;
 
     let mut period = period.into_active_model();
@@ -436,7 +463,9 @@ async fn update_period(
     period.start_date = Set(input.start_date);
     period.end_date = Set(input.end_date);
     period.updated_at = Set(now());
-    let period = period.update(&state.db).await?;
+    let period = period.update(&transaction).await?;
+    ensure_timetables_fit(&transaction, year.id).await?;
+    transaction.commit().await?;
     Ok(Json(period.into()))
 }
 

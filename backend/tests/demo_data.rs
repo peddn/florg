@@ -23,6 +23,8 @@ const EXPECTED: Counts = Counts {
     // The 138 students with a class are in one group each. One of them has
     // two more periods: in another group and back in the first.
     group_memberships: 140,
+    timetables: 2,
+    timetable_entries: 64,
 };
 
 async fn get(app: &TestApp, browser: &mut common::Browser, uri: &str) -> Value {

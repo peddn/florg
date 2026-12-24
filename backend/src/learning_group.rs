@@ -11,15 +11,18 @@ use axum::{
 };
 use chrono::NaiveDate;
 use sea_orm::{
-    ActiveModelTrait, ColumnTrait, ConnectionTrait, EntityTrait, IntoActiveModel, QueryFilter, Set,
-    TransactionTrait,
+    ActiveModelTrait, ColumnTrait, ConnectionTrait, EntityTrait, IntoActiveModel, PaginatorTrait,
+    QueryFilter, Set, TransactionTrait,
 };
 use serde::{Deserialize, Serialize};
 
 use crate::{
     AppState,
     db::now,
-    entity::{group_membership, learning_group, school_year, student::FormOfAddress, subject},
+    entity::{
+        group_membership, learning_group, school_year, student::FormOfAddress, subject,
+        timetable_entry,
+    },
     error::ApiError,
     school_class::sort_key,
     student::{StudentRow, load_rows as load_students},
@@ -544,6 +547,15 @@ async fn remove(
 ) -> Result<StatusCode, ApiError> {
     let transaction = state.db.begin().await?;
     find_group(&transaction, id).await?;
+    let lessons = timetable_entry::Entity::find()
+        .filter(timetable_entry::Column::LearningGroupId.eq(id))
+        .count(&transaction)
+        .await?;
+    if lessons > 0 {
+        return Err(ApiError::conflict(
+            "Die Lerngruppe steht noch in einem Stundenplan. Entferne dort zuerst ihre Stunden.",
+        ));
+    }
     group_membership::Entity::delete_many()
         .filter(group_membership::Column::LearningGroupId.eq(id))
         .exec(&transaction)

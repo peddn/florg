@@ -384,6 +384,52 @@ async fn membership_can_be_limited_to_a_period() {
 }
 
 #[tokio::test]
+async fn school_year_cannot_shrink_past_a_membership() {
+    let mut f = Fixture::new().await;
+    let (technik, anna) = (f.technik, f.anna);
+    let group = f.group("Technik", technik).await;
+    f.add(&group, &[anna]).await;
+    let member = f.period_uri(&group, anna, 0).await;
+    let year_uri = format!("/api/school-years/{}", f.year);
+    // Without free periods, only the membership can be in the way.
+    let free_periods = f.get(&year_uri).await["free_periods"].clone();
+    for free_period in free_periods.as_array().unwrap() {
+        let uri = format!("/api/free-periods/{}", free_period["id"]);
+        let response = f.request("DELETE", &uri, None).await;
+        assert_eq!(response.status(), StatusCode::NO_CONTENT);
+    }
+    let year = |start: &str, end: &str| {
+        Some(value!({ "name": "2026/27", "start_date": start, "end_date": end }))
+    };
+
+    let body = period(Some("2026-09-21"), Some("2027-07-23"));
+    let response = f.request("PUT", &member, body).await;
+    assert_eq!(response.status(), StatusCode::OK);
+    for body in [
+        year("2026-09-22", "2027-07-30"),
+        year("2026-09-15", "2027-07-22"),
+    ] {
+        let response = f.request("PUT", &year_uri, body).await;
+        assert_error(response, StatusCode::UNPROCESSABLE_ENTITY, "invalid").await;
+    }
+    let unchanged = f.get(&year_uri).await;
+    assert_eq!(unchanged["start_date"], "2026-09-15");
+    assert_eq!(unchanged["end_date"], "2027-07-30");
+
+    // The days of joining and leaving themselves may become the limits.
+    let body = year("2026-09-21", "2027-07-23");
+    let response = f.request("PUT", &year_uri, body).await;
+    assert_eq!(response.status(), StatusCode::OK);
+
+    // A membership for the whole year never stands in the way.
+    let response = f.request("PUT", &member, period(None, None)).await;
+    assert_eq!(response.status(), StatusCode::OK);
+    let body = year("2026-10-01", "2027-06-30");
+    let response = f.request("PUT", &year_uri, body).await;
+    assert_eq!(response.status(), StatusCode::OK);
+}
+
+#[tokio::test]
 async fn student_can_leave_and_return() {
     let mut f = Fixture::new().await;
     let technik = f.technik;

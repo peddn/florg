@@ -23,6 +23,7 @@ use crate::{
         school_year,
     },
     error::ApiError,
+    learning_group::any_period_outside,
     validate::clean_name,
 };
 
@@ -299,8 +300,9 @@ async fn detail(
     Ok(Json(load_detail(&state.db, id).await?))
 }
 
-/// Changes name and dates of a school year. Its free periods must still
-/// lie within it afterwards.
+/// Changes name and dates of a school year. Its free periods and the dates
+/// on which members joined or left its learning groups must still lie
+/// within it afterwards.
 async fn update(
     State(state): State<AppState>,
     Path(id): Path<i32>,
@@ -319,6 +321,11 @@ async fn update(
     if outside {
         return Err(ApiError::invalid(
             "Mindestens eine unterrichtsfreie Zeit läge dann außerhalb des Schuljahres. Ändere oder lösche sie zuerst.",
+        ));
+    }
+    if any_period_outside(&transaction, id, input.start_date, input.end_date).await? {
+        return Err(ApiError::invalid(
+            "Mindestens ein Eintritt oder Austritt in einer Lerngruppe läge dann außerhalb des Schuljahres. Ändere ihn zuerst.",
         ));
     }
 

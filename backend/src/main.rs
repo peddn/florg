@@ -88,7 +88,7 @@ async fn serve(config: Config, db: DatabaseConnection) -> Result<()> {
     info!("public address is {}", config.public_url);
 
     axum::serve(listener, app)
-        .with_graceful_shutdown(shutdown_signal())
+        .with_graceful_shutdown(shutdown_signal()?)
         .await
         .context("server error")?;
 
@@ -98,7 +98,24 @@ async fn serve(config: Config, db: DatabaseConnection) -> Result<()> {
     Ok(())
 }
 
-async fn shutdown_signal() {
-    tokio::signal::ctrl_c().await.ok();
-    info!("shutting down");
+/// Completes on Ctrl+C (SIGINT) or, on Unix, on SIGTERM, which systemd sends
+/// to stop a service.
+fn shutdown_signal() -> Result<impl Future<Output = ()> + Send + 'static> {
+    #[cfg(unix)]
+    let mut terminate = {
+        use tokio::signal::unix::{SignalKind, signal};
+        signal(SignalKind::terminate()).context("could not listen for SIGTERM")?
+    };
+
+    Ok(async move {
+        #[cfg(unix)]
+        tokio::select! {
+            _ = tokio::signal::ctrl_c() => {}
+            _ = terminate.recv() => {}
+        }
+        #[cfg(not(unix))]
+        tokio::signal::ctrl_c().await.ok();
+
+        info!("shutting down");
+    })
 }

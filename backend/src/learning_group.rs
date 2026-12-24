@@ -291,6 +291,28 @@ async fn check_period(
     Ok(())
 }
 
+/// Whether a member of any learning group of the school year joined or left
+/// on a day outside `start` to `end`. Checked before the dates of a school
+/// year change.
+pub async fn any_period_outside(
+    db: &impl ConnectionTrait,
+    year_id: i32,
+    start: NaiveDate,
+    end: NaiveDate,
+) -> Result<bool, ApiError> {
+    let group_ids = groups_of_year(db, year_id)
+        .await?
+        .into_iter()
+        .map(|group| group.id)
+        .collect();
+    Ok(memberships_of(db, group_ids)
+        .await?
+        .iter()
+        .flat_map(|membership| [membership.joined_on, membership.left_on])
+        .flatten()
+        .any(|date| date < start || date > end))
+}
+
 /// Changes the period of a membership.
 pub async fn set_period(
     db: &impl ConnectionTrait,

@@ -14,7 +14,8 @@ Diese Regeln gelten in jeder Sitzung und haben Vorrang vor Tempo.
 ## Technik
 
 - Backend (`backend/`): Rust mit axum und SQLite über SeaORM. Nur verwenden, was auch PostgreSQL kann (siehe `docs/datenmodell.md`, Grundsätze). Schemaänderungen nur als neue Migration in `backend/src/migration/`.
-- Kein handgeschriebenes SQL außerhalb von Migrationen und Verbindungsaufbau; Abfragen laufen über SeaORM.
+- Kein handgeschriebenes SQL außerhalb von Migrationen und Verbindungsaufbau; Abfragen laufen über SeaORM. Einzige Ausnahme ist der Befehl `florg backup`, weil SeaORM dafür nichts anbietet (`docs/konzept.md`, P1).
+- Jeder Pull Request, der neue Schülerdaten einführt, erweitert die vollständige Löschung und die Schülerübersicht, sobald es sie gibt (`docs/konzept.md`, P5 bis P7).
 - Neue API-Endpunkte brauchen eine Sitzung: Sie kommen in `backend/src/routes.rs` zu den geschützten Routen (`protected`). Offen bleiben nur `/api/health` und die Anmeldung selbst.
 - Frontend (`frontend/`): Vue 3 in JavaScript (kein TypeScript) mit Pinia, Vue Router und Tailwind CSS, gebaut mit Vite.
 - Bausteine mit Verhalten (Modal, Menü, Auswahl, Ziehen und Ablegen) kommen aus Reka UI und werden nicht selbst geschrieben. Seiten verwenden dafür die eigenen Komponenten in `frontend/src/components/` (z. B. `ModalDialog`, `ConfirmDialog`), nicht Reka UI direkt.

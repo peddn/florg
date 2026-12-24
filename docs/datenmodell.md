@@ -1,6 +1,6 @@
 # florg – Datenmodell
 
-Stand: 26.11.2026
+Stand: 24.12.2026
 
 Dieses Dokument leitet das Datenmodell aus `docs/konzept.md` ab. Teil 1 zeigt alle Objekte grob über alle sieben Stufen. Teil 2 legt Tabellen und Felder nur für Stufe 1 fest. Die Details der späteren Stufen entstehen jeweils vor deren Umsetzung.
 
@@ -203,6 +203,13 @@ Ein Schüler in einem Schuljahr (Schuljahreseintrag), optional mit seiner Klasse
 
 Ein Schüler hat je Schuljahr höchstens einen Schuljahreseintrag. Wird der letzte Schuljahreseintrag eines Schülers entfernt, wird auch der Schüler gelöscht. Mit einem Schuljahreseintrag enden die Mitgliedschaften des Schülers in den Lerngruppen dieses Schuljahres.
 
+Regeln zum Schuljahreswechsel (Z9a):
+
+- D-S1: Die Übernahme aus einem anderen Schuljahr legt je ausgewähltem Schüler nur einen neuen Schuljahreseintrag an. Der Schüler selbst bleibt derselbe.
+- D-S2: Je Übernahme wird eine Klasse für alle ausgewählten Schüler angegeben oder "ohne Klasse". Für mehrere Klassen wird die Übernahme wiederholt.
+- D-S3: Zur Auswahl stehen nur Schüler, die im neuen Schuljahr noch keinen Schuljahreseintrag haben.
+- D-S4: Mitgliedschaften in Lerngruppen werden nicht übernommen, weil Lerngruppen zu einem Schuljahr gehören.
+
 ### learning_group
 
 | Feld | Typ | Pflicht | Bedeutung |
@@ -297,6 +304,7 @@ Je Lerngruppe, Datum und erster Stunde gibt es höchstens einen Block.
 - D-I4: `Anrede` kennt "er", "sie" und leer oder "nur Vorname". `Geschlecht` kennt "m", "w" und "d" sowie die ausgeschriebenen Wörter; "d" und leer ergeben "nur Vorname". Sind beide Spalten gefüllt, gilt `Anrede`. Gespeichert wird immer nur die Anrede (Z8b).
 - D-I5: Eine Klasse, die es noch nicht gibt, wird angelegt. Die Vorschau nennt sie vorher.
 - D-I6: Gibt es im Schuljahr schon einen Schüler mit gleichem Vornamen, gleichem Nachnamen und gleicher Klasse, wird die Zeile übersprungen. Dasselbe gilt für eine wiederholte Zeile in der Datei. Groß- und Kleinschreibung spielen dabei keine Rolle.
+- D-I6a: Gibt es einen Schüler mit gleichem Vor- und Nachnamen nur in einem anderen Schuljahr, weist die Vorschau darauf hin. Die Zeile bleibt "neu". florg verknüpft nie von selbst, weil bei Namensgleichheit sonst zwei Historien vermischt würden. Der richtige Weg ist die Übernahme (D-S1).
 - D-I7: Vor dem Anlegen zeigt florg eine Vorschau mit dem Ergebnis je Zeile: neu, schon vorhanden oder fehlerhaft. Hat eine Zeile einen Fehler, wird nichts angelegt.
 - D-I8: Eine Datei hat höchstens 1000 Zeilen. Gelesen wird sie im Backend mit einer etablierten Bibliothek.
 
@@ -306,9 +314,12 @@ Je Lerngruppe, Datum und erster Stunde gibt es höchstens einen Block.
 - D-B1a: Eine Schulwoche ist eine Kalenderwoche von Montag bis Freitag mit mindestens einem Schultag. Wochen, die ganz in unterrichtsfreie Zeiten fallen, sind keine Schulwochen.
 - D-B1b: Bei einem Stundenplan mit A/B-Wechsel zählen nur Schulwochen. Die Schulwoche des Ankerdatums ist eine A-Woche, die nächste Schulwoche eine B-Woche, dann wieder A. Ferien unterbrechen die Zählung, verschieben sie aber nicht: Nach den Ferien folgt die Woche, die vorher nicht dran war.
 - D-B2: Aufeinanderfolgende Stunden derselben Lerngruppe am selben Tag ergeben einen Block mit entsprechender Dauer (Z4).
-- D-B3: Ändern sich Stundenplan oder unterrichtsfreie Zeiten, werden nur Blöcke neu erzeugt, die in der Zukunft liegen, den Status `planned` haben und den Ursprung `generated`.
+- D-B3: Ändern sich Stundenplan oder unterrichtsfreie Zeiten, gleicht florg die Blöcke im ganzen Gültigkeitszeitraum ab, auch rückwirkend. Geändert oder gelöscht werden nur unberührte Blöcke: Status `planned`, Ursprung `generated` und ohne Daten. Passt ein unberührter Block weiterhin, bleibt er mit seiner `id` bestehen.
+- D-B3a: Blöcke, die nach D-B4 bestehen bleiben, belegen ihre Stunden. Für diese Stunden erzeugt florg bei derselben Lerngruppe am selben Tag nichts neu. Die übrigen Stunden werden nach D-B2 zu Blöcken zusammengefasst.
+- D-B3b: Einen Sonderfall für den ersten Stundenplan gibt es nicht: Wird er mitten im Jahr angelegt, entstehen auch die vergangenen Blöcke ab `valid_from`. Für einen Planwechsel wird ein neuer Stundenplan angelegt, statt den laufenden zu ändern. Sonst ändern sich auch vergangene Blöcke ohne Nachweis.
 - D-B4: Blöcke mit Status `held` oder `cancelled`, Blöcke mit Ursprung `manual` und Blöcke, an denen Daten hängen, werden nie automatisch geändert oder gelöscht. Passt ein solcher Block nicht mehr zum Stundenplan, zeigt florg das als Hinweis an.
 - D-B5: Teilen eines Blocks (Z5) verkürzt den bestehenden Block und legt für den Rest einen neuen an. Beide erhalten den Ursprung `manual`.
+- D-B5a: Blöcke lassen sich von Hand teilen, als Ausfall markieren und anlegen, aber nicht löschen oder verschieben (Z5a). Ein gelöschter oder verschobener Block käme beim nächsten Abgleich zurück.
 - D-B6: Das Stundenbudget einer Lerngruppe ist die Summe von `duration` über alle Blöcke, deren Status nicht `cancelled` ist (Z7). Es wird berechnet und nicht gespeichert.
 
 ## Bewusst weggelassen in Stufe 1
@@ -326,3 +337,4 @@ Je Lerngruppe, Datum und erster Stunde gibt es höchstens einen Block.
 ## Offene Punkte zu Stufe 1
 
 1. Zählt eine Woche mit nur einem oder zwei Schultagen als Schulwoche für den A/B-Wechsel? Regel D-B1a sagt ja. Das ist an der Schule zu prüfen.
+2. Zählt eine zugeordnete Lerneinheit als "Daten" im Sinne von D-B3? Das wird vor Stufe 2 festgelegt.

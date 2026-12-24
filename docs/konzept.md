@@ -1,6 +1,6 @@
 # florg – Konzept und Regelwerk
 
-Stand: 26.11.2026
+Stand: 24.12.2026
 
 florg ("Fachlehrer Organizer") unterstützt bayerische Fachlehrer bei Jahresplanung, Wochenplanung, Unterrichtsnachweis, Schülerbeobachtung, kompetenzorientierten Zeugnisbemerkungen, Noten und Materialkosten. Dieses Dokument hält Konzept und Regeln fest. Code entsteht erst, wenn das Regelwerk steht.
 
@@ -33,7 +33,7 @@ Die Module bauen aufeinander auf: Zeitgerüst → Jahresplanung → Wochenplanun
 | --- | --- | --- |
 | Schuljahr | `school_year` | Zeitraum mit Schultagen, Ferien und Feiertagen |
 | Lerngruppe | `learning_group` | Die Schüler, die gemeinsam unterrichtet werden. Nicht gleich Klasse: Gruppen können geteilt oder klassenübergreifend sein |
-| Stundenplan | `timetable` | Wochenraster je Lerngruppe mit Gültigkeitszeitraum |
+| Stundenplan | `timetable` | Wochenraster eines Schuljahres mit allen Lerngruppen und einem Gültigkeitszeitraum |
 | Unterrichtsblock | `lesson_block` | Aufeinanderfolgende Stunden einer Gruppe an einem Tag. Kleinste Einheit für Nachweis und Bewertung |
 | Katalog | `catalog` | Ein Lehrplan in einer bestimmten Version, als Baum aus Abschnitten und Kompetenzen |
 | Kompetenz | `competency` | Eine Kompetenzerwartung aus einem Katalog oder eine selbst angelegte |
@@ -125,17 +125,20 @@ Nicht im Startkatalog: 1.1 und alle weiteren entwicklungsbezogenen Abschnitte, 1
 
 - Z1: Ein Schuljahr hat Beginn, Ende, Ferien und Feiertage. Daraus ergeben sich die Schultage.
 - Z1a: Feiertage werden berechnet. Ferien kommen aus einer mitgelieferten Datendatei auf Grundlage der amtlichen Ferienordnung (derzeit bis Schuljahr 2029/30). Beim Anlegen eines Schuljahres füllt florg beides vor, alles bleibt von Hand änderbar.
-- Z2: Der Stundenplan ordnet Wochentag und Stunde einer Lerngruppe und einem Fach zu. Er hat einen Gültigkeitszeitraum, weil er sich unterjährig ändern kann.
+- Z2: Ein Stundenplan gilt für ein Schuljahr und enthält alle Lerngruppen. Er ordnet Wochentag und Stunde einer Lerngruppe zu; das Fach ergibt sich aus der Lerngruppe. Er hat einen Gültigkeitszeitraum, weil er sich unterjährig ändern kann.
 - Z2a: Ein Stundenplan kann im Wechsel von A- und B-Woche laufen. Gezählt werden nur Schulwochen, also Wochen mit mindestens einem Schultag.
 - Z3: Aus Schultagen und Stundenplan erzeugt florg alle Unterrichtsblöcke des Schuljahres.
 - Z4: Aufeinanderfolgende Stunden derselben Gruppe am selben Tag bilden automatisch einen Block. Ein Block hat eine Dauer in Unterrichtsstunden.
 - Z5: Ein Block lässt sich von Hand teilen, etwa wenn die zweite Stunde ausfällt.
+- Z5a: Blöcke lassen sich auch von Hand anlegen, aber nicht löschen oder verschieben. Wer einen Block verschieben will, markiert ihn als Ausfall (Z6) und legt einen neuen an.
+- Z5b: Ändern sich Stundenplan oder unterrichtsfreie Zeiten, gleicht florg die Blöcke ab, auch rückwirkend. Geändert werden nur unberührte Blöcke. Geteilte, ausgefallene, gehaltene und von Hand angelegte Blöcke sowie Blöcke mit Daten bleiben und belegen ihre Stunden. Die Regeln stehen in `docs/datenmodell.md` (D-B1 bis D-B6).
 - Z6: Blöcke können als Ausfall markiert werden (Krankheit, Wandertag, Praktikum), mit optionalem Grund.
 - Z7: Das verfügbare Stundenbudget je Gruppe ist die Summe der Dauern aller nicht ausgefallenen Blöcke. Es rechnet sich laufend neu.
 - Z8: Eine Lerngruppe besteht aus Schülern, die aus verschiedenen Klassen stammen können. Jeder Schüler hat Vorname und Anrede (er, sie oder nur Vorname). Nachname und Klasse sind optional.
 - Z8a: Entscheidend ist die Zugehörigkeit zur Lerngruppe. Die Klasse ist ein Merkmal des Schülers im Schuljahr: eine Bezeichnung aus einer gepflegten Liste. Ein Schüler kann ohne Klasse in einer Lerngruppe sein.
 - Z8b: Gespeichert wird die Anrede, nicht das Geschlecht. Mehr braucht florg für die Zeugnisbemerkungen nicht (S7).
 - Z9: Schüler behalten ihre Historie über Schuljahre hinweg.
+- Z9a: Beim Schuljahreswechsel werden Schüler aus einem anderen Schuljahr übernommen, nicht neu angelegt. Der Lehrer wählt das andere Schuljahr, filtert nach Klasse, wählt Schüler aus und gibt ihre Klasse im neuen Schuljahr an. Danach lässt sich die neue Klassenliste als CSV einlesen, um fehlende Schüler zu ergänzen.
 
 ## 5 Modul Jahresplanung
 
@@ -253,7 +256,7 @@ Nicht im Startkatalog: 1.1 und alle weiteren entwicklungsbezogenen Abschnitte, 1
 ### Import und Export
 
 - Kataloge, Satzsammlungen, Vorlagen für Lerneinheiten, Notenschlüssel und Kriterienraster sind als Datei austauschbar.
-- Schüler eines Schuljahres lassen sich als CSV einlesen, aus einer Datei oder als eingefügter Text. Vor dem Anlegen zeigt florg eine Vorschau. Die Regeln stehen in `docs/datenmodell.md` (D-I1 bis D-I8).
+- Schüler eines Schuljahres lassen sich als CSV einlesen, aus einer Datei oder als eingefügter Text. Vor dem Anlegen zeigt florg eine Vorschau. Sie weist auf gleiche Namen in anderen Schuljahren hin, verknüpft aber nie von selbst. Die Regeln stehen in `docs/datenmodell.md` (D-I1 bis D-I8).
 - Ob die Lehrplantexte des ISB im Open-Source-Repository mitgeliefert werden dürfen, ist ungeklärt. Bis zur Klärung bleibt der Katalog eine getrennte Importdatei.
 
 ### Bedienung
@@ -323,6 +326,7 @@ Stufe 1 wäre als ein einziger Pull Request zu groß zum Testen. Sie wird deshal
 | D2 | Schüler mit Schuljahreseintrag, CSV-Import | Schüler eines Schuljahres pflegen und als Liste einlesen | erledigt |
 | D3 | Lerngruppen mit Mitgliedern | Lerngruppen anlegen und Schüler zuordnen | erledigt |
 | E | Stundenplan mit A/B-Wochen, Blockerzeugung, Stundenbudget | Alle Blöcke des Jahres und das Budget je Gruppe | offen |
+| F | Schuljahreswechsel: Schüler aus einem anderen Schuljahr übernehmen, Hinweis im CSV-Import (Z9a). Spätestens vor Stufe 4 | Schüler ins nächste Schuljahr übernehmen, ohne sie neu anzulegen | offen |
 
 ## 15 Arbeitsregeln für die Umsetzung
 

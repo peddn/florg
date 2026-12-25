@@ -131,6 +131,19 @@ pub fn login_mail(link: &str) -> (&'static str, String) {
     ("Dein Anmeldelink für florg", body)
 }
 
+/// Subject and text of the mail about a failed backup (concept, P3b).
+pub fn backup_failed_mail(public_url: &str) -> (&'static str, String) {
+    let body = format!(
+        "Hallo,\n\n\
+         die Datensicherung von florg ist fehlgeschlagen.\n\n\
+         Instanz: {public_url}\n\n\
+         Die Ursache steht im Protokoll des Servers. Ältere Sicherungen sind \
+         noch vorhanden, aber es kommt keine neue dazu, bis der Fehler \
+         behoben ist.\n"
+    );
+    ("Datensicherung von florg fehlgeschlagen", body)
+}
+
 /// Subject and text of the test mail (rule L12).
 pub fn test_mail() -> (&'static str, String) {
     (

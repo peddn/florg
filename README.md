@@ -84,14 +84,168 @@ Auf einem Server gehört ein Reverse-Proxy mit HTTPS vor florg. `FLORG_PUBLIC_UR
 
 ## Befehle
 
-Das Backend kennt neben dem Serverstart zwei Befehle. In der Entwicklung stehen sie hinter `cargo run --`.
+Das Backend kennt neben dem Serverstart diese Befehle. In der Entwicklung stehen sie hinter `cargo run --`.
 
 | Befehl | Wirkung |
 | --- | --- |
 | `florg` | Startet den Server |
 | `florg account set --email <Adresse>` | Legt das Konto an oder ändert dessen Adresse. Eine Änderung beendet alle Sitzungen |
 | `florg mail test` | Verschickt eine Testmail an die Adresse des Kontos |
+| `florg mail backup-failed` | Meldet dem Konto per Mail eine fehlgeschlagene Sicherung. Den Aufruf übernimmt der Zeitplan des Servers |
+| `florg backup --dir <Verzeichnis>` | Schreibt im laufenden Betrieb eine geprüfte Kopie der Datenbank. Mit `--keep <Zahl>` bleiben so viele Kopien erhalten, sonst 30 |
 | `florg demo-data` | Füllt eine leere Datenbank mit Beispieldaten. Nur für Entwicklung und Test |
+
+## Sichern und zurückspielen
+
+Richte die Datensicherung ein und spiele sie einmal zurück, bevor echte Schülerdaten in florg stehen.
+
+```sh
+cd backend
+cargo run -- backup --dir backups
+```
+
+- Der Befehl schreibt eine geprüfte Kopie wie `backups/florg-20261225-023000Z.db`. Die Zeit im Namen ist UTC. Das Backend darf dabei weiterlaufen.
+- Er ändert die Datenbank nicht, auch nicht ihr Schema.
+- Es bleiben die letzten 30 Kopien, ältere löscht er. Andere Dateien im Verzeichnis fasst er nicht an.
+- Schlägt er fehl, bleiben alle vorhandenen Kopien liegen.
+- Die Kopien sind nicht verschlüsselt, aber nur für ihren Besitzer lesbar.
+
+### Auf dem Server einrichten
+
+Jede Nacht schreibt der Server eine Kopie und überträgt sie mit [restic](https://restic.net) verschlüsselt auf ein zweites System. Schlägt etwas davon fehl, kommt eine Mail an die Adresse des Kontos.
+
+Die Beispiele setzen das voraus. Passe Pfade und Namen an deinen Server an:
+
+- florg läuft als systemd-Dienst `florg` unter dem Benutzer `florg`, das Programm liegt in `/usr/local/bin/florg`.
+- Das Arbeitsverzeichnis ist `/var/lib/florg` und gehört dem Benutzer `florg`. Dort liegen `.env` und `florg.db`.
+- Der Mailversand ist eingerichtet.
+- Der Benutzer `florg` erreicht das zweite System per SSH-Schlüssel ohne Rückfrage.
+
+**1. Zugang zum zweiten System.** Lege `/var/lib/florg/restic.env` an, lesbar nur für den Benutzer `florg`:
+
+```sh
+RESTIC_REPOSITORY=sftp:sicherung@backup.example.org:florg
+RESTIC_PASSWORD_FILE=/var/lib/florg/restic-password
+```
+
+In `/var/lib/florg/restic-password` steht ein langes, zufälliges Passwort, ebenfalls nur für `florg` lesbar. **Bewahre das Passwort und die `.env` zusätzlich außerhalb des Servers auf.** Ohne das Passwort ist die Sicherung auf dem zweiten System wertlos, und die `.env` ist in keiner Sicherung enthalten.
+
+**2. Skript.** Lege `/usr/local/bin/florg-backup` an und mache es ausführbar (`chmod 755`):
+
+```sh
+#!/bin/sh
+set -eu
+florg backup --dir backups
+# Nur die neueste Kopie übertragen. So gilt auf beiden Systemen dieselbe Aufbewahrung.
+latest=$(ls backups/florg-*.db | tail -n 1)
+restic backup "$latest"
+restic forget --group-by '' --keep-last 30 --prune
+```
+
+Das restic-Verzeichnis darf nur für florg benutzt werden, weil `forget` darin alles außer den letzten 30 Ständen löscht.
+
+**3. Dienste und Zeitplan.** Lege drei Dateien in `/etc/systemd/system/` an.
+
+`florg-backup.service`:
+
+```ini
+[Unit]
+Description=Datensicherung von florg
+Wants=network-online.target
+After=network-online.target
+OnFailure=florg-backup-failed.service
+
+[Service]
+Type=oneshot
+User=florg
+WorkingDirectory=/var/lib/florg
+EnvironmentFile=/var/lib/florg/restic.env
+ExecStart=/usr/local/bin/florg-backup
+```
+
+`florg-backup-failed.service`:
+
+```ini
+[Unit]
+Description=Meldung über eine fehlgeschlagene Datensicherung von florg
+
+[Service]
+Type=oneshot
+User=florg
+WorkingDirectory=/var/lib/florg
+ExecStart=/usr/local/bin/florg mail backup-failed
+```
+
+`florg-backup.timer`:
+
+```ini
+[Unit]
+Description=Tägliche Datensicherung von florg
+
+[Timer]
+OnCalendar=*-*-* 02:30
+Persistent=true
+
+[Install]
+WantedBy=timers.target
+```
+
+**4. Einschalten und prüfen.**
+
+```sh
+# Einmalig das restic-Verzeichnis auf dem zweiten System anlegen
+sudo -u florg sh -c 'cd /var/lib/florg && set -a && . ./restic.env && restic init'
+
+sudo systemctl daemon-reload
+sudo systemctl enable --now florg-backup.timer
+
+# Einmal sofort sichern, dann die Fehlermail ausprobieren
+sudo systemctl start florg-backup.service
+sudo systemctl start florg-backup-failed.service
+```
+
+**Vor jedem Update** sicherst du von Hand mit `sudo systemctl start florg-backup.service`. Wird dabei ein Fehler gemeldet, spiele das Update nicht ein.
+
+**Einmal im Monat** siehst du nach, ob der Zeitplan noch läuft. Steht er still, kommt keine Mail, und gelöschte Daten bleiben länger als vorgesehen in den alten Kopien:
+
+```sh
+systemctl list-timers florg-backup.timer
+sudo ls -l /var/lib/florg/backups
+```
+
+### Zurückspielen
+
+Auf dem Server, mit dem Namen der gewünschten Kopie:
+
+```sh
+sudo systemctl stop florg
+
+# Bisherige Datenbank beiseitelegen, samt florg.db-journal, falls vorhanden
+sudo mkdir -m 700 /var/lib/florg/alt
+sudo sh -c 'mv /var/lib/florg/florg.db* /var/lib/florg/alt/'
+
+sudo install -o florg -g florg -m 600 \
+  /var/lib/florg/backups/florg-20261225-023000Z.db /var/lib/florg/florg.db
+sudo systemctl start florg
+```
+
+Danach:
+
+1. Melde dich an und wähle auf der Seite "Konto" "Überall abmelden". Mit der Kopie sind auch alte Sitzungen zurückgekommen.
+2. Wiederhole Löschungen, die nach dem Zeitpunkt der Kopie lagen.
+3. Lösche das Verzeichnis `/var/lib/florg/alt`, wenn alles stimmt. Es enthält Schülerdaten.
+
+Eine `florg.db-journal` der bisherigen Datenbank darf nicht neben der zurückgespielten Datei liegen bleiben. SQLite könnte sie auf die falsche Datei anwenden und diese beschädigen.
+
+Eine Kopie von vor einem Update passt auch zur neuen Version, florg aktualisiert das Schema beim Start. Umgekehrt geht es nicht: Eine Kopie der neuen Version startet nicht mit einer älteren.
+
+Fehlt die Kopie auf dem Server, holst du die neueste vom zweiten System. Sie liegt danach unter `restore/backups/`. `restic snapshots` zeigt alle Stände, statt `latest` geht auch deren Kennung.
+
+```sh
+sudo -u florg sh -c 'cd /var/lib/florg && set -a && . ./restic.env && restic restore latest --target restore'
+```
+
+Lösche das Verzeichnis `restore` nach dem Zurückspielen wieder.
 
 ## Beispieldaten
 

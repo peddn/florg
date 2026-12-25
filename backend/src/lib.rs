@@ -4,6 +4,7 @@
 //! together. Everything else lives here so integration tests can use it.
 
 pub mod auth;
+pub mod backup;
 pub mod calendar;
 pub mod cli;
 pub mod config;

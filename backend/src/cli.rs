@@ -1,11 +1,13 @@
 //! Command line: the server and the operating commands (rule L12).
 
+use std::{num::NonZeroUsize, path::PathBuf};
+
 use anyhow::{Context, Result, bail};
 use clap::{Args, Parser, Subcommand};
 use sea_orm::{ActiveModelTrait, DatabaseConnection, IntoActiveModel, Set};
 
 use crate::{
-    auth,
+    auth, backup,
     config::Config,
     db, demo_data,
     entity::account,
@@ -31,6 +33,8 @@ pub enum Command {
     Mail(MailCommand),
     /// Füllt eine leere Datenbank mit Beispieldaten. Für Entwicklung und Test.
     DemoData(DemoData),
+    /// Schreibt im laufenden Betrieb eine geprüfte Kopie der Datenbank.
+    Backup(Backup),
 }
 
 #[derive(Subcommand)]
@@ -57,10 +61,23 @@ pub struct DemoData {
     pub reset: bool,
 }
 
+#[derive(Args)]
+pub struct Backup {
+    /// Verzeichnis für die Sicherungen. Fehlt es, wird es angelegt.
+    #[arg(long)]
+    pub dir: PathBuf,
+    /// So viele Sicherungen bleiben erhalten, die neue eingeschlossen.
+    #[arg(long, default_value = "30")]
+    pub keep: NonZeroUsize,
+}
+
 #[derive(Subcommand)]
 pub enum MailCommand {
     /// Verschickt eine Testmail an die Adresse des Kontos.
     Test,
+    /// Meldet dem Konto eine fehlgeschlagene Datensicherung. Für den Zeitplan
+    /// des Servers.
+    BackupFailed,
 }
 
 /// Creates the account or changes its address. Changing the address ends
@@ -111,8 +128,36 @@ pub async fn account_set(db: &DatabaseConnection, args: AccountSet) -> Result<()
 }
 
 /// Sends a test mail to the address of the account.
-pub async fn mail_test(db: &DatabaseConnection, config: &Config) -> Result<()> {
-    let mailer = Mailer::from_config(config.smtp.as_ref())?;
+pub async fn mail_test(db: &DatabaseConnection, mailer: &Mailer) -> Result<()> {
+    let (subject, body) = mail::test_mail();
+    let email = mail_to_account(db, mailer, subject, &body)
+        .await
+        .context("Die Testmail konnte nicht verschickt werden")?;
+    println!("Testmail an {email} verschickt.");
+    Ok(())
+}
+
+/// Tells the account that a backup has failed (concept, P3b).
+pub async fn mail_backup_failed(
+    db: &DatabaseConnection,
+    mailer: &Mailer,
+    public_url: &str,
+) -> Result<()> {
+    let (subject, body) = mail::backup_failed_mail(public_url);
+    let email = mail_to_account(db, mailer, subject, &body)
+        .await
+        .context("Die Fehlermail konnte nicht verschickt werden")?;
+    println!("Fehlermail an {email} verschickt.");
+    Ok(())
+}
+
+/// Sends a mail to the address of the account and returns the address.
+async fn mail_to_account(
+    db: &DatabaseConnection,
+    mailer: &Mailer,
+    subject: &str,
+    body: &str,
+) -> Result<String> {
     if mailer.delivery() == Delivery::Log {
         bail!(
             "Der Mailversand ist nicht eingerichtet. Setze die SMTP-Werte \
@@ -122,13 +167,20 @@ pub async fn mail_test(db: &DatabaseConnection, config: &Config) -> Result<()> {
     let account = auth::find_account(db).await?.context(
         "Es ist noch kein Konto angelegt. Lege es mit \"florg account set --email …\" an.",
     )?;
+    mailer.send(&account.email, subject, body).await?;
+    Ok(account.email)
+}
 
-    let (subject, body) = mail::test_mail();
-    mailer
-        .send(&account.email, subject, &body)
-        .await
-        .context("Die Testmail konnte nicht verschickt werden")?;
-    println!("Testmail an {} verschickt.", account.email);
+/// Writes a copy of the database (concept, P1 and P2). Takes the connection
+/// string because an open connection would already have applied migrations.
+pub async fn backup(config: &Config, args: Backup) -> Result<()> {
+    let keep = args.keep.get();
+    let summary = backup::run(&config.database_url, &args.dir, keep, db::now()).await?;
+    println!("Sicherung geschrieben: {}", summary.file.display());
+    println!(
+        "Vorhandene Sicherungen: {}, abgelaufene gelöscht: {}.",
+        summary.kept, summary.deleted
+    );
     Ok(())
 }
 

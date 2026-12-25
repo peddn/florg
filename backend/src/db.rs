@@ -1,8 +1,13 @@
 //! Database connection and schema setup.
 
+use std::path::Path;
+
 use anyhow::{Context, Result};
 use chrono::{DateTime, SubsecRound, Utc};
-use sea_orm::{ConnectionTrait, Database, DatabaseConnection, DbBackend, Statement};
+use sea_orm::sqlx::sqlite::SqliteConnectOptions;
+use sea_orm::{
+    ConnectOptions, ConnectionTrait, Database, DatabaseConnection, DbBackend, Statement,
+};
 use sea_orm_migration::MigratorTrait;
 
 use crate::migration::Migrator;
@@ -28,6 +33,31 @@ pub async fn connect(database_url: &str) -> Result<DatabaseConnection> {
         .context("could not apply migrations")?;
 
     Ok(db)
+}
+
+/// Opens an existing database for reading only. Neither creates the file nor
+/// applies migrations, so the database stays as it is (concept, P1).
+pub async fn open_read_only(database_url: &str) -> Result<DatabaseConnection> {
+    let mut options = ConnectOptions::new(database_url);
+    options.map_sqlx_sqlite_opts(|sqlite| sqlite.create_if_missing(false).read_only(true));
+    Database::connect(options)
+        .await
+        .with_context(|| format!("Die Datenbank {database_url} lässt sich nicht öffnen"))
+}
+
+/// Like [`open_read_only`], for a file path instead of a connection string.
+pub async fn open_file_read_only(file: &Path) -> Result<DatabaseConnection> {
+    let path = file.to_owned();
+    let mut options = ConnectOptions::new("sqlite::memory:");
+    options.map_sqlx_sqlite_opts(move |_| {
+        SqliteConnectOptions::new()
+            .filename(&path)
+            .create_if_missing(false)
+            .read_only(true)
+    });
+    Database::connect(options)
+        .await
+        .with_context(|| format!("{} lässt sich nicht öffnen", file.display()))
 }
 
 /// The current time as stored in the database: UTC with second precision

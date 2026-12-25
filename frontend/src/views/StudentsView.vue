@@ -6,6 +6,7 @@ import ConfirmDialog from '../components/ConfirmDialog.vue'
 import ModalDialog from '../components/ModalDialog.vue'
 import StudentForm from '../components/StudentForm.vue'
 import StudentImport from '../components/StudentImport.vue'
+import StudentTransfer from '../components/StudentTransfer.vue'
 import { addressLabel, fullName } from '../format'
 import { useSchoolClassesStore } from '../stores/masterData'
 import { useSchoolYearsStore } from '../stores/schoolYears'
@@ -22,7 +23,7 @@ const error = ref(null)
 // Shown after an import.
 const notice = ref(null)
 // The open window, or null: { type, student? } with the types 'edit'
-// (student null for a new one), 'delete' and 'import'.
+// (student null for a new one), 'delete', 'import' and 'transfer'.
 const dialog = ref(null)
 
 // Filter: 'all', 'none' (without a class) or the id of a class.
@@ -122,7 +123,14 @@ async function imported(count) {
           Schuljahr {{ year.name }} · {{ store.list.length }} Schüler
         </p>
       </div>
-      <div class="flex gap-2">
+      <div class="flex flex-wrap gap-2">
+        <button
+          type="button"
+          class="rounded-lg border border-slate-300 px-4 py-2 font-medium hover:bg-slate-100"
+          @click="show('transfer')"
+        >
+          Aus anderem Schuljahr übernehmen
+        </button>
         <button
           type="button"
           class="rounded-lg border border-slate-300 px-4 py-2 font-medium hover:bg-slate-100"
@@ -246,6 +254,17 @@ async function imported(count) {
       @update:open="setOpen"
     >
       <StudentImport @imported="imported" @cancel="setOpen(false)" />
+    </ModalDialog>
+
+    <ModalDialog
+      :open="dialog?.type === 'transfer'"
+      title="Schüler aus anderem Schuljahr übernehmen"
+      :description="`Zur Auswahl stehen Schüler, die noch nicht im Schuljahr ${year?.name} sind. Lerngruppen werden nicht übernommen.`"
+      wide
+      keep-open
+      @update:open="setOpen"
+    >
+      <StudentTransfer @cancel="setOpen(false)" />
     </ModalDialog>
 
     <ConfirmDialog

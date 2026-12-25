@@ -1,12 +1,20 @@
 <script setup>
-import { computed, ref } from 'vue'
+// Chooses students from a list with filter and search. Used for the members
+// of a learning group and for taking students over from a school year.
+import { computed, ref, watch } from 'vue'
 
 import { fullName } from '../format'
 import BusyButton from './BusyButton.vue'
 
 const props = defineProps({
-  // Students of the school year who are not members yet, in list order.
+  // Students to choose from, in list order.
   candidates: { type: Array, required: true },
+  // Shown instead of the list if there are no candidates.
+  emptyText: { type: String, required: true },
+  submitLabel: { type: String, required: true },
+  cancelLabel: { type: String, default: 'Abbrechen' },
+  // Whether a field in the slot still lacks a value.
+  incomplete: { type: Boolean, default: false },
   busy: { type: Boolean, default: false },
   error: { type: String, default: null },
 })
@@ -28,6 +36,18 @@ const classes = computed(() => {
   }
   return [...seen].map(([id, name]) => ({ id, name }))
 })
+
+// The filter must not point at a class whose last student was just taken.
+watch(classes, (list) => {
+  if (typeof classFilter.value === 'number' && !list.some(({ id }) => id === classFilter.value)) {
+    classFilter.value = 'all'
+  }
+})
+
+// Candidates may disappear while the window stays open. They no longer count.
+const chosenIds = computed(() =>
+  props.candidates.filter(({ id }) => chosen.value.has(id)).map(({ id }) => id),
+)
 
 const visible = computed(() => {
   const words = search.value.trim().toLowerCase()
@@ -70,9 +90,18 @@ function toggleVisible() {
 </script>
 
 <template>
-  <p v-if="candidates.length === 0" class="text-slate-700">
-    Alle Schüler dieses Schuljahres sind schon in der Lerngruppe.
-  </p>
+  <div v-if="candidates.length === 0" class="grid gap-3">
+    <p class="text-slate-700">{{ emptyText }}</p>
+    <div class="flex justify-end">
+      <button
+        type="button"
+        class="rounded-lg px-4 py-2 font-medium text-slate-600 hover:bg-slate-100"
+        @click="emit('cancel')"
+      >
+        Schließen
+      </button>
+    </div>
+  </div>
   <div v-else class="grid gap-3">
     <div class="flex flex-wrap items-end gap-3">
       <label class="block text-sm font-medium text-slate-700">
@@ -128,25 +157,28 @@ function toggleVisible() {
       </li>
     </ul>
 
+    <!-- Further fields that belong to the chosen students. -->
+    <slot />
+
     <p v-if="error" class="text-sm text-red-700" role="alert">{{ error }}</p>
-    <div class="mt-2 flex items-center justify-end gap-2">
+    <div class="mt-2 flex flex-wrap items-center justify-end gap-2">
       <span class="mr-auto text-sm text-slate-600" data-testid="chosen-count">
-        {{ chosen.size }} ausgewählt
+        {{ chosenIds.length }} ausgewählt
       </span>
       <button
         type="button"
         class="rounded-lg px-4 py-2 font-medium text-slate-600 hover:bg-slate-100"
         @click="emit('cancel')"
       >
-        Abbrechen
+        {{ cancelLabel }}
       </button>
       <BusyButton
         class="rounded-lg bg-teal-700 px-4 py-2 font-medium text-white hover:bg-teal-800"
         :busy="busy"
-        :disabled="chosen.size === 0"
-        @click="emit('submit', [...chosen])"
+        :disabled="chosenIds.length === 0 || incomplete"
+        @click="emit('submit', chosenIds)"
       >
-        Hinzufügen
+        {{ submitLabel }}
       </BusyButton>
     </div>
   </div>

@@ -8,8 +8,8 @@ import LearningGroupForm from '../components/LearningGroupForm.vue'
 import LessonBlockEditor from '../components/LessonBlockEditor.vue'
 import LessonBlockForm from '../components/LessonBlockForm.vue'
 import LessonBlockList from '../components/LessonBlockList.vue'
-import MemberPicker from '../components/MemberPicker.vue'
 import ModalDialog from '../components/ModalDialog.vue'
+import StudentPicker from '../components/StudentPicker.vue'
 import { formatDate, fullName, periodRange } from '../format'
 import { useLearningGroupsStore } from '../stores/learningGroups'
 import { useLessonBlocksStore } from '../stores/lessonBlocks'
@@ -401,8 +401,10 @@ function periodText(member) {
         @update:open="setOpen"
       >
         <p v-if="students.list === null" class="text-slate-500">Wird geladen …</p>
-        <MemberPicker
+        <StudentPicker
           v-else
+          empty-text="Alle Schüler dieses Schuljahres sind schon in der Lerngruppe."
+          submit-label="Hinzufügen"
           :candidates="candidates"
           :busy="busy"
           :error="error"

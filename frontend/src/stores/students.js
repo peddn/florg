@@ -34,6 +34,19 @@ export const useStudentsStore = defineStore('students', {
     remove(id) {
       return this.changeAndReload(api('DELETE', `/school-years/${this.yearId}/students/${id}`))
     },
+    // Loads the students of another school year without showing them.
+    listOf(yearId) {
+      return api('GET', `/school-years/${yearId}/students`)
+    },
+    // Takes existing students over into the school year, all with one class.
+    transfer(studentIds, classId) {
+      return this.changeAndReload(
+        api('POST', `/school-years/${this.yearId}/students/transfer`, {
+          student_ids: studentIds,
+          school_class_id: classId,
+        }),
+      )
+    },
     // Reads a CSV text. With `dryRun` the backend only reports what it
     // would create.
     async importCsv(csv, dryRun) {

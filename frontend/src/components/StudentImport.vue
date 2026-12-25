@@ -1,6 +1,6 @@
 <script setup>
 import BusyButton from './BusyButton.vue'
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 
 import { addressLabel } from '../format'
 import { useStudentsStore } from '../stores/students'
@@ -24,6 +24,17 @@ const statusStyles = {
   new: 'bg-emerald-50 text-emerald-800',
   duplicate: 'bg-slate-100 text-slate-600',
   error: 'bg-red-50 text-red-800',
+}
+
+// Rows whose name an existing student has (data model, D-I6a).
+const namesakeCount = computed(
+  () => (preview.value?.rows ?? []).filter((row) => row.namesakes.length > 0).length,
+)
+
+// "2027/28, Klasse 7a" or "in diesem Schuljahr, ohne Klasse"
+function namesakeText({ other_school_year, school_class }) {
+  const year = other_school_year ?? 'in diesem Schuljahr'
+  return `${year}, ${school_class ? `Klasse ${school_class}` : 'ohne Klasse'}`
 }
 
 // Files from Excel are often not UTF-8. If the bytes are no valid UTF-8,
@@ -131,6 +142,22 @@ function back() {
       erneut.
     </p>
 
+    <div
+      v-if="namesakeCount"
+      class="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900"
+      data-testid="namesake-hint"
+    >
+      <p>
+        <strong>{{ namesakeCount }}</strong>
+        {{ namesakeCount === 1 ? 'neue Zeile nennt' : 'neue Zeilen nennen' }} einen Namen, den es
+        schon gibt. Beim Anlegen entsteht trotzdem ein neuer Schüler. Ist es derselbe, lege noch nichts an:
+      </p>
+      <ul class="mt-1 list-disc pl-5">
+        <li>Schüler aus einem anderen Schuljahr zuerst übernehmen.</li>
+        <li>Bei Schülern in diesem Schuljahr die Klasse ändern.</li>
+      </ul>
+    </div>
+
     <div class="max-h-[45dvh] overflow-auto rounded-lg border border-slate-200">
       <table class="w-full text-left text-sm">
         <thead class="sticky top-0 border-b border-slate-200 bg-white text-slate-500">
@@ -159,6 +186,13 @@ function back() {
               </span>
               <span v-if="row.message" class="mt-1 block text-xs text-red-700">
                 {{ row.message }}
+              </span>
+              <span
+                v-for="(namesake, index) in row.namesakes"
+                :key="index"
+                class="mt-1 block text-xs text-amber-900"
+              >
+                Gleicher Name: {{ namesakeText(namesake) }}
               </span>
             </td>
           </tr>

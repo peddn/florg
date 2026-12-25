@@ -107,6 +107,7 @@ async fn student_endpoints_need_a_session() {
         ("GET", "/api/school-years/1/students"),
         ("POST", "/api/school-years/1/students"),
         ("POST", "/api/school-years/1/students/import"),
+        ("POST", "/api/school-years/1/students/transfer"),
         ("PUT", "/api/school-years/1/students/1"),
         ("DELETE", "/api/school-years/1/students/1"),
     ] {
@@ -415,4 +416,128 @@ async fn unusable_csv_files_are_refused() {
         .request("POST", "/api/school-years/999/students/import", Some(body))
         .await;
     assert_error(response, StatusCode::NOT_FOUND, "not_found").await;
+}
+
+#[tokio::test]
+async fn students_are_transferred_from_another_school_year() {
+    let mut session = Session::new().await;
+    let old = session.year_2026_27().await;
+    let new = session
+        .school_year("2027/28", "2027-09-14", "2028-07-28")
+        .await;
+    let transfer_uri = format!("{new}/transfer");
+    let class_7a = session.class("7a").await;
+    let class_8a = session.class("8a").await;
+    let mut ids = Vec::new();
+    for name in ["Anna", "Ben", "Cem"] {
+        let created = session
+            .create(&old, student(name, Some("Huber"), "she", Some(class_7a)))
+            .await;
+        ids.push(created["id"].as_i64().unwrap());
+    }
+
+    // A repeated id counts once.
+    let body = value!({ "student_ids": [ids[0], ids[1], ids[0]], "school_class_id": class_8a });
+    let response = session.request("POST", &transfer_uri, Some(body)).await;
+    assert_eq!(response.status(), StatusCode::OK);
+    assert_eq!(json(response).await["transferred"], 2);
+    assert_eq!(
+        session.listed(&new).await,
+        ["Huber Anna (8a)", "Huber Ben (8a)"]
+    );
+    // The students are the same, and the old school year keeps its classes.
+    assert_eq!(session.get(&new).await[0]["id"], ids[0]);
+    assert_eq!(
+        session.listed(&old).await,
+        ["Huber Anna (7a)", "Huber Ben (7a)", "Huber Cem (7a)"]
+    );
+
+    // Who is in the school year already keeps the class (D-S3).
+    let body = value!({ "student_ids": [ids[0], ids[2]], "school_class_id": null });
+    let response = session.request("POST", &transfer_uri, Some(body)).await;
+    assert_eq!(json(response).await["transferred"], 1);
+    assert_eq!(
+        session.listed(&new).await,
+        ["Huber Anna (8a)", "Huber Ben (8a)", "Huber Cem (-)"]
+    );
+
+    // Removing the new entry leaves the student in the old school year.
+    let response = session
+        .request("DELETE", &format!("{new}/{}", ids[2]), None)
+        .await;
+    assert_eq!(response.status(), StatusCode::NO_CONTENT);
+    assert_eq!(session.listed(&old).await.len(), 3);
+}
+
+#[tokio::test]
+async fn invalid_transfers_change_nothing() {
+    let mut session = Session::new().await;
+    let old = session.year_2026_27().await;
+    let new = session
+        .school_year("2027/28", "2027-09-14", "2028-07-28")
+        .await;
+    let anna = session
+        .create(&old, student("Anna", None, "she", None))
+        .await["id"]
+        .clone();
+
+    for body in [
+        value!({ "student_ids": [], "school_class_id": null }),
+        value!({ "student_ids": [anna, 999], "school_class_id": null }),
+        value!({ "student_ids": [anna], "school_class_id": 999 }),
+    ] {
+        let response = session
+            .request("POST", &format!("{new}/transfer"), Some(body))
+            .await;
+        assert_error(response, StatusCode::UNPROCESSABLE_ENTITY, "invalid").await;
+    }
+    assert!(session.listed(&new).await.is_empty());
+
+    let body = value!({ "student_ids": [anna], "school_class_id": null });
+    let response = session
+        .request(
+            "POST",
+            "/api/school-years/999/students/transfer",
+            Some(body),
+        )
+        .await;
+    assert_error(response, StatusCode::NOT_FOUND, "not_found").await;
+}
+
+#[tokio::test]
+async fn csv_preview_names_students_with_the_same_name() {
+    let mut session = Session::new().await;
+    let old = session.year_2026_27().await;
+    let new = session
+        .school_year("2027/28", "2027-09-14", "2028-07-28")
+        .await;
+    session.import(&old, CSV, false).await;
+
+    let csv = "Vorname;Nachname;Klasse\nAnna;Huber;8b\n";
+    let preview = session.import(&new, csv, true).await;
+    assert_eq!(preview["rows"][0]["status"], "new");
+    assert_eq!(
+        preview["rows"][0]["namesakes"],
+        value!([{ "other_school_year": "2026/27", "school_class": "7a" }])
+    );
+
+    // Taken over into 8a, but the list says 8b.
+    let class_8a = session.class("8a").await;
+    let anna = session.get(&old).await[0]["id"].clone();
+    let body = value!({ "student_ids": [anna], "school_class_id": class_8a });
+    session
+        .request("POST", &format!("{new}/transfer"), Some(body))
+        .await;
+    let preview = session.import(&new, csv, true).await;
+    assert_eq!(preview["rows"][0]["status"], "new");
+    assert_eq!(
+        preview["rows"][0]["namesakes"],
+        value!([{ "other_school_year": null, "school_class": "8a" }])
+    );
+
+    // With the right class the student is already there.
+    let csv = "Vorname;Nachname;Klasse\nAnna;Huber;8a\n";
+    let preview = session.import(&new, csv, true).await;
+    assert_eq!(preview["rows"][0]["status"], "duplicate");
+    assert_eq!(preview["rows"][0]["namesakes"], value!([]));
 }

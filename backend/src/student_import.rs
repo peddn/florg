@@ -8,12 +8,14 @@ use axum::{
     extract::{Path, State},
 };
 use csv::{ReaderBuilder, StringRecord, Trim};
-use sea_orm::{ConnectionTrait, TransactionTrait};
+use sea_orm::{
+    ColumnTrait, ConnectionTrait, EntityTrait, QueryFilter, QueryOrder, TransactionTrait,
+};
 use serde::{Deserialize, Serialize};
 
 use crate::{
     AppState,
-    entity::{school_class, student::FormOfAddress},
+    entity::{school_class, school_year, student::FormOfAddress},
     error::ApiError,
     school_class::{insert as insert_class, load_all as load_classes},
     student::{
@@ -46,6 +48,15 @@ pub enum RowStatus {
     Error,
 }
 
+/// An existing student with the same name as a new row (D-I6a).
+#[derive(Debug, Serialize, PartialEq, Eq)]
+pub struct Namesake {
+    /// Name of the school year the student is in. `None` for the school
+    /// year of the import.
+    pub other_school_year: Option<String>,
+    pub school_class: Option<String>,
+}
+
 #[derive(Debug, Serialize)]
 pub struct ImportRow {
     /// Line in the file, counted from 1.
@@ -57,6 +68,9 @@ pub struct ImportRow {
     pub status: RowStatus,
     /// German explanation of an error.
     pub message: Option<&'static str>,
+    /// Students with the same name, only for new rows. They never change
+    /// the status: only the user can tell whether it is the same student.
+    pub namesakes: Vec<Namesake>,
 }
 
 #[derive(Debug, Serialize)]
@@ -150,18 +164,56 @@ fn parse_gender(value: &str) -> Result<Option<FormOfAddress>, &'static str> {
     }
 }
 
+fn normalize(value: &str) -> String {
+    value.trim().to_lowercase()
+}
+
+/// First and last name without regard to case.
+fn name_key(first_name: &str, last_name: Option<&str>) -> (String, String) {
+    (
+        normalize(first_name),
+        normalize(last_name.unwrap_or_default()),
+    )
+}
+
 /// What makes two students the same for the import (D-I6).
 fn duplicate_key(
     first_name: &str,
     last_name: Option<&str>,
     school_class: Option<&str>,
-) -> (String, String, String) {
-    let normalize = |value: &str| value.trim().to_lowercase();
+) -> ((String, String), String) {
     (
-        normalize(first_name),
-        normalize(last_name.unwrap_or_default()),
+        name_key(first_name, last_name),
         normalize(school_class.unwrap_or_default()),
     )
+}
+
+/// An existing student with the name of the school year, which is `None` for
+/// the school year of the import.
+type KnownStudent<'a> = (Option<&'a str>, &'a StudentRow);
+
+/// Existing students by first and last name (D-I6a). Every student occurs
+/// once: with the school year of the import, or else with the latest one.
+fn namesakes_by_name<'a>(
+    existing: &'a [StudentRow],
+    other_years: &'a [(String, Vec<StudentRow>)],
+) -> HashMap<(String, String), Vec<KnownStudent<'a>>> {
+    let own = existing.iter().map(|row| (None, row));
+    let others = other_years
+        .iter()
+        .flat_map(|(year, rows)| rows.iter().map(|row| (Some(year.as_str()), row)));
+
+    let mut seen = HashSet::new();
+    let mut by_name: HashMap<_, Vec<_>> = HashMap::new();
+    for (year, row) in own.chain(others) {
+        if seen.insert(row.id) {
+            by_name
+                .entry(name_key(&row.first_name, row.last_name.as_deref()))
+                .or_default()
+                .push((year, row));
+        }
+    }
+    by_name
 }
 
 /// Returns the line, counted from 1, of the record that starts at or after
@@ -177,11 +229,14 @@ fn line_of(text: &str, offset: usize) -> u64 {
 }
 
 /// Reads the file and decides for every row what the import would do.
-/// Errors that concern the whole file are returned as `Err`.
+/// `existing` are the students of the school year, `other_years` the names
+/// and students of all others, latest first. Errors that concern the whole
+/// file are returned as `Err`.
 pub fn preview(
     text: &str,
     classes: &[school_class::Model],
     existing: &[StudentRow],
+    other_years: &[(String, Vec<StudentRow>)],
 ) -> Result<ImportPreview, ApiError> {
     if text.len() > MAX_BYTES {
         return Err(ApiError::invalid("Die Datei ist zu groß."));
@@ -216,6 +271,7 @@ pub fn preview(
             )
         })
         .collect();
+    let known_names = namesakes_by_name(existing, other_years);
     // New classes in the spelling of their first occurrence.
     let mut new_classes: Vec<String> = Vec::new();
     let mut rows = Vec::new();
@@ -299,6 +355,19 @@ pub fn preview(
                 RowStatus::Duplicate
             }
         };
+        let namesakes = if status == RowStatus::New {
+            known_names
+                .get(&name_key(&first_name, last_name.as_deref()))
+                .into_iter()
+                .flatten()
+                .map(|(year, row)| Namesake {
+                    other_school_year: year.map(str::to_owned),
+                    school_class: row.school_class_name.clone(),
+                })
+                .collect()
+        } else {
+            Vec::new()
+        };
         rows.push(ImportRow {
             line,
             first_name,
@@ -307,6 +376,7 @@ pub fn preview(
             form_of_address,
             status,
             message,
+            namesakes,
         });
     }
 
@@ -388,7 +458,16 @@ pub async fn import(
     ensure_year_exists(&transaction, year_id).await?;
     let classes = load_classes(&transaction).await?;
     let existing = load_rows(&transaction, year_id).await?;
-    let mut preview = preview(&input.csv, &classes, &existing)?;
+    let mut other_years = Vec::new();
+    for year in school_year::Entity::find()
+        .filter(school_year::Column::Id.ne(year_id))
+        .order_by_desc(school_year::Column::StartDate)
+        .all(&transaction)
+        .await?
+    {
+        other_years.push((year.name, load_rows(&transaction, year.id).await?));
+    }
+    let mut preview = preview(&input.csv, &classes, &existing, &other_years)?;
 
     if !input.dry_run && preview.error_count == 0 {
         apply(&transaction, year_id, &preview, &classes).await?;
@@ -431,7 +510,7 @@ mod tests {
     #[test]
     fn semicolon_file_with_all_columns() {
         let text = "Vorname;Nachname;Klasse;Anrede\nAnna;Huber;7a;sie\nBen;Maier;7b;er\nKim;;;\n";
-        let preview = preview(text, &[class(1, "7a")], &[]).unwrap();
+        let preview = preview(text, &[class(1, "7a")], &[], &[]).unwrap();
 
         assert_eq!(preview.delimiter, "Semikolon");
         assert_eq!(preview.new_count, 3);
@@ -450,7 +529,7 @@ mod tests {
     #[test]
     fn comma_and_tab_are_detected_and_column_order_is_free() {
         let comma = "klasse,NACHNAME,Vorname\n7a,\"Huber, geb. Maier\",Anna\n";
-        let preview_comma = preview(comma, &[], &[]).unwrap();
+        let preview_comma = preview(comma, &[], &[], &[]).unwrap();
         assert_eq!(preview_comma.delimiter, "Komma");
         assert_eq!(
             preview_comma.rows[0].last_name.as_deref(),
@@ -458,14 +537,14 @@ mod tests {
         );
 
         let tab = "Vorname\tNachname\nAnna\tHuber\n";
-        let preview_tab = preview(tab, &[], &[]).unwrap();
+        let preview_tab = preview(tab, &[], &[], &[]).unwrap();
         assert_eq!(preview_tab.delimiter, "Tabulator");
         assert_eq!(preview_tab.rows[0].first_name, "Anna");
     }
 
     #[test]
     fn single_column_and_windows_line_endings() {
-        let preview = preview("Vorname\r\nAnna\r\n\r\nBen\r\n", &[], &[]).unwrap();
+        let preview = preview("Vorname\r\nAnna\r\n\r\nBen\r\n", &[], &[], &[]).unwrap();
         assert_eq!(preview.new_count, 2);
         assert_eq!(preview.rows[1].first_name, "Ben");
         // Lines are counted as an editor shows them: the header is line 1.
@@ -474,7 +553,7 @@ mod tests {
 
         // A value in quotes may span lines; the next row is counted right.
         let text = "Vorname;Nachname\n\"Anna\";\"Huber\nLang\"\nBen;Maier\n";
-        let spanning = super::preview(text, &[], &[]).unwrap();
+        let spanning = super::preview(text, &[], &[], &[]).unwrap();
         assert_eq!(spanning.rows[0].line, 2);
         assert_eq!(spanning.rows[1].line, 4);
     }
@@ -482,7 +561,7 @@ mod tests {
     #[test]
     fn gender_column_becomes_form_of_address() {
         let text = "Vorname;Geschlecht\nA;m\nB;W\nC;d\nD;\nE;weiblich\n";
-        let preview = preview(text, &[], &[]).unwrap();
+        let preview = preview(text, &[], &[], &[]).unwrap();
         let forms: Vec<_> = preview
             .rows
             .iter()
@@ -503,7 +582,7 @@ mod tests {
     #[test]
     fn form_of_address_wins_over_gender() {
         let text = "Vorname;Geschlecht;Anrede\nA;m;sie\nB;m;\n";
-        let preview = preview(text, &[], &[]).unwrap();
+        let preview = preview(text, &[], &[], &[]).unwrap();
         assert_eq!(preview.rows[0].form_of_address, Some(FormOfAddress::She));
         assert_eq!(preview.rows[1].form_of_address, Some(FormOfAddress::He));
     }
@@ -511,7 +590,7 @@ mod tests {
     #[test]
     fn unknown_columns_are_ignored_and_named() {
         let text = "Vorname;Geburtsdatum;Klasse;Ort\nAnna;01.02.2013;7a;Hof\n";
-        let preview = preview(text, &[], &[]).unwrap();
+        let preview = preview(text, &[], &[], &[]).unwrap();
         assert_eq!(preview.ignored_columns, ["Geburtsdatum", "Ort"]);
         assert_eq!(preview.rows[0].school_class.as_deref(), Some("7a"));
     }
@@ -522,7 +601,7 @@ mod tests {
         let text = format!(
             "Vorname;Nachname;Klasse;Anrede;Geschlecht\n;Huber;7a;;\nAnna;Huber;7a;es;\nBen;Maier;7a;;x\n{long};M;7a;;\nCem;{long};7a;;\nDana;K;{long};;\nEva;Lang;7a;;\n"
         );
-        let preview = preview(&text, &[], &[]).unwrap();
+        let preview = preview(&text, &[], &[], &[]).unwrap();
 
         assert_eq!(preview.error_count, 6);
         assert_eq!(preview.new_count, 1);
@@ -548,6 +627,7 @@ mod tests {
             text,
             &[class(1, "7a")],
             &[existing("Anna", "Huber", Some("7a"))],
+            &[],
         )
         .unwrap();
 
@@ -565,10 +645,65 @@ mod tests {
         assert_eq!(preview.new_classes, ["7b"]);
     }
 
+    fn namesake(other_school_year: Option<&str>, class: Option<&str>) -> Namesake {
+        Namesake {
+            other_school_year: other_school_year.map(str::to_owned),
+            school_class: class.map(str::to_owned),
+        }
+    }
+
+    #[test]
+    fn new_rows_name_students_with_the_same_name() {
+        let text = "Vorname;Nachname;Klasse\nAnna;Huber;8a\nANNA;huber;8b\nBen;Maier;8a\n\
+                    Cem;Lang;8a\n;Maier;8a\n";
+        let mut other_anna = existing("Anna", "Huber", Some("7b"));
+        other_anna.id = 2;
+        let mut ben = existing("Ben", "Maier", None);
+        ben.id = 3;
+        let mut newer_ben = ben.clone();
+        newer_ben.school_class_name = Some("7a".to_owned());
+        let preview = preview(
+            text,
+            &[class(1, "8a")],
+            &[existing("Anna", "Huber", Some("8a"))],
+            // Latest school year first. The Anna of 8a was in 7a before.
+            &[
+                (
+                    "2027/28".to_owned(),
+                    vec![existing("Anna", "Huber", Some("7a")), other_anna, newer_ben],
+                ),
+                ("2026/27".to_owned(), vec![ben]),
+            ],
+        )
+        .unwrap();
+
+        // Not new, so there is nothing to warn about.
+        assert_eq!(preview.rows[0].status, RowStatus::Duplicate);
+        assert_eq!(preview.rows[0].namesakes, []);
+        // A student of this school year is not named again for another one.
+        assert_eq!(preview.rows[1].status, RowStatus::New);
+        assert_eq!(
+            preview.rows[1].namesakes,
+            [
+                namesake(None, Some("8a")),
+                namesake(Some("2027/28"), Some("7b"))
+            ]
+        );
+        // Every student is named once, with the latest school year.
+        assert_eq!(preview.rows[2].status, RowStatus::New);
+        assert_eq!(
+            preview.rows[2].namesakes,
+            [namesake(Some("2027/28"), Some("7a"))]
+        );
+        assert_eq!(preview.rows[3].namesakes, []);
+        assert_eq!(preview.rows[4].status, RowStatus::Error);
+        assert_eq!(preview.rows[4].namesakes, []);
+    }
+
     #[test]
     fn new_classes_keep_their_first_spelling_and_are_listed_once() {
         let text = "Vorname;Klasse\nA;8a\nB;8A\nC; 8a \n";
-        let preview = preview(text, &[], &[]).unwrap();
+        let preview = preview(text, &[], &[], &[]).unwrap();
         assert_eq!(preview.new_classes, ["8a"]);
         assert!(
             preview
@@ -581,12 +716,12 @@ mod tests {
     #[test]
     fn files_without_usable_content_are_refused() {
         for text in ["", "Nachname;Klasse\nHuber;7a\n", "Vorname;Nachname\n"] {
-            assert!(preview(text, &[], &[]).is_err(), "{text:?}");
+            assert!(preview(text, &[], &[], &[]).is_err(), "{text:?}");
         }
         let mut too_many = String::from("Vorname\n");
         for index in 0..=MAX_ROWS {
             too_many.push_str(&format!("S{index}\n"));
         }
-        assert!(preview(&too_many, &[], &[]).is_err());
+        assert!(preview(&too_many, &[], &[], &[]).is_err());
     }
 }

@@ -1,6 +1,6 @@
 # florg – Konzept und Regelwerk
 
-Stand: 24.12.2026
+Stand: 25.12.2026
 
 florg ("Fachlehrer Organizer") unterstützt bayerische Fachlehrer bei Jahresplanung, Wochenplanung, Unterrichtsnachweis, Schülerbeobachtung, kompetenzorientierten Zeugnisbemerkungen, Noten und Materialkosten. Dieses Dokument hält Konzept und Regeln fest. Code entsteht erst, wenn das Regelwerk steht.
 
@@ -271,7 +271,7 @@ Nicht im Startkatalog: 1.1 und alle weiteren entwicklungsbezogenen Abschnitte, 1
 ### Import und Export
 
 - Kataloge, Satzsammlungen, Vorlagen für Lerneinheiten, Notenschlüssel und Kriterienraster sind als Datei austauschbar.
-- Schüler eines Schuljahres lassen sich als CSV einlesen, aus einer Datei oder als eingefügter Text. Vor dem Anlegen zeigt florg eine Vorschau. Sie weist auf gleiche Namen in anderen Schuljahren hin, verknüpft aber nie von selbst. Die Regeln stehen in `docs/datenmodell.md` (D-I1 bis D-I8).
+- Schüler eines Schuljahres lassen sich als CSV einlesen, aus einer Datei oder als eingefügter Text. Vor dem Anlegen zeigt florg eine Vorschau. Sie weist auf gleiche Namen in anderen Schuljahren und in anderen Klassen desselben Schuljahres hin, verknüpft aber nie von selbst. Die Regeln stehen in `docs/datenmodell.md` (D-I1 bis D-I8).
 - Ob die Lehrplantexte des ISB im Open-Source-Repository mitgeliefert werden dürfen, ist ungeklärt. Bis zur Klärung bleibt der Katalog eine getrennte Importdatei.
 
 ### Bedienung
@@ -344,7 +344,7 @@ Stufe 1 wäre als ein einziger Pull Request zu groß zum Testen. Sie wird deshal
 | E1 | Stundenplan mit A/B-Wochen | Stundenpläne anlegen, kopieren und Stunden eintragen | erledigt |
 | E2 | Unterrichtsblöcke erzeugen und abgleichen, Stundenbudget | Alle Blöcke des Jahres und das Budget je Gruppe | erledigt |
 | E3 | Blöcke von Hand ändern: teilen, Ausfall, anlegen, Tag zurücksetzen | Das Budget folgt den Änderungen, ein Versehen lässt sich zurücknehmen | erledigt |
-| F | Schuljahreswechsel: Schüler aus einem anderen Schuljahr übernehmen, Hinweis im CSV-Import (Z9a). Spätestens vor Stufe 4 | Schüler ins nächste Schuljahr übernehmen, ohne sie neu anzulegen | offen |
+| F | Schuljahreswechsel: Schüler aus einem anderen Schuljahr übernehmen, Hinweis im CSV-Import (Z9a). Spätestens vor Stufe 4 | Schüler ins nächste Schuljahr übernehmen, ohne sie neu anzulegen | erledigt |
 | G | Datensicherung: Befehl `florg backup`, Anleitung zum Sichern und Zurückspielen (P1 bis P4). Unabhängig von E und F, vor den ersten echten Schülerdaten | Sicherung erzeugen und zurückspielen | offen |
 | H | Vollständige Löschung je Schüler und je Schuljahr (P6 bis P9). Nach E und F | Einen Schüler und ein Schuljahr mit allen Daten löschen | offen |
 

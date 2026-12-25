@@ -1,7 +1,7 @@
 //! Students of a school year (concept Z8, Z8a; data model `student`,
 //! `enrollment`).
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use axum::{
     Json, Router,
@@ -37,6 +37,7 @@ pub fn routes() -> Router<AppState> {
             "/school-years/{year_id}/students/import",
             post(student_import::import),
         )
+        .route("/school-years/{year_id}/students/transfer", post(transfer))
         .route(
             "/school-years/{year_id}/students/{student_id}",
             put(update).delete(remove),
@@ -61,6 +62,21 @@ struct StudentInput {
     last_name: Option<String>,
     form_of_address: FormOfAddress,
     school_class_id: Option<i32>,
+}
+
+/// Students to take over from other school years (concept Z9a).
+#[derive(Deserialize)]
+struct TransferInput {
+    student_ids: Vec<i32>,
+    /// Class of all of them in the new school year (D-S2).
+    school_class_id: Option<i32>,
+}
+
+#[derive(Serialize)]
+struct TransferResult {
+    /// How many students were taken over. Students who were in the school
+    /// year already are not counted.
+    transferred: usize,
 }
 
 /// Trims a first name and checks that it is neither empty nor overlong.
@@ -90,21 +106,26 @@ impl StudentInput {
     async fn validated(self, db: &impl ConnectionTrait) -> Result<Self, ApiError> {
         let first_name = clean_first_name(&self.first_name)?;
         let last_name = clean_last_name(self.last_name.as_deref())?;
-        if let Some(class_id) = self.school_class_id {
-            let exists = school_class::Entity::find_by_id(class_id)
-                .one(db)
-                .await?
-                .is_some();
-            if !exists {
-                return Err(ApiError::invalid("Diese Klasse gibt es nicht."));
-            }
-        }
+        ensure_class_exists(db, self.school_class_id).await?;
         Ok(Self {
             first_name,
             last_name,
             ..self
         })
     }
+}
+
+async fn ensure_class_exists(
+    db: &impl ConnectionTrait,
+    class_id: Option<i32>,
+) -> Result<(), ApiError> {
+    if let Some(class_id) = class_id {
+        school_class::Entity::find_by_id(class_id)
+            .one(db)
+            .await?
+            .ok_or(ApiError::invalid("Diese Klasse gibt es nicht."))?;
+    }
+    Ok(())
 }
 
 pub async fn ensure_year_exists(db: &impl ConnectionTrait, year_id: i32) -> Result<(), ApiError> {
@@ -201,8 +222,19 @@ pub async fn insert_student(
     }
     .insert(db)
     .await?;
+    insert_enrollment(db, year_id, student.id, school_class_id).await?;
+    Ok(student.id)
+}
+
+async fn insert_enrollment(
+    db: &impl ConnectionTrait,
+    year_id: i32,
+    student_id: i32,
+    school_class_id: Option<i32>,
+) -> Result<(), ApiError> {
+    let now = now();
     enrollment::ActiveModel {
-        student_id: Set(student.id),
+        student_id: Set(student_id),
         school_year_id: Set(year_id),
         school_class_id: Set(school_class_id),
         created_at: Set(now),
@@ -211,7 +243,47 @@ pub async fn insert_student(
     }
     .insert(db)
     .await?;
-    Ok(student.id)
+    Ok(())
+}
+
+/// Takes existing students over into a school year. Each one only gets a
+/// new enrollment (D-S1); learning groups are not taken over (D-S4).
+/// Students who are in the school year already are skipped (D-S3). Returns
+/// how many were taken over.
+pub async fn transfer_students(
+    db: &impl ConnectionTrait,
+    year_id: i32,
+    student_ids: &[i32],
+    school_class_id: Option<i32>,
+) -> Result<usize, ApiError> {
+    let wanted: HashSet<i32> = student_ids.iter().copied().collect();
+    if wanted.is_empty() {
+        return Err(ApiError::invalid("Es ist kein Schüler ausgewählt."));
+    }
+    let known = student::Entity::find()
+        .filter(student::Column::Id.is_in(wanted.iter().copied()))
+        .count(db)
+        .await?;
+    if known != wanted.len() as u64 {
+        return Err(ApiError::invalid(
+            "Mindestens einen der ausgewählten Schüler gibt es nicht mehr.",
+        ));
+    }
+    ensure_class_exists(db, school_class_id).await?;
+
+    let enrolled: HashSet<i32> = enrollment::Entity::find()
+        .filter(enrollment::Column::SchoolYearId.eq(year_id))
+        .all(db)
+        .await?
+        .into_iter()
+        .map(|entry| entry.student_id)
+        .collect();
+    let mut transferred = 0;
+    for student_id in wanted.difference(&enrolled) {
+        insert_enrollment(db, year_id, *student_id, school_class_id).await?;
+        transferred += 1;
+    }
+    Ok(transferred)
 }
 
 async fn find_enrollment(
@@ -255,6 +327,24 @@ async fn create(
     let row = load_row(&transaction, year_id, student_id).await?;
     transaction.commit().await?;
     Ok((StatusCode::CREATED, Json(row)))
+}
+
+async fn transfer(
+    State(state): State<AppState>,
+    Path(year_id): Path<i32>,
+    Json(input): Json<TransferInput>,
+) -> Result<Json<TransferResult>, ApiError> {
+    let transaction = state.db.begin().await?;
+    ensure_year_exists(&transaction, year_id).await?;
+    let transferred = transfer_students(
+        &transaction,
+        year_id,
+        &input.student_ids,
+        input.school_class_id,
+    )
+    .await?;
+    transaction.commit().await?;
+    Ok(Json(TransferResult { transferred }))
 }
 
 /// Changes the student and the class in this school year.

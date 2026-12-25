@@ -1,6 +1,6 @@
 # florg – Datenmodell
 
-Stand: 24.12.2026
+Stand: 25.12.2026
 
 Dieses Dokument leitet das Datenmodell aus `docs/konzept.md` ab. Teil 1 zeigt alle Objekte grob über alle sieben Stufen. Teil 2 legt Tabellen und Felder nur für Stufe 1 fest. Die Details der späteren Stufen entstehen jeweils vor deren Umsetzung.
 
@@ -209,7 +209,7 @@ Regeln zum Schuljahreswechsel (Z9a):
 
 - D-S1: Die Übernahme aus einem anderen Schuljahr legt je ausgewähltem Schüler nur einen neuen Schuljahreseintrag an. Der Schüler selbst bleibt derselbe.
 - D-S2: Je Übernahme wird eine Klasse für alle ausgewählten Schüler angegeben oder "ohne Klasse". Für mehrere Klassen wird die Übernahme wiederholt.
-- D-S3: Zur Auswahl stehen nur Schüler, die im neuen Schuljahr noch keinen Schuljahreseintrag haben.
+- D-S3: Zur Auswahl stehen nur Schüler, die im neuen Schuljahr noch keinen Schuljahreseintrag haben. Hat ein ausgewählter Schüler inzwischen doch einen, wird er übergangen und seine Klasse bleibt, wie sie ist.
 - D-S4: Mitgliedschaften in Lerngruppen werden nicht übernommen, weil Lerngruppen zu einem Schuljahr gehören.
 
 ### learning_group
@@ -309,7 +309,7 @@ Je Lerngruppe, Datum und erster Stunde gibt es höchstens einen Block.
 - D-I4: `Anrede` kennt "er", "sie" und leer oder "nur Vorname". `Geschlecht` kennt "m", "w" und "d" sowie die ausgeschriebenen Wörter; "d" und leer ergeben "nur Vorname". Sind beide Spalten gefüllt, gilt `Anrede`. Gespeichert wird immer nur die Anrede (Z8b).
 - D-I5: Eine Klasse, die es noch nicht gibt, wird angelegt. Die Vorschau nennt sie vorher.
 - D-I6: Gibt es im Schuljahr schon einen Schüler mit gleichem Vornamen, gleichem Nachnamen und gleicher Klasse, wird die Zeile übersprungen. Dasselbe gilt für eine wiederholte Zeile in der Datei. Groß- und Kleinschreibung spielen dabei keine Rolle.
-- D-I6a: Gibt es einen Schüler mit gleichem Vor- und Nachnamen nur in einem anderen Schuljahr, weist die Vorschau darauf hin. Die Zeile bleibt "neu". florg verknüpft nie von selbst, weil bei Namensgleichheit sonst zwei Historien vermischt würden. Der richtige Weg ist die Übernahme (D-S1).
+- D-I6a: Gibt es zu einer neuen Zeile schon einen Schüler mit gleichem Vor- und Nachnamen, weist die Vorschau darauf hin und nennt Schuljahr und Klasse. Das gilt in zwei Fällen: Der Schüler ist im selben Schuljahr in einer anderen Klasse, oder er ist nur in einem anderen Schuljahr. Die Zeile bleibt "neu". florg verknüpft nie von selbst, weil bei Namensgleichheit sonst zwei Historien vermischt würden. Ist es derselbe Schüler, ist der richtige Weg im ersten Fall, seine Klasse zu ändern, und im zweiten die Übernahme (D-S1).
 - D-I7: Vor dem Anlegen zeigt florg eine Vorschau mit dem Ergebnis je Zeile: neu, schon vorhanden oder fehlerhaft. Hat eine Zeile einen Fehler, wird nichts angelegt.
 - D-I8: Eine Datei hat höchstens 1000 Zeilen. Gelesen wird sie im Backend mit einer etablierten Bibliothek.
 

@@ -20,8 +20,36 @@ export const useLessonBlocksStore = defineStore('lessonBlocks', {
       const result = await api('GET', `/learning-groups/${groupId}/lesson-blocks`)
       // Ignore an answer that arrives after another group was opened.
       if (result.ok && groupId === this.groupId) {
-        this.list = result.data.blocks
-        this.budget = result.data.lesson_budget
+        this.show(result.data)
+      }
+      return result
+    },
+    show(data) {
+      this.list = data.blocks
+      this.budget = data.lesson_budget
+    },
+    // All changes answer with the new list of the learning group.
+    create(input) {
+      return this.change(`/learning-groups/${this.groupId}/lesson-blocks`, input)
+    },
+    split(id, firstDuration) {
+      return this.change(`/lesson-blocks/${id}/split`, { first_duration: firstDuration })
+    },
+    cancel(id, reason) {
+      return this.change(`/lesson-blocks/${id}/cancel`, { reason: reason || null })
+    },
+    restore(id) {
+      return this.change(`/lesson-blocks/${id}/restore`)
+    },
+    // Sets a day of the learning group back to the timetable.
+    resetDay(date) {
+      return this.change(`/learning-groups/${this.groupId}/lesson-blocks/reset`, { date })
+    },
+    async change(path, body) {
+      const groupId = this.groupId
+      const result = await api('POST', path, body)
+      if (result.ok && groupId === this.groupId) {
+        this.show(result.data)
       }
       return result
     },

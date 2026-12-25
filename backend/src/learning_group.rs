@@ -20,11 +20,11 @@ use crate::{
     AppState,
     db::now,
     entity::{
-        group_membership, learning_group, school_year, student::FormOfAddress, subject,
-        timetable_entry,
+        group_membership, learning_group, lesson_block, school_year, student::FormOfAddress,
+        subject, timetable_entry,
     },
     error::ApiError,
-    lesson_block::lesson_budgets,
+    lesson_block::{hint_counts, lesson_budgets},
     school_class::sort_key,
     student::{StudentRow, load_rows as load_students},
     validate::{clean_name, same_name},
@@ -59,6 +59,8 @@ struct GroupSummary {
     member_count: usize,
     /// Lessons of all blocks that are not cancelled (D-B6).
     lesson_budget: i64,
+    /// Blocks that need a look (D-B4).
+    hint_count: usize,
 }
 
 #[derive(Serialize)]
@@ -468,7 +470,8 @@ async fn list(
     State(state): State<AppState>,
     Path(year_id): Path<i32>,
 ) -> Result<Json<Vec<GroupSummary>>, ApiError> {
-    find_year(&state.db, year_id).await?;
+    let year = find_year(&state.db, year_id).await?;
+    let hints = hint_counts(&state.db, &year).await?;
     let mut groups = groups_of_year(&state.db, year_id).await?;
     groups.sort_by_cached_key(|group| sort_key(&group.name));
 
@@ -501,6 +504,7 @@ async fn list(
                 subject_short_name: subject.short_name.clone(),
                 member_count: members.get(&group.id).map_or(0, HashSet::len),
                 lesson_budget: budgets.get(&group.id).copied().unwrap_or(0),
+                hint_count: hints.get(&group.id).copied().unwrap_or(0),
             })
         })
         .collect();
@@ -562,6 +566,16 @@ async fn remove(
     if lessons > 0 {
         return Err(ApiError::conflict(
             "Die Lerngruppe steht noch in einem Stundenplan. Entferne dort zuerst ihre Stunden.",
+        ));
+    }
+    // Without lessons in a timetable, only blocks changed by hand are left.
+    let blocks = lesson_block::Entity::find()
+        .filter(lesson_block::Column::LearningGroupId.eq(id))
+        .count(&transaction)
+        .await?;
+    if blocks > 0 {
+        return Err(ApiError::conflict(
+            "Die Lerngruppe hat noch von Hand geänderte Blöcke. Setze zuerst deren Tage zurück.",
         ));
     }
     group_membership::Entity::delete_many()

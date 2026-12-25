@@ -5,10 +5,12 @@ import { useRoute, useRouter } from 'vue-router'
 import BusyButton from '../components/BusyButton.vue'
 import ConfirmDialog from '../components/ConfirmDialog.vue'
 import LearningGroupForm from '../components/LearningGroupForm.vue'
+import LessonBlockEditor from '../components/LessonBlockEditor.vue'
+import LessonBlockForm from '../components/LessonBlockForm.vue'
 import LessonBlockList from '../components/LessonBlockList.vue'
 import MemberPicker from '../components/MemberPicker.vue'
 import ModalDialog from '../components/ModalDialog.vue'
-import { formatDate, fullName } from '../format'
+import { formatDate, fullName, periodRange } from '../format'
 import { useLearningGroupsStore } from '../stores/learningGroups'
 import { useLessonBlocksStore } from '../stores/lessonBlocks'
 import { useSubjectsStore } from '../stores/masterData'
@@ -30,9 +32,10 @@ const blocksError = ref(null)
 const busy = ref(false)
 const error = ref(null)
 
-// The open window, or null: { type, member? } with the types 'edit',
-// 'delete', 'add', 'period', 'rejoin' and 'remove'. `member` is one row,
-// i.e. one period of a student.
+// The open window, or null: { type, member?, block? } with the types
+// 'edit', 'delete', 'add', 'period', 'rejoin' and 'remove', and for lesson
+// blocks 'newBlock', 'block' and 'resetDay'. `member` is one row, i.e. one
+// period of a student.
 const dialog = ref(null)
 const period = reactive({ joined_on: '', left_on: '' })
 
@@ -169,6 +172,54 @@ function removeMember() {
   return run(store.removePeriod(group.value.id, dialog.value.member.id))
 }
 
+function showBlock(block) {
+  error.value = null
+  dialog.value = { type: 'block', block }
+}
+
+function showReset() {
+  error.value = null
+  dialog.value = { type: 'resetDay', block: dialog.value.block }
+}
+
+function createBlock(input) {
+  return run(lessonBlocks.create(input))
+}
+
+function splitBlock(firstDuration) {
+  return run(lessonBlocks.split(dialog.value.block.id, firstDuration))
+}
+
+function cancelBlock(reason) {
+  return run(lessonBlocks.cancel(dialog.value.block.id, reason))
+}
+
+function restoreBlock() {
+  return run(lessonBlocks.restore(dialog.value.block.id))
+}
+
+function resetDay() {
+  return run(lessonBlocks.resetDay(dialog.value.block.date))
+}
+
+// Whether anything on the day of the chosen block was changed by hand.
+const canReset = computed(() => {
+  const date = dialog.value?.block?.date
+  return (lessonBlocks.list ?? []).some(
+    (block) =>
+      block.date === date &&
+      block.status !== 'held' &&
+      (block.status === 'cancelled' || block.origin !== 'generated'),
+  )
+})
+
+// Cancelled lessons, which do not count for the budget.
+const cancelledLessons = computed(() =>
+  (lessonBlocks.list ?? [])
+    .filter((block) => block.status === 'cancelled')
+    .reduce((sum, block) => sum + block.duration, 0),
+)
+
 // Wording of the question before removing a row.
 function removeMessage(member) {
   if (!member) {
@@ -295,7 +346,17 @@ function periodText(member) {
         </table>
       </div>
 
-      <h2 class="mt-8 text-xl font-semibold">Unterrichtsblöcke</h2>
+      <div class="mt-8 flex items-center justify-between gap-3">
+        <h2 class="text-xl font-semibold">Unterrichtsblöcke</h2>
+        <button
+          v-if="year && lessonBlocks.list"
+          type="button"
+          class="rounded-lg border border-slate-300 px-4 py-2 font-medium hover:bg-slate-100"
+          @click="show('newBlock')"
+        >
+          Block anlegen
+        </button>
+      </div>
       <p v-if="blocksError" class="mt-3 text-red-700" role="alert">{{ blocksError }}</p>
       <p v-else-if="lessonBlocks.list === null" class="mt-3 text-slate-500">Wird geladen …</p>
       <p v-else-if="lessonBlocks.list.length === 0" class="mt-3 text-slate-600">
@@ -310,9 +371,9 @@ function periodText(member) {
       <template v-else>
         <p class="mt-1 text-slate-600" data-testid="lesson-budget">
           <span class="font-semibold text-slate-900">{{ lessonBlocks.budget }} Stunden</span>
-          in {{ lessonBlocks.list.length }} Blöcken
+          verfügbar<template v-if="cancelledLessons > 0">, {{ cancelledLessons }} ausgefallen</template>
         </p>
-        <LessonBlockList class="mt-3" :blocks="lessonBlocks.list" />
+        <LessonBlockList class="mt-3" :blocks="lessonBlocks.list" @choose="showBlock" />
       </template>
 
       <ModalDialog
@@ -452,6 +513,59 @@ function periodText(member) {
           </div>
         </form>
       </ModalDialog>
+
+      <ModalDialog
+        :open="dialog?.type === 'newBlock'"
+        title="Block anlegen"
+        description="Für Unterricht außerhalb des Stundenplans, etwa eine verschobene Stunde."
+        @update:open="setOpen"
+      >
+        <LessonBlockForm
+          :min="year.start_date"
+          :max="year.end_date"
+          :busy="busy"
+          :error="error"
+          @submit="createBlock"
+          @cancel="setOpen(false)"
+        />
+      </ModalDialog>
+
+      <ModalDialog
+        :open="dialog?.type === 'block'"
+        :title="
+          dialog?.type === 'block'
+            ? `${formatDate(dialog.block.date)}, ${periodRange(dialog.block)}`
+            : ''
+        "
+        @update:open="setOpen"
+      >
+        <LessonBlockEditor
+          v-if="dialog?.type === 'block'"
+          :block="dialog.block"
+          :can-reset="canReset"
+          :busy="busy"
+          :error="error"
+          @split="splitBlock"
+          @cancel-block="cancelBlock"
+          @restore="restoreBlock"
+          @reset="showReset"
+        />
+      </ModalDialog>
+
+      <ConfirmDialog
+        :open="dialog?.type === 'resetDay'"
+        title="Tag zurücksetzen?"
+        :message="
+          dialog?.type === 'resetDay'
+            ? `Am ${formatDate(dialog.block.date)} gilt für diese Lerngruppe wieder der Stundenplan. Ausfälle, Teilungen und von Hand angelegte Blöcke dieses Tages verschwinden.`
+            : ''
+        "
+        confirm-label="Zurücksetzen"
+        :busy="busy"
+        :error="error"
+        @confirm="resetDay"
+        @update:open="setOpen"
+      />
 
       <ConfirmDialog
         :open="dialog?.type === 'delete'"

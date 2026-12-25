@@ -95,7 +95,7 @@ Das Backend kennt neben dem Serverstart zwei Befehle. In der Entwicklung stehen 
 
 ## Beispieldaten
 
-Zum Ausprobieren und Testen füllt ein Befehl die Datenbank mit Beispieldaten: das Schuljahr nach dem laufenden mit Ferien und Feiertagen, vier Fächer, acht Klassen, 140 Schüler mit erfundenen Namen und acht Lerngruppen, davon vier klassenübergreifend, sowie zwei Stundenpläne mit A/B-Wechsel und die Unterrichtsblöcke daraus. Jeder Lauf erzeugt dieselben Daten.
+Zum Ausprobieren und Testen füllt ein Befehl die Datenbank mit Beispieldaten: das Schuljahr nach dem laufenden mit Ferien und Feiertagen, vier Fächer, acht Klassen, 140 Schüler mit erfundenen Namen und acht Lerngruppen, davon vier klassenübergreifend, sowie zwei Stundenpläne mit A/B-Wechsel und die Unterrichtsblöcke daraus. Ein Block ist geteilt, einer verschoben. Jeder Lauf erzeugt dieselben Daten.
 
 ```sh
 cd backend

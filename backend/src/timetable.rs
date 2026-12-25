@@ -27,7 +27,7 @@ use crate::{
 };
 
 /// Number of the last lesson of a day.
-const LAST_PERIOD: i32 = 10;
+pub const LAST_PERIOD: i32 = 10;
 
 /// Routes of this module. All of them need a session.
 pub fn routes() -> Router<AppState> {

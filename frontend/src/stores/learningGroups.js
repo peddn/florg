@@ -25,6 +25,10 @@ export const useLearningGroupsStore = defineStore('learningGroups', {
       }
       return result
     },
+    // Learning groups of any school year, without changing the list.
+    listOf(yearId) {
+      return api('GET', `/school-years/${yearId}/learning-groups`)
+    },
     async create(input) {
       const result = await api('POST', `/school-years/${this.yearId}/learning-groups`, input)
       if (result.ok) {

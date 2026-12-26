@@ -359,7 +359,7 @@ Stufe 1 wäre als ein einziger Pull Request zu groß zum Testen. Sie wird deshal
 | 2B | Themenbereiche und Lerneinheiten mit Stundenkontingent und Reihenfolge (J1 bis J3, J5) | Jahresplan anlegen, geplante gegen verfügbare Stunden sehen | erledigt |
 | 2C | Lerneinheiten auf Blöcke verteilen (J6) | Termine stehen im Jahresplan und an den Blöcken, ein Ausfall verschiebt sie | erledigt |
 | 2D | Kompetenzen bei Themenbereichen hinterlegen und Lerneinheiten zuordnen, mit Stichwortsuche (K5, K10, J4) | Eine neue Lerneinheit übernimmt die Kompetenzen ihres Themenbereichs | erledigt |
-| 2E | Lerneinheiten aus einer anderen Lerngruppe übernehmen (J7) | Den Plan der 7a in die 7b kopieren | offen |
+| 2E | Lerneinheiten aus einer anderen Lerngruppe übernehmen (J7) | Den Plan der 7a in die 7b kopieren | erledigt |
 | 2F | Eigene Abschnitte und Kompetenzen (K7) | Eine eigene Kompetenz anlegen und zuordnen | offen |
 | 2G | Lerneinheiten als Datei exportieren und importieren (J7) | Eine Lerneinheit exportieren und in einer anderen Gruppe einlesen | offen |
 

@@ -411,6 +411,8 @@ Ein Themenbereich gehört zu keinem Schuljahr. Er lässt sich nicht löschen, so
 
 Eine neue Lerneinheit steht am Ende. Verschoben wird sie um einen Platz nach oben oder unten.
 
+Beim Übernehmen aus einer anderen Lerngruppe (J7) entstehen neue Lerneinheiten mit Name, Themenbereich, Art, Stundenkontingent, Beschreibung und Kompetenzen. Sie stehen in der Reihenfolge des Originals am Ende. Original und Kopie sind danach unabhängig. Gleiche Namen sind erlaubt; florg weist vor dem Übernehmen darauf hin.
+
 Mit ihrem Schuljahr werden auch die Lerneinheiten gelöscht (D9).
 
 ### Zuordnungen von Kompetenzen

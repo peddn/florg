@@ -19,6 +19,7 @@ pub mod learning_group;
 pub mod learning_unit;
 pub mod learning_unit_file;
 pub mod lesson_block;
+pub mod lesson_record;
 pub mod mail;
 pub mod migration;
 pub mod own_competency;

@@ -18,7 +18,7 @@ use serde::{Deserialize, Serialize};
 use crate::{
     AppState,
     db::now,
-    entity::{learning_unit_technique, technique, topic_area_technique},
+    entity::{learning_unit_technique, lesson_record_technique, technique, topic_area_technique},
     error::ApiError,
     validate::{clean_name, same_name, sort_key},
 };
@@ -181,6 +181,15 @@ async fn remove(
     if in_areas > 0 {
         return Err(ApiError::conflict(
             "Die Arbeitstechnik wird noch von einem Themenbereich genutzt.",
+        ));
+    }
+    let in_records = lesson_record_technique::Entity::find()
+        .filter(lesson_record_technique::Column::TechniqueId.eq(id))
+        .count(&transaction)
+        .await?;
+    if in_records > 0 {
+        return Err(ApiError::conflict(
+            "Die Arbeitstechnik steht noch in einem Nachweis.",
         ));
     }
     technique::Entity::delete_by_id(id)

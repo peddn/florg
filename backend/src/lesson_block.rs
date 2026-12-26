@@ -1,7 +1,7 @@
 //! Lesson blocks: generated from school days and timetables, and kept in
 //! step with them (concept Z3 to Z7; data model D-B1 to D-B6).
 
-use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
 use axum::{
     Json, Router,
@@ -12,22 +12,21 @@ use axum::{
 use chrono::{Datelike, NaiveDate};
 use sea_orm::{
     ActiveModelTrait, ColumnTrait, ConnectionTrait, EntityTrait, IntoActiveModel, QueryFilter,
-    QueryOrder, QuerySelect, Set, TransactionTrait, sea_query::Expr,
+    QueryOrder, Set, TransactionTrait, sea_query::Expr,
 };
 use serde::{Deserialize, Serialize};
 
 use crate::{
     AppState, calendar,
     db::now,
-    distribution::units_of_blocks,
+    distribution::plans_of,
     entity::{
-        learning_group, learning_unit,
+        learning_group,
         lesson_block::{self, Origin, Status},
-        school_year, timetable, timetable_entry,
+        lesson_record, school_year, timetable, timetable_entry,
     },
     error::ApiError,
     learning_group::find_group,
-    learning_unit::units_of,
     school_year::{find_year, free_ranges},
     timetable::{LAST_PERIOD, entries_of, school_weeks_of, timetables_of},
     validate::MAX_NAME_LENGTH,
@@ -67,7 +66,7 @@ pub struct WithBlockChanges<T> {
 
 #[derive(Serialize)]
 struct BlockList {
-    /// Lessons of all blocks that are not cancelled (D-B6).
+    /// Lessons available for the annual plan (D-B6).
     lesson_budget: i64,
     blocks: Vec<Block>,
 }
@@ -84,8 +83,10 @@ struct Block {
     /// 1 = week A, 2 = week B. `None` without an A/B cycle on that day.
     cycle_week: Option<i32>,
     hints: Vec<Hint>,
-    /// The learning unit of this block (D-J2). `None` for cancelled blocks
-    /// and after the last unit.
+    /// Whether the block has a record (D-N3).
+    held: bool,
+    /// The recorded learning unit, else the planned one (D-N5). `None` for
+    /// cancelled blocks, without a learning unit and after the last one.
     learning_unit: Option<BlockUnit>,
 }
 
@@ -152,8 +153,43 @@ fn cycle_week_on(
 }
 
 /// Whether a block may be changed or deleted automatically (D-B3, D-B4).
-fn is_untouched(block: &lesson_block::Model) -> bool {
-    block.status == Status::Planned && block.origin == Origin::Generated
+/// `held` are the ids of blocks with a record.
+fn is_untouched(block: &lesson_block::Model, held: &HashSet<i32>) -> bool {
+    block.status == Status::Planned
+        && block.origin == Origin::Generated
+        && !held.contains(&block.id)
+}
+
+/// Ids of those of the blocks that have a record.
+async fn held_among(
+    db: &impl ConnectionTrait,
+    blocks: &[lesson_block::Model],
+) -> Result<HashSet<i32>, ApiError> {
+    let mut held = HashSet::new();
+    for blocks in blocks.chunks(CHUNK) {
+        let records = lesson_record::Entity::find()
+            .filter(lesson_record::Column::LessonBlockId.is_in(blocks.iter().map(|block| block.id)))
+            .all(db)
+            .await?;
+        held.extend(records.into_iter().map(|record| record.lesson_block_id));
+    }
+    Ok(held)
+}
+
+/// Rejects changes to a block with a record (W8).
+async fn ensure_not_held(
+    db: &impl ConnectionTrait,
+    block: &lesson_block::Model,
+) -> Result<(), ApiError> {
+    if held_among(db, std::slice::from_ref(block))
+        .await?
+        .is_empty()
+    {
+        return Ok(());
+    }
+    Err(ApiError::conflict(
+        "Zu diesem Block gibt es einen Nachweis. Entferne zuerst den Nachweis.",
+    ))
 }
 
 /// The lessons of a block as (group, day, period).
@@ -308,10 +344,11 @@ pub async fn any_kept_outside(
     start: NaiveDate,
     end: NaiveDate,
 ) -> Result<bool, ApiError> {
-    Ok(blocks_of_year(db, year_id)
-        .await?
+    let blocks = blocks_of_year(db, year_id).await?;
+    let held = held_among(db, &blocks).await?;
+    Ok(blocks
         .iter()
-        .any(|block| !is_untouched(block) && (block.date < start || block.date > end)))
+        .any(|block| !is_untouched(block, &held) && (block.date < start || block.date > end)))
 }
 
 /// Number of blocks that need a look, per learning group of a school year.
@@ -334,10 +371,11 @@ pub async fn hint_counts(
 pub async fn reconcile(db: &impl ConnectionTrait, year_id: i32) -> Result<BlockChanges, ApiError> {
     let year = find_year(db, year_id).await?;
     let source = Source::load(db, &year).await?;
-    let (untouched, kept): (Vec<_>, Vec<_>) = blocks_of_year(db, year_id)
-        .await?
+    let blocks = blocks_of_year(db, year_id).await?;
+    let held = held_among(db, &blocks).await?;
+    let (untouched, kept): (Vec<_>, Vec<_>) = blocks
         .into_iter()
-        .partition(is_untouched);
+        .partition(|block| is_untouched(block, &held));
 
     let mut missing = source.plan(&kept);
     let mut stale = Vec::new();
@@ -400,37 +438,6 @@ pub async fn reconcile(db: &impl ConnectionTrait, year_id: i32) -> Result<BlockC
     Ok(changes)
 }
 
-/// The blocks of a learning group that are not cancelled, in order.
-pub async fn active_blocks_of(
-    db: &impl ConnectionTrait,
-    group_id: i32,
-) -> Result<Vec<lesson_block::Model>, ApiError> {
-    Ok(lesson_block::Entity::find()
-        .filter(lesson_block::Column::LearningGroupId.eq(group_id))
-        .filter(lesson_block::Column::Status.ne(Status::Cancelled))
-        .order_by_asc(lesson_block::Column::Date)
-        .order_by_asc(lesson_block::Column::FirstPeriod)
-        .all(db)
-        .await?)
-}
-
-/// The learning unit of each block, by block id (D-J1). Blocks without one
-/// are missing.
-pub async fn block_units(
-    db: &impl ConnectionTrait,
-    group_id: i32,
-) -> Result<HashMap<i32, learning_unit::Model>, ApiError> {
-    let units = units_of(db, group_id).await?;
-    let blocks = active_blocks_of(db, group_id).await?;
-    let quotas: Vec<_> = units.iter().map(|unit| unit.lesson_quota).collect();
-    let durations: Vec<_> = blocks.iter().map(|block| block.duration).collect();
-    Ok(blocks
-        .iter()
-        .zip(units_of_blocks(&quotas, &durations))
-        .filter_map(|(block, unit)| Some((block.id, units[unit?].clone())))
-        .collect())
-}
-
 /// Week of the A/B cycle for each of these days, `None` without a cycle.
 pub async fn cycle_weeks(
     db: &impl ConnectionTrait,
@@ -445,26 +452,10 @@ pub async fn cycle_weeks(
         .collect())
 }
 
-/// Lesson budget per learning group (D-B6). Groups without lessons are
-/// missing.
-pub async fn lesson_budgets(
+pub async fn find_block(
     db: &impl ConnectionTrait,
-    group_ids: Vec<i32>,
-) -> Result<HashMap<i32, i64>, ApiError> {
-    let rows: Vec<(i32, i64)> = lesson_block::Entity::find()
-        .select_only()
-        .column(lesson_block::Column::LearningGroupId)
-        .column_as(lesson_block::Column::Duration.sum(), "lesson_budget")
-        .filter(lesson_block::Column::LearningGroupId.is_in(group_ids))
-        .filter(lesson_block::Column::Status.ne(Status::Cancelled))
-        .group_by(lesson_block::Column::LearningGroupId)
-        .into_tuple()
-        .all(db)
-        .await?;
-    Ok(rows.into_iter().collect())
-}
-
-async fn find_block(db: &impl ConnectionTrait, id: i32) -> Result<lesson_block::Model, ApiError> {
+    id: i32,
+) -> Result<lesson_block::Model, ApiError> {
     lesson_block::Entity::find_by_id(id)
         .one(db)
         .await?
@@ -565,6 +556,7 @@ pub async fn split_block(
             "Teilen lässt sich nur ein geplanter Block.",
         ));
     }
+    ensure_not_held(db, &block).await?;
     if first_duration < 1 || first_duration >= block.duration {
         return Err(ApiError::invalid(
             "Beide Teile brauchen mindestens eine Stunde.",
@@ -604,11 +596,7 @@ pub async fn cancel_block(
     block: lesson_block::Model,
     reason: Option<&str>,
 ) -> Result<(), ApiError> {
-    if block.status == Status::Held {
-        return Err(ApiError::conflict(
-            "Ein gehaltener Block kann nicht ausfallen.",
-        ));
-    }
+    ensure_not_held(db, &block).await?;
     let reason = reason.map(str::trim).filter(|reason| !reason.is_empty());
     if reason.is_some_and(|reason| reason.chars().count() > MAX_NAME_LENGTH) {
         return Err(ApiError::invalid("Der Grund ist zu lang."));
@@ -627,12 +615,18 @@ async fn load_list(db: &impl ConnectionTrait, group_id: i32) -> Result<BlockList
     let source = Source::load(db, &year).await?;
     let all = blocks_of_year(db, year.id).await?;
     let mut hints = source.hints(&all);
-    let mut units = block_units(db, group_id).await?;
-    let lesson_budget = lesson_budgets(db, vec![group_id])
+    let plan = plans_of(db, vec![group_id])
         .await?
-        .get(&group_id)
-        .copied()
-        .unwrap_or(0);
+        .remove(&group_id)
+        .unwrap_or_default();
+    let mut units: HashMap<i32, BlockUnit> = plan
+        .blocks_with_units()
+        .filter_map(|(block, unit)| {
+            let unit = unit?;
+            let (id, name) = (unit.id, unit.name.clone());
+            Some((block.id, BlockUnit { id, name }))
+        })
+        .collect();
 
     let blocks = all
         .into_iter()
@@ -648,14 +642,12 @@ async fn load_list(db: &impl ConnectionTrait, group_id: i32) -> Result<BlockList
             cycle_week: timetable_on(&source.timetables, block.date)
                 .and_then(|table| cycle_week_on(table, &source.school_weeks, block.date)),
             hints: hints.remove(&block.id).unwrap_or_default(),
-            learning_unit: units.remove(&block.id).map(|unit| BlockUnit {
-                id: unit.id,
-                name: unit.name,
-            }),
+            held: plan.records.contains_key(&block.id),
+            learning_unit: units.remove(&block.id),
         })
         .collect();
     Ok(BlockList {
-        lesson_budget,
+        lesson_budget: plan.lesson_budget(),
         blocks,
     })
 }
@@ -756,10 +748,15 @@ async fn reset(
 ) -> Result<Json<BlockList>, ApiError> {
     let transaction = state.db.begin().await?;
     let group = find_group(&transaction, group_id).await?;
-    lesson_block::Entity::delete_many()
+    let blocks = lesson_block::Entity::find()
         .filter(lesson_block::Column::LearningGroupId.eq(group_id))
         .filter(lesson_block::Column::Date.eq(input.date))
-        .filter(lesson_block::Column::Status.ne(Status::Held))
+        .all(&transaction)
+        .await?;
+    let held = held_among(&transaction, &blocks).await?;
+    let ids = blocks.iter().map(|block| block.id);
+    lesson_block::Entity::delete_many()
+        .filter(lesson_block::Column::Id.is_in(ids.filter(|id| !held.contains(id))))
         .exec(&transaction)
         .await?;
     reconcile(&transaction, group.school_year_id).await?;

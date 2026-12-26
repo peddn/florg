@@ -11,7 +11,7 @@ const props = defineProps({
 const emit = defineEmits(['choose'])
 
 // Blocks are only marked as unplanned if there is a plan at all (D-J4). Then
-// at least the first block has a learning unit.
+// at least one block has a learning unit.
 const hasPlan = computed(() => props.blocks.some((block) => block.learning_unit))
 
 const months = computed(() => {
@@ -78,9 +78,13 @@ const months = computed(() => {
             >
               {{ block.learning_unit.name }}
             </span>
+            <span v-else-if="block.held" class="col-span-2 col-start-2 text-slate-500">
+              ohne Lerneinheit
+            </span>
             <span v-else-if="hasPlan" class="col-span-2 col-start-2 text-slate-500">
               unverplant
             </span>
+            <span v-if="block.held" class="col-span-2 col-start-2 text-teal-800">✓ gehalten</span>
             <span
               v-if="block.status !== 'cancelled' && block.origin === 'manual'"
               class="col-span-2 col-start-2 text-slate-600"

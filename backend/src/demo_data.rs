@@ -19,16 +19,19 @@ use sea_orm::{
 use crate::{
     calendar::{self, SchoolYearTemplate},
     catalog::{STARTER_CATALOG, import_valid},
+    distribution::plans_of,
     entity::{
         catalog, competency, enrollment, group_membership, learning_group,
         learning_unit::{self, Kind},
-        lesson_block, school_class, school_free_period, school_year, section, student,
+        lesson_block, lesson_record, school_class, school_free_period, school_year, section,
+        student,
         student::FormOfAddress,
         subject, technique, timetable, timetable_entry, topic_area,
     },
     learning_group::{add_period, insert as insert_group, insert_members, set_period},
     learning_unit::{UnitInput, insert as insert_unit},
     lesson_block::{cancel_block, insert_manual, reconcile, split_block},
+    lesson_record::{RecordInput, save as save_record},
     own_competency::{insert_competency, insert_section},
     school_class::insert as insert_class,
     school_year::insert_with_free_periods,
@@ -317,6 +320,39 @@ const TIMETABLES: [(&str, i64, LessonSpec); 2] = [
     ("2. Halbjahr", 153, (5, 5, 6, None, "7a Technik")),
 ];
 
+/// Place of a block in its learning group, counted from 0 without cancelled
+/// ones, the learning unit held in it, the techniques used and the remark.
+type RecordSpec = (
+    usize,
+    Option<&'static str>,
+    &'static [&'static str],
+    Option<&'static str>,
+);
+
+/// Records that say more than "as planned", all of one group (W4, W6).
+const SPECIAL_RECORDS: (&str, [RecordSpec; 4]) = (
+    "7a Technik",
+    [
+        (
+            4,
+            Some("Schlüsselbrett"),
+            &["Anreißen", "Sägen"],
+            Some("Vertretung, Zuschnitt fertig"),
+        ),
+        (
+            7,
+            Some("Ständerbohrmaschine"),
+            &["Bohren"],
+            Some("Vorgezogen, das Holz war noch nicht da"),
+        ),
+        (9, None, &[], Some("Werkraum aufgeräumt")),
+        (10, Some("Schlüsselbrett"), &["Schleifen"], None),
+    ],
+);
+
+/// Number of past blocks without a record.
+const OPEN_RECORDS: usize = 4;
+
 /// Students that have not been assigned to a class yet.
 const STUDENTS_WITHOUT_CLASS: usize = 2;
 
@@ -434,6 +470,7 @@ pub struct Counts {
     pub topic_areas: u64,
     pub techniques: u64,
     pub learning_units: u64,
+    pub lesson_records: u64,
 }
 
 impl Counts {
@@ -449,7 +486,8 @@ impl std::fmt::Display for Counts {
             "{} Schuljahre, {} unterrichtsfreie Zeiten, {} Fächer, {} Klassen, \
              {} Kataloge mit {} Kompetenzen, {} Schüler, \
              {} Lerngruppen mit {} Mitgliedschaften, {} Stundenpläne mit {} Einträgen, \
-             {} Unterrichtsblöcke, {} Themenbereiche, {} Arbeitstechniken, {} Lerneinheiten",
+             {} Unterrichtsblöcke, {} Themenbereiche, {} Arbeitstechniken, {} Lerneinheiten, \
+             {} Nachweise",
             self.school_years,
             self.free_periods,
             self.subjects,
@@ -464,7 +502,8 @@ impl std::fmt::Display for Counts {
             self.lesson_blocks,
             self.topic_areas,
             self.techniques,
-            self.learning_units
+            self.learning_units,
+            self.lesson_records
         )
     }
 }
@@ -496,13 +535,15 @@ async fn count(db: &impl ConnectionTrait) -> Result<Counts> {
         topic_areas: topic_area::Entity::find().count(db).await?,
         techniques: technique::Entity::find().count(db).await?,
         learning_units: learning_unit::Entity::find().count(db).await?,
+        lesson_records: lesson_record::Entity::find().count(db).await?,
     })
 }
 
 /// Deletes all domain data. Account, sessions and login tokens stay (E3).
 async fn clear(db: &impl ConnectionTrait) -> Result<()> {
     // Dependent rows first. Assigned competencies and techniques go with
-    // their learning unit or topic area.
+    // their learning unit, topic area or record.
+    lesson_record::Entity::delete_many().exec(db).await?;
     learning_unit::Entity::delete_many().exec(db).await?;
     topic_area::Entity::delete_many().exec(db).await?;
     technique::Entity::delete_many().exec(db).await?;
@@ -576,6 +617,59 @@ async fn block_on(
         .one(db)
         .await?
         .context("the example timetable has a lesson on this day")
+}
+
+/// Records of the past blocks, as planned except for `SPECIAL_RECORDS`. The
+/// latest ones stay open (W3b).
+async fn insert_records(
+    db: &impl ConnectionTrait,
+    group_ids: &HashMap<&str, i32>,
+    techniques: &HashMap<&str, i32>,
+    today: NaiveDate,
+) -> Result<()> {
+    let plans = plans_of(db, group_ids.values().copied().collect()).await?;
+    // These change what is planned for the blocks after them, so they come
+    // first.
+    let (group, records) = SPECIAL_RECORDS;
+    let plan = &plans[&group_ids[group]];
+    for (index, unit, used, remark) in records {
+        let Some(block) = plan.blocks.get(index).filter(|block| block.date < today) else {
+            continue;
+        };
+        let input = RecordInput {
+            learning_unit_id: unit.map(|name| {
+                let unit = plan.units.iter().find(|unit| unit.name == name);
+                unit.expect("the learning unit was just added").id
+            }),
+            remark: remark.map(str::to_owned),
+            technique_ids: used.iter().map(|name| techniques[name]).collect(),
+            finished: false,
+        };
+        save_record(db, block, input, today).await?;
+    }
+
+    let plans = plans_of(db, group_ids.values().copied().collect()).await?;
+    let mut past: Vec<_> = plans
+        .values()
+        .flat_map(|plan| plan.blocks_with_units())
+        .filter(|(block, _)| block.date < today)
+        .collect();
+    past.sort_by_key(|(block, _)| (block.date, block.first_period, block.id));
+    past.truncate(past.len().saturating_sub(OPEN_RECORDS));
+    for (block, unit) in past {
+        if plans[&block.learning_group_id]
+            .records
+            .contains_key(&block.id)
+        {
+            continue;
+        }
+        let input = RecordInput {
+            learning_unit_id: unit.map(|unit| unit.id),
+            ..Default::default()
+        };
+        save_record(db, block, input, today).await?;
+    }
+    Ok(())
 }
 
 async fn fill(db: &impl ConnectionTrait, today: NaiveDate) -> Result<String> {
@@ -728,6 +822,10 @@ async fn fill(db: &impl ConnectionTrait, today: NaiveDate) -> Result<String> {
     let techniques_of =
         |names: &[&str]| -> Vec<i32> { names.iter().map(|name| techniques[name]).collect() };
     let extra_techniques = HashMap::from(EXTRA_TECHNIQUES);
+    let group_ids: HashMap<_, _> = groups
+        .iter()
+        .map(|(name, (group, _))| (*name, group.id))
+        .collect();
     let mut areas = HashMap::new();
     for (name, refs, presets) in TOPIC_AREAS {
         let area = insert_topic_area(db, name, ids_of(refs), techniques_of(presets)).await?;
@@ -752,6 +850,8 @@ async fn fill(db: &impl ConnectionTrait, today: NaiveDate) -> Result<String> {
         };
         insert_unit(db, groups[group].0.id, input).await?;
     }
+
+    insert_records(db, &group_ids, &techniques, today).await?;
 
     Ok(year.name)
 }

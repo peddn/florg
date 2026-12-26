@@ -1,26 +1,54 @@
 <script setup>
 // One lesson block in the week: group, learning unit, its description and
-// techniques (concept W1).
-import { periodRange } from '../format'
+// techniques, and its record (concept W1, W3).
+import { computed } from 'vue'
 
-defineProps({
+import { periodRange } from '../format'
+import BusyButton from './BusyButton.vue'
+
+const props = defineProps({
   block: { type: Object, required: true },
   yearId: { type: [String, Number], required: true },
   // Classes with the color of the learning group.
   color: { type: String, required: true },
+  // Whether the address points to this block.
+  highlighted: { type: Boolean, default: false },
+  // Whether the record is being saved with a single tap.
+  busy: { type: Boolean, default: false },
+  error: { type: String, default: null },
 })
+// `hold` confirms the block as planned, `edit` opens the record.
+const emit = defineEmits(['hold', 'edit'])
+
+const techniques = computed(
+  () => (props.block.record ?? props.block.learning_unit)?.techniques ?? [],
+)
 </script>
 
 <template>
   <article
-    class="overflow-hidden rounded-lg border border-slate-200 bg-white text-sm shadow-sm"
+    :id="`block-${block.id}`"
+    class="overflow-hidden rounded-lg border bg-white text-sm shadow-sm"
+    :class="[
+      block.open ? 'border-amber-500' : 'border-slate-200',
+      { 'ring-2 ring-amber-500': highlighted },
+    ]"
     data-testid="week-block"
   >
     <header
       class="px-3 py-1.5"
       :class="block.status === 'cancelled' ? 'bg-slate-100 text-slate-600' : color"
     >
-      <p class="text-xs">{{ periodRange(block) }}</p>
+      <p class="flex justify-between text-xs">
+        {{ periodRange(block) }}
+        <span v-if="block.record" class="font-semibold">✓ gehalten</span>
+        <span
+          v-else-if="block.open"
+          class="rounded-sm bg-amber-100 px-1.5 font-semibold text-amber-900"
+        >
+          offen
+        </span>
+      </p>
       <h3 class="font-semibold wrap-anywhere">
         <RouterLink
           :to="{ name: 'learningGroup', params: { yearId, groupId: block.learning_group_id } }"
@@ -32,7 +60,7 @@ defineProps({
       </h3>
     </header>
     <div
-      v-if="block.status === 'cancelled' || block.learning_unit || block.unplanned"
+      v-if="block.status === 'cancelled' || block.learning_unit || block.unplanned || block.record"
       class="px-3 py-2 wrap-anywhere"
     >
       <p v-if="block.status === 'cancelled'" class="text-slate-600">
@@ -50,12 +78,43 @@ defineProps({
         <p v-if="block.learning_unit.description" class="mt-1 whitespace-pre-line text-slate-700">
           {{ block.learning_unit.description }}
         </p>
-        <p v-if="block.learning_unit.techniques.length" class="mt-1 text-slate-600">
+        <!-- Once the block is held, only the techniques that were used. -->
+        <p v-if="techniques.length" class="mt-1 text-slate-600">
           <span class="sr-only">Arbeitstechniken: </span>
-          {{ block.learning_unit.techniques.join(', ') }}
+          {{ techniques.join(', ') }}
         </p>
       </template>
-      <p v-else class="text-slate-500">unverplant</p>
+      <p v-else class="text-slate-500">
+        {{ block.record ? 'Ohne Lerneinheit' : 'unverplant' }}
+      </p>
+      <p v-if="block.record?.remark" class="mt-1 whitespace-pre-line italic">
+        {{ block.record.remark }}
+      </p>
     </div>
+    <footer v-if="block.recordable" class="border-t border-slate-100 px-3 py-2">
+      <div class="flex flex-wrap gap-2">
+        <BusyButton
+          v-if="!block.record"
+          class="min-h-10 grow rounded-lg bg-teal-700 px-3 py-1.5 font-medium text-white hover:bg-teal-800"
+          :busy="busy"
+          @click="emit('hold')"
+        >
+          {{ block.learning_unit ? 'Wie geplant gehalten' : 'Gehalten' }}
+        </BusyButton>
+        <button
+          type="button"
+          class="rounded-lg font-medium"
+          :class="
+            block.record
+              ? '-mx-2 px-2 py-1 text-teal-800 hover:bg-teal-50'
+              : 'min-h-10 grow border border-slate-300 px-3 py-1.5 hover:bg-slate-100'
+          "
+          @click="emit('edit')"
+        >
+          {{ block.record ? 'Nachweis ändern' : 'Anders …' }}
+        </button>
+      </div>
+      <p v-if="error" class="mt-2 text-red-700" role="alert">{{ error }}</p>
+    </footer>
   </article>
 </template>

@@ -10,6 +10,8 @@ pub mod learning_unit;
 pub mod learning_unit_competency;
 pub mod learning_unit_technique;
 pub mod lesson_block;
+pub mod lesson_record;
+pub mod lesson_record_technique;
 pub mod login_token;
 pub mod school_class;
 pub mod school_free_period;

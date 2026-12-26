@@ -11,8 +11,8 @@ use axum::{
 };
 use chrono::NaiveDate;
 use sea_orm::{
-    ActiveModelTrait, ColumnTrait, ConnectionTrait, EntityTrait, IntoActiveModel, QueryFilter,
-    QueryOrder, QuerySelect, Set, TransactionTrait,
+    ActiveModelTrait, ColumnTrait, ConnectionTrait, EntityTrait, IntoActiveModel, PaginatorTrait,
+    QueryFilter, QueryOrder, Set, TransactionTrait,
 };
 use serde::{Deserialize, Serialize};
 
@@ -20,14 +20,13 @@ use crate::{
     AppState,
     catalog::checked_competencies,
     db::now,
-    distribution::{missing_lessons, units_of_blocks},
+    distribution::plans_of,
     entity::{
         learning_unit::{self, Kind},
-        learning_unit_competency, learning_unit_technique, topic_area,
+        learning_unit_competency, learning_unit_technique, lesson_record, topic_area,
     },
     error::ApiError,
     learning_group::find_group,
-    lesson_block::active_blocks_of,
     technique::checked_techniques,
     validate::clean_name,
 };
@@ -53,7 +52,8 @@ pub fn routes() -> Router<AppState> {
 pub struct Plan {
     /// Available lessons of the learning group (D-B6).
     lesson_budget: i64,
-    /// Sum of all quotas. May exceed the budget (J5).
+    /// Sum of all quotas, plus lessons held beyond them (D-N9). May exceed
+    /// the budget (J5).
     planned_lessons: i64,
     /// In the order of the plan.
     units: Vec<Unit>,
@@ -155,23 +155,6 @@ pub async fn units_of(
         .order_by_asc(learning_unit::Column::Id)
         .all(db)
         .await?)
-}
-
-/// Planned lessons per learning group. Groups without a plan are missing.
-pub async fn planned_lessons(
-    db: &impl ConnectionTrait,
-    group_ids: Vec<i32>,
-) -> Result<HashMap<i32, i64>, ApiError> {
-    let rows: Vec<(i32, i64)> = learning_unit::Entity::find()
-        .select_only()
-        .column(learning_unit::Column::LearningGroupId)
-        .column_as(learning_unit::Column::LessonQuota.sum(), "planned_lessons")
-        .filter(learning_unit::Column::LearningGroupId.is_in(group_ids))
-        .group_by(learning_unit::Column::LearningGroupId)
-        .into_tuple()
-        .all(db)
-        .await?;
-    Ok(rows.into_iter().collect())
 }
 
 /// The competencies of learning units, by unit id.
@@ -284,49 +267,51 @@ pub async fn load_plan(db: &impl ConnectionTrait, group_id: i32) -> Result<Plan,
         .into_iter()
         .map(|area| (area.id, area.name))
         .collect();
-    let units = units_of(db, group_id).await?;
-    let mut competencies = competencies_of(db, &units).await?;
-    let mut techniques = techniques_of(db, &units).await?;
-    let quotas: Vec<_> = units.iter().map(|unit| unit.lesson_quota).collect();
-    let blocks = active_blocks_of(db, group_id).await?;
-    let durations: Vec<_> = blocks.iter().map(|block| block.duration).collect();
-    let lesson_budget = durations.iter().copied().map(i64::from).sum();
+    let plan = plans_of(db, vec![group_id])
+        .await?
+        .remove(&group_id)
+        .unwrap_or_default();
+    let units = &plan.units;
+    let mut competencies = competencies_of(db, units).await?;
+    let mut techniques = techniques_of(db, units).await?;
 
-    let mut dates: Vec<Vec<NaiveDate>> = vec![Vec::new(); units.len()];
-    for (block, unit) in blocks.iter().zip(units_of_blocks(&quotas, &durations)) {
+    let mut dates: HashMap<i32, Vec<NaiveDate>> = HashMap::new();
+    for (block, unit) in plan.blocks_with_units() {
         if let Some(unit) = unit {
-            dates[unit].push(block.date);
+            dates.entry(unit.id).or_default().push(block.date);
         }
     }
 
-    let units = units
-        .into_iter()
-        .zip(dates)
-        .zip(missing_lessons(&quotas, lesson_budget))
-        .map(|((unit, dates), missing_lessons)| Unit {
-            id: unit.id,
-            name: unit.name,
-            topic_area_id: unit.topic_area_id,
-            topic_area_name: areas.get(&unit.topic_area_id).cloned().unwrap_or_default(),
-            kind: unit.kind,
-            lesson_quota: unit.lesson_quota,
-            description: unit.description,
-            competency_ids: competencies.remove(&unit.id).unwrap_or_default(),
-            technique_ids: techniques.remove(&unit.id).unwrap_or_default(),
-            first_date: dates.first().copied(),
-            last_date: dates.last().copied(),
-            block_count: dates.len(),
-            missing_lessons,
+    let views = units
+        .iter()
+        .zip(&plan.distribution.remaining)
+        .map(|(unit, &missing_lessons)| {
+            let dates = dates.remove(&unit.id).unwrap_or_default();
+            Unit {
+                id: unit.id,
+                name: unit.name.clone(),
+                topic_area_id: unit.topic_area_id,
+                topic_area_name: areas.get(&unit.topic_area_id).cloned().unwrap_or_default(),
+                kind: unit.kind,
+                lesson_quota: unit.lesson_quota,
+                description: unit.description.clone(),
+                competency_ids: competencies.remove(&unit.id).unwrap_or_default(),
+                technique_ids: techniques.remove(&unit.id).unwrap_or_default(),
+                first_date: dates.first().copied(),
+                last_date: dates.last().copied(),
+                block_count: dates.len(),
+                missing_lessons,
+            }
         })
         .collect();
     Ok(Plan {
-        lesson_budget,
-        planned_lessons: quotas.into_iter().map(i64::from).sum(),
-        units,
+        lesson_budget: plan.lesson_budget(),
+        planned_lessons: plan.planned_lessons(),
+        units: views,
     })
 }
 
-async fn find(db: &impl ConnectionTrait, id: i32) -> Result<learning_unit::Model, ApiError> {
+pub async fn find(db: &impl ConnectionTrait, id: i32) -> Result<learning_unit::Model, ApiError> {
     learning_unit::Entity::find_by_id(id)
         .one(db)
         .await?
@@ -496,12 +481,22 @@ async fn shift(
     Ok(Json(plan))
 }
 
+/// Deletes a learning unit unless a record names it (W8).
 async fn remove(
     State(state): State<AppState>,
     Path(id): Path<i32>,
 ) -> Result<Json<Plan>, ApiError> {
     let transaction = state.db.begin().await?;
     let unit = find(&transaction, id).await?;
+    let records = lesson_record::Entity::find()
+        .filter(lesson_record::Column::LearningUnitId.eq(id))
+        .count(&transaction)
+        .await?;
+    if records > 0 {
+        return Err(ApiError::conflict(
+            "Zu dieser Lerneinheit gibt es Nachweise. Sie lässt sich deshalb nicht löschen.",
+        ));
+    }
     learning_unit::Entity::delete_by_id(id)
         .exec(&transaction)
         .await?;

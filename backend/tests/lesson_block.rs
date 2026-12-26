@@ -501,14 +501,13 @@ async fn blocks_changed_by_hand_hold_their_group_and_school_year() {
 async fn held_blocks_are_left_alone() {
     let mut fixture = Fixture::new().await;
     fixture.lessons(&[(1, 1, None), (1, 2, None)]).await;
-    let held = lesson_block::Entity::find()
-        .one(&fixture.app.db)
-        .await
-        .unwrap()
-        .unwrap();
-    let mut held = held.into_active_model();
-    held.status = Set(Status::Held);
-    held.update(&fixture.app.db).await.unwrap();
+    let id = fixture.list().await["blocks"][0]["id"].clone();
+    let record = format!("/api/lesson-blocks/{id}/record");
+    let input = value!({
+        "learning_unit_id": null, "remark": null, "technique_ids": [], "finished": false,
+    });
+    let response = fixture.request("PUT", &record, Some(input)).await;
+    assert_eq!(response.status(), StatusCode::NO_CONTENT);
 
     let cancel = fixture.action(0, "cancel").await;
     fixture.refused("POST", &cancel, value!({})).await;
@@ -517,7 +516,20 @@ async fn held_blocks_are_left_alone() {
         .refused("POST", &split, value!({ "first_duration": 1 }))
         .await;
     let list = fixture.reset("2026-09-14").await;
-    assert_eq!(list["blocks"][0]["status"], "held");
+    assert_eq!(list["blocks"][0]["id"], id);
+    assert_eq!(list["blocks"][0]["held"], true);
+
+    // Neither do changes to the timetable or the school year touch it.
+    fixture.lessons(&[(2, 1, None)]).await;
+    assert_eq!(fixture.blocks().await[0], "2026-09-14 1+2");
+    let year = value!({ "name": "kurz", "start_date": "2026-09-15", "end_date": "2026-10-02" });
+    fixture.refused("PUT", YEAR, year).await;
+
+    // Without the record it follows the timetable again.
+    let response = fixture.request("DELETE", &record, None).await;
+    assert_eq!(response.status(), StatusCode::NO_CONTENT);
+    fixture.lessons(&[(2, 1, None)]).await;
+    assert_eq!(fixture.blocks().await[0], "2026-09-15 1+1");
 }
 
 /// The learning units as "name first..last blocks missing".

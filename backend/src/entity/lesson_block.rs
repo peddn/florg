@@ -11,8 +11,6 @@ use serde::Serialize;
 pub enum Status {
     #[sea_orm(string_value = "planned")]
     Planned,
-    #[sea_orm(string_value = "held")]
-    Held,
     #[sea_orm(string_value = "cancelled")]
     Cancelled,
 }
@@ -52,6 +50,15 @@ pub struct Model {
 }
 
 #[derive(Copy, Clone, Debug, EnumIter, DeriveRelation)]
-pub enum Relation {}
+pub enum Relation {
+    #[sea_orm(has_one = "super::lesson_record::Entity")]
+    LessonRecord,
+}
+
+impl Related<super::lesson_record::Entity> for Entity {
+    fn to() -> RelationDef {
+        Relation::LessonRecord.def()
+    }
+}
 
 impl ActiveModelBehavior for ActiveModel {}

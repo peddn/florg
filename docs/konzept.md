@@ -136,10 +136,10 @@ Nicht im Startkatalog: 1.1 und alle weiteren entwicklungsbezogenen Abschnitte, 1
 - Z4: Aufeinanderfolgende Stunden derselben Gruppe am selben Tag bilden automatisch einen Block. Ein Block hat eine Dauer in Unterrichtsstunden.
 - Z5: Ein Block lässt sich von Hand teilen, etwa wenn die zweite Stunde ausfällt.
 - Z5a: Blöcke lassen sich auch von Hand anlegen, aber nicht löschen oder verschieben. Wer einen Block verschieben will, markiert ihn als Ausfall (Z6) und legt einen neuen an. Außer beim Abgleich (Z5b) und beim Zurücksetzen eines Tages (Z5c) verschwinden Blöcke nur mit ihrem ganzen Schuljahr (P7).
-- Z5b: Ändern sich Stundenplan, unterrichtsfreie Zeiten oder der erste oder letzte Schultag, gleicht florg die Blöcke ab, auch rückwirkend. Geändert werden nur unberührte Blöcke. Geteilte, ausgefallene, gehaltene und von Hand angelegte Blöcke sowie Blöcke mit Daten bleiben und belegen ihre Stunden. Danach meldet florg, wie viele Blöcke neu, geändert und entfernt sind. Die Regeln stehen in `docs/datenmodell.md` (D-B1 bis D-B6).
-- Z5c: Ein Tag einer Lerngruppe lässt sich auf den Stundenplan zurücksetzen, etwa nach einem Versehen. Geteilte, ausgefallene und von Hand angelegte Blöcke dieses Tages verschwinden, und der Tag entsteht neu aus dem Stundenplan. Gehaltene Blöcke und Blöcke mit Daten bleiben.
+- Z5b: Ändern sich Stundenplan, unterrichtsfreie Zeiten oder der erste oder letzte Schultag, gleicht florg die Blöcke ab, auch rückwirkend. Geändert werden nur unberührte Blöcke. Geteilte, ausgefallene und von Hand angelegte Blöcke sowie Blöcke mit Nachweis bleiben und belegen ihre Stunden. Danach meldet florg, wie viele Blöcke neu, geändert und entfernt sind. Die Regeln stehen in `docs/datenmodell.md` (D-B1 bis D-B6).
+- Z5c: Ein Tag einer Lerngruppe lässt sich auf den Stundenplan zurücksetzen, etwa nach einem Versehen. Geteilte, ausgefallene und von Hand angelegte Blöcke dieses Tages verschwinden, und der Tag entsteht neu aus dem Stundenplan. Blöcke mit Nachweis bleiben.
 - Z6: Blöcke können als Ausfall markiert werden (Krankheit, Wandertag, Praktikum), mit optionalem Grund. Ein Ausfall lässt sich zurücknehmen.
-- Z7: Das verfügbare Stundenbudget je Gruppe ist die Summe der Dauern aller nicht ausgefallenen Blöcke. Es rechnet sich laufend neu und steht in der Liste der Lerngruppen und auf der Seite der Gruppe.
+- Z7: Das verfügbare Stundenbudget je Gruppe ist die Summe der Dauern aller nicht ausgefallenen Blöcke, ohne die "Ohne Lerneinheit" gehaltenen (W4). Es rechnet sich laufend neu und steht in der Liste der Lerngruppen und auf der Seite der Gruppe.
 - Z8: Eine Lerngruppe besteht aus Schülern, die aus verschiedenen Klassen stammen können. Jeder Schüler hat Vorname und Anrede (er, sie oder nur Vorname). Nachname und Klasse sind optional.
 - Z8a: Entscheidend ist die Zugehörigkeit zur Lerngruppe. Die Klasse ist ein Merkmal des Schülers im Schuljahr: eine Bezeichnung aus einer gepflegten Liste. Ein Schüler kann ohne Klasse in einer Lerngruppe sein.
 - Z8b: Gespeichert wird die Anrede, nicht das Geschlecht. Mehr braucht florg für die Zeugnisbemerkungen nicht (S7).
@@ -165,11 +165,12 @@ Nicht im Startkatalog: 1.1 und alle weiteren entwicklungsbezogenen Abschnitte, 1
 - W2: Eigene Stundenthemen und Planungsnotizen je Block gibt es nicht. Was geplant ist, sagt die Lerneinheit.
 - W3: Der Unterrichtsnachweis ist aus der Planung vorausgefüllt. Im Normalfall genügt ein Tipp auf "wie geplant gehalten". Er bestätigt auch, dass niemand gefehlt hat; das steht so am Knopf.
 - W3a: Nachweise gibt es nur für heute und vergangene Tage. Nachtragen, Ändern und Entfernen geht jederzeit, ohne Frist und ohne Sperre.
-- W3b: florg trägt nie selbst einen Nachweis ein. Vergangene Blöcke ohne Nachweis bleiben sichtbar offen: Die Wochenansicht markiert sie und zeigt ihre Gesamtzahl, ein Klick darauf führt zum ältesten. Für die Planung gelten sie als wie geplant gehalten. Einen Knopf, der alle offenen auf einmal bestätigt, gibt es nicht.
+- W3b: florg trägt nie selbst einen Nachweis ein. Vergangene Blöcke ohne Nachweis bleiben sichtbar offen: Die Wochenansicht markiert sie und zeigt ihre Gesamtzahl, ein Klick darauf führt zum ältesten. Für die Planung gelten sie als wie geplant gehalten. Blöcke von heute zählen erst ab morgen als offen. Einen Knopf, der alle offenen auf einmal bestätigt, gibt es nicht.
 - W4: Abweichungen werden im Nachweis eingetragen: eine andere Lerneinheit oder "Ohne Lerneinheit". Ohne Lerneinheit gilt der Block als gehalten, und die Bemerkung sagt, was war. Seine Stunden stehen der Jahresplanung nicht mehr zur Verfügung.
+- W4b: Ist für einen Block keine Lerneinheit geplant, etwa weil die Lerngruppe keinen Jahresplan hat, heißt der Knopf "Gehalten" und speichert "Ohne Lerneinheit". Wird der Jahresplan später angelegt, beginnt er also nach den bestätigten Stunden.
 - W4a: Eine Angabe "Vertretung" gibt es nicht. Arbeitet ein Kollege an der Lerneinheit weiter, ist es ein normaler Nachweis, bei Bedarf mit Bemerkung. Macht er etwas anderes, passt "Ohne Lerneinheit". Eigene Vertretungen in fremden Klassen gehören nicht in florg. Ein Ausfall (Z6) heißt, dass der Unterricht nicht stattfand.
 - W5: Verschiebt sich ein Block oder fällt er aus, rücken die folgenden Lerneinheiten von selbst nach (J6). Gehaltene Stunden zählen für die Lerneinheit, die im Nachweis steht. Was von jeder Lerneinheit übrig ist, verteilt florg der Reihe nach auf die kommenden Blöcke: Vorgezogenes wird später abgezogen, und dauert eine Lerneinheit länger, rückt alles Weitere nach hinten.
-- W5a: Ist eine Lerneinheit früher fertig, setzt das Häkchen "Lerneinheit ist fertig" im Nachweis ihr Stundenkontingent auf die gehaltenen Stunden. Einen Status "fertig" gibt es nicht. Das Kontingent bleibt im Jahresplan änderbar.
+- W5a: Ist eine Lerneinheit früher fertig, setzt das Häkchen "Lerneinheit ist fertig" im Nachweis ihr Stundenkontingent auf die gehaltenen Stunden. War sie schon länger als geplant, bleibt es, wie es ist. Einen Status "fertig" gibt es nicht. Das Kontingent bleibt im Jahresplan änderbar.
 - W6: Der Nachweis enthält Datum, Gruppe, Dauer, Lerneinheit, Fehlende und optional eine Bemerkung. Freiwillig lassen sich Arbeitstechniken der Lerneinheit antippen, die dran waren.
 - W6a: Angetippt wird nur, wer fehlt. Gezeigt werden die Schüler, die an diesem Tag zur Lerngruppe gehören. Einen Grund speichert florg nicht, weil Krankheit eine Gesundheitsangabe ist. "Zu spät" gibt es nicht.
 - W7: Der Nachweis ist je Gruppe und Zeitraum als Liste ausgebbar. Bei vergangenen Blöcken ohne Nachweis steht dort "kein Nachweis".
@@ -258,7 +259,7 @@ Nicht im Startkatalog: 1.1 und alle weiteren entwicklungsbezogenen Abschnitte, 1
 ### Entwicklung und Test
 
 - E1: Der Befehl `florg demo-data` füllt eine leere Datenbank mit plausiblen Beispieldaten für das laufende Schuljahr, in den Sommerferien für das nächste. So gibt es vergangene und kommende Blöcke. Von selbst legt florg nie Beispieldaten an.
-- E2: Die Beispieldaten sind innerhalb eines Schuljahres bei jedem Lauf dieselben und entstehen über dieselben Regeln wie Eingaben in der Oberfläche. Mit jedem neuen Teil der Anwendung kommen dessen Daten dazu.
+- E2: Die Beispieldaten sind innerhalb eines Schuljahres bei jedem Lauf dieselben, bis auf die Nachweise, die mit dem heutigen Tag wachsen. Vergangene Blöcke haben einen Nachweis, bis auf wenige offene. Alle Daten entstehen über dieselben Regeln wie Eingaben in der Oberfläche. Mit jedem neuen Teil der Anwendung kommen dessen Daten dazu.
 - E3: Enthält die Datenbank schon Fachdaten, bricht der Befehl ab. Mit dem Zusatz `--reset` löscht er vorher alle Fachdaten. Konto, Sitzungen und offene Anmeldelinks bleiben erhalten.
 - E4: `--reset` verweigert den Dienst, wenn der Mailversand eingerichtet ist. So trifft er keine Instanz im Betrieb.
 
@@ -380,7 +381,7 @@ Stufe 1 wäre als ein einziger Pull Request zu groß zum Testen. Sie wird deshal
 | Nr. | Inhalt | Was danach testbar ist | Stand |
 | --- | --- | --- | --- |
 | 3A | Wochenansicht als Startseite (W1, W1a), Beispieldaten im laufenden Schuljahr | Eine Woche mit allen Lerngruppen sehen und wochenweise blättern | erledigt |
-| 3B | Unterrichtsnachweis ohne Fehlende, Verteilung nach gehaltenen Stunden, offene Nachweise (W3 bis W6, W8) | Blöcke bestätigen und Abweichungen eintragen, die Planung folgt | offen |
+| 3B | Unterrichtsnachweis ohne Fehlende, Verteilung nach gehaltenen Stunden, offene Nachweise (W3 bis W6, W8) | Blöcke bestätigen und Abweichungen eintragen, die Planung folgt | erledigt |
 | 3C | Fehlende (W6a) | Im Nachweis antippen, wer fehlt | offen |
 | 3D | Nachweisliste (W7) | Die Nachweise einer Lerngruppe drucken | offen |
 

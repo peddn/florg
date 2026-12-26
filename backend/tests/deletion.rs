@@ -232,6 +232,7 @@ async fn school_year_is_deleted_with_everything_in_it() {
             "learning_units": 10,
             "timetables": 2,
             "lesson_blocks": 409,
+            "lesson_records": 100,
             "free_periods": 18,
         })
     );

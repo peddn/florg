@@ -34,6 +34,7 @@ const EXPECTED: Counts = Counts {
     topic_areas: 4,
     techniques: 9,
     learning_units: 10,
+    lesson_records: 100,
 };
 
 async fn get(app: &TestApp, browser: &mut common::Browser, uri: &str) -> Value {
@@ -80,6 +81,7 @@ async fn empty_database_is_filled_with_the_current_school_year() {
     assert_eq!(subjects.as_array().unwrap().len(), 4);
 
     let groups = get(&app, &mut browser, &format!("{year_uri}/learning-groups")).await;
+    // Without an annual plan, lessons that were held are no longer available.
     let names: Vec<_> = groups
         .as_array()
         .unwrap()
@@ -97,14 +99,14 @@ async fn empty_database_is_filled_with_the_current_school_year() {
     assert_eq!(
         names,
         [
-            "5a Werken (WG, 16, 110 Std.)",
-            "6a Werken (WG, 17, 108 Std.)",
-            "7a Technik (Te, 18, 147 Std.)",
+            "5a Werken (WG, 16, 82 Std.)",
+            "6a Werken (WG, 17, 82 Std.)",
+            "7a Technik (Te, 18, 145 Std.)",
             "7b Technik (Te, 19, 76 Std.)",
-            "8a/b Technik Gruppe 1 (Te, 18, 93 Std.)",
-            "8a/b Technik Gruppe 2 (Te, 18, 95 Std.)",
-            "9a/b BLO-P (BLO-P, 16, 148 Std.)",
-            "9a/b Ernährung und Soziales (ES, 17, 148 Std.)",
+            "8a/b Technik Gruppe 1 (Te, 18, 68 Std.)",
+            "8a/b Technik Gruppe 2 (Te, 18, 72 Std.)",
+            "9a/b BLO-P (BLO-P, 16, 114 Std.)",
+            "9a/b Ernährung und Soziales (ES, 17, 112 Std.)",
         ]
     );
 

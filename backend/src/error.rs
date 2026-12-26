@@ -1,5 +1,7 @@
 //! Error responses of the JSON API.
 
+use std::borrow::Cow;
+
 use axum::{
     Json,
     http::StatusCode,
@@ -13,7 +15,7 @@ use tracing::error;
 pub struct ApiError {
     status: StatusCode,
     code: &'static str,
-    message: &'static str,
+    message: Cow<'static, str>,
 }
 
 impl ApiError {
@@ -21,7 +23,7 @@ impl ApiError {
         Self {
             status,
             code,
-            message,
+            message: Cow::Borrowed(message),
         }
     }
 
@@ -47,6 +49,14 @@ impl ApiError {
         Self::new(StatusCode::CONFLICT, "conflict", message)
     }
 
+    /// Like `conflict`, with a message that names the data in question.
+    pub fn conflict_with(message: String) -> Self {
+        Self {
+            message: Cow::Owned(message),
+            ..Self::conflict("")
+        }
+    }
+
     /// Logs the cause and answers without details.
     pub fn internal(error: impl std::fmt::Debug) -> Self {
         error!("internal error: {error:?}");
@@ -60,7 +70,7 @@ impl ApiError {
 
 impl std::fmt::Display for ApiError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.write_str(self.message)
+        f.write_str(&self.message)
     }
 }
 
@@ -69,7 +79,7 @@ impl std::error::Error for ApiError {}
 #[derive(Serialize)]
 struct ErrorBody {
     error: &'static str,
-    message: &'static str,
+    message: Cow<'static, str>,
 }
 
 impl IntoResponse for ApiError {

@@ -504,7 +504,7 @@ async fn held_blocks_are_left_alone() {
     let id = fixture.list().await["blocks"][0]["id"].clone();
     let record = format!("/api/lesson-blocks/{id}/record");
     let input = value!({
-        "learning_unit_id": null, "remark": null, "technique_ids": [], "finished": false,
+        "learning_unit_id": null, "remark": null, "technique_ids": [], "finished": false, "absent_student_ids": [],
     });
     let response = fixture.request("PUT", &record, Some(input)).await;
     assert_eq!(response.status(), StatusCode::NO_CONTENT);

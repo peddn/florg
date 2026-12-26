@@ -50,7 +50,8 @@ erDiagram
 
     lesson_block ||--o| lesson_record : dokumentiert
     learning_unit ||--o{ lesson_record : gehalten_in
-    lesson_block ||--o{ absence : verzeichnet
+    lesson_record ||--o{ absence : verzeichnet
+    student ||--o{ absence : fehlt
     lesson_block ||--o{ observation : liefert
     student ||--o{ observation : erhaelt
     competency ||--o{ observation : betrifft
@@ -462,8 +463,6 @@ Vier Tabellen mit je zwei Fremdschlüsseln. Jedes Paar gibt es höchstens einmal
 
 ## Teil 4: Stufe 3 im Detail
 
-Die Tabelle `absence` entsteht mit 3C (`docs/konzept.md`, Abschnitt 14).
-
 ### lesson_record
 
 Der Nachweis eines gehaltenen Blocks (W3 bis W6).
@@ -479,15 +478,15 @@ Datum, Gruppe und Dauer stehen am Block. Die Arbeitstechniken, die dran waren, s
 
 ### absence
 
-Ein Schüler, der in einem Block gefehlt hat (W6a).
+Ein Schüler, der in einem gehaltenen Block gefehlt hat (W6a).
 
 | Feld | Typ | Pflicht | Bedeutung |
 | --- | --- | --- | --- |
 | `id` | Ganzzahl | ja | Primärschlüssel |
-| `lesson_block_id` | Fremdschlüssel | ja | Block |
+| `lesson_record_id` | Fremdschlüssel | ja | Nachweis des Blocks |
 | `student_id` | Fremdschlüssel | ja | Schüler, der an diesem Tag Mitglied der Lerngruppe ist |
 
-Je Block und Schüler gibt es höchstens eine Fehlzeit. Fehlzeiten gibt es nur zu Blöcken mit Nachweis; sie werden mit ihm entfernt. Ein Block mit Nachweis ohne Fehlzeiten bedeutet: Alle waren da.
+Je Nachweis und Schüler gibt es höchstens eine Fehlzeit. Sie hängt am Nachweis und nicht am Block: So gibt es keine Fehlzeit ohne Nachweis, und mit dem Nachweis wird sie entfernt. Ein Nachweis ohne Fehlzeiten bedeutet: Alle waren da.
 
 ### Regeln zur Wochenansicht
 
@@ -503,3 +502,5 @@ Je Block und Schüler gibt es höchstens eine Fehlzeit. Fehlzeiten gibt es nur z
 - D-N7: Ein Nachweis ohne Lerneinheit verbraucht nichts. Seine Stunden zählen nicht zum Stundenbudget (ergänzt D-B6).
 - D-N8: "Lerneinheit ist fertig" setzt `lesson_quota` so, dass nach diesem Block keine Stunden der Lerneinheit mehr übrig sind. Es wird dabei nie erhöht.
 - D-N9: Geplante Stunden (J5) sind die Kontingente aller Lerneinheiten und dazu die Stunden, die für eine Lerneinheit über ihr Kontingent hinaus gehalten wurden (D-N6).
+- D-N10: Eine Fehlzeit gibt es nur für Schüler, die am Tag des Blocks Mitglied der Lerngruppe sind. Lägen Fehlzeiten nach einer Änderung außerhalb der Mitgliedschaften, weist florg die Änderung ab und nennt die Tage. Dasselbe gilt für das Entfernen einer Mitgliedschaft.
+- D-N11: Wird ein Schüler rückwirkend Mitglied, gilt er in schon vorhandenen Nachweisen als anwesend.

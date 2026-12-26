@@ -1,10 +1,12 @@
 <script setup>
-// The record of a lesson block (concept W4 to W6). Starts from the record,
+// The record of a lesson block (concept W4 to W6a). Starts from the record,
 // or from what is planned.
 import { computed, onMounted, reactive, ref } from 'vue'
 
+import { fullName } from '../format'
 import { useAnnualPlanStore } from '../stores/annualPlan'
 import { useTechniquesStore } from '../stores/masterData'
+import { useWeekStore } from '../stores/week'
 import BusyButton from './BusyButton.vue'
 
 const props = defineProps({
@@ -17,9 +19,12 @@ const emit = defineEmits(['submit', 'cancel', 'remove'])
 
 const annualPlan = useAnnualPlanStore()
 const allTechniques = useTechniquesStore()
+const week = useWeekStore()
 
 // Learning units of the group. `null` until loaded.
 const units = ref(null)
+// Students who belong to the group on this day.
+const members = ref([])
 const loadError = ref(null)
 
 const recorded = props.block.record
@@ -28,18 +33,26 @@ const form = reactive({
   remark: recorded?.remark ?? '',
   technique_ids: [...(recorded?.technique_ids ?? [])],
   finished: false,
+  absent_student_ids: [...(recorded?.absent_student_ids ?? [])],
 })
 
 onMounted(async () => {
-  const [plan, list] = await Promise.all([
+  const [plan, list, students] = await Promise.all([
     annualPlan.planOf(props.block.learning_group_id),
     allTechniques.load(),
+    week.membersOf(props.block.id),
   ])
-  loadError.value = plan.message ?? list.message
+  loadError.value = plan.message ?? list.message ?? students.message
   if (!loadError.value) {
     units.value = plan.data.units
+    members.value = students.data
   }
 })
+
+// The class only matters in a group of several classes.
+const severalClasses = computed(
+  () => new Set(members.value.map((student) => student.school_class_name)).size > 1,
+)
 
 // The techniques of the learning unit, and those already recorded for it.
 const techniques = computed(() => {
@@ -66,6 +79,7 @@ function submit() {
     remark: form.remark || null,
     technique_ids: form.technique_ids.filter((id) => offered.includes(id)),
     finished: form.finished && form.learning_unit_id !== null,
+    absent_student_ids: form.absent_student_ids,
   })
 }
 </script>
@@ -74,6 +88,43 @@ function submit() {
   <p v-if="loadError" class="text-red-700" role="alert">{{ loadError }}</p>
   <p v-else-if="units === null" class="text-slate-500">Wird geladen …</p>
   <form v-else class="grid grid-cols-1 gap-4" @submit.prevent="submit">
+    <fieldset>
+      <legend class="text-sm font-medium text-slate-700">
+        Wer fehlt?
+        <span class="font-normal text-slate-500" data-testid="absent-count">
+          ({{ form.absent_student_ids.length || 'niemand' }})
+        </span>
+      </legend>
+      <p v-if="members.length === 0" class="mt-1 text-sm text-slate-500">
+        An diesem Tag gehört niemand zur Lerngruppe.
+      </p>
+      <div v-else class="mt-1 grid grid-cols-2 gap-2 sm:grid-cols-3" data-testid="members">
+        <label
+          v-for="student in members"
+          :key="student.id"
+          class="flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border px-2 py-1 text-sm"
+          :class="
+            form.absent_student_ids.includes(student.id)
+              ? 'border-red-700 bg-red-50 font-medium text-red-900'
+              : 'border-slate-300 hover:bg-slate-50'
+          "
+        >
+          <input
+            v-model="form.absent_student_ids"
+            type="checkbox"
+            :value="student.id"
+            class="size-4 shrink-0 accent-red-700"
+          />
+          <span class="min-w-0 wrap-anywhere">
+            {{ fullName(student) }}
+            <span v-if="severalClasses" class="font-normal text-slate-500">
+              {{ student.school_class_name }}
+            </span>
+          </span>
+        </label>
+      </div>
+    </fieldset>
+
     <label class="block text-sm font-medium text-slate-700">
       Lerneinheit
       <select
@@ -131,30 +182,33 @@ function submit() {
       </span>
     </label>
 
-    <p v-if="error" class="text-sm text-red-700" role="alert">{{ error }}</p>
-    <div class="flex flex-wrap justify-end gap-2">
-      <button
-        v-if="recorded"
-        type="button"
-        class="mr-auto rounded-lg px-4 py-2 font-medium text-red-700 hover:bg-red-50"
-        @click="emit('remove')"
-      >
-        Nachweis entfernen
-      </button>
-      <button
-        type="button"
-        class="rounded-lg px-4 py-2 font-medium text-slate-600 hover:bg-slate-100"
-        @click="emit('cancel')"
-      >
-        Abbrechen
-      </button>
-      <BusyButton
-        type="submit"
-        class="rounded-lg bg-teal-700 px-4 py-2 font-medium text-white hover:bg-teal-800"
-        :busy="busy"
-      >
-        Speichern
-      </BusyButton>
+    <!-- Always in reach, so that tapping who is missing needs no scrolling. -->
+    <div class="sticky -bottom-5 -mx-5 -mb-5 border-t border-slate-200 bg-white px-5 py-3">
+      <p v-if="error" class="mb-2 text-sm text-red-700" role="alert">{{ error }}</p>
+      <div class="flex flex-wrap justify-end gap-2">
+        <button
+          v-if="recorded"
+          type="button"
+          class="mr-auto rounded-lg px-4 py-2 font-medium text-red-700 hover:bg-red-50"
+          @click="emit('remove')"
+        >
+          Nachweis entfernen
+        </button>
+        <button
+          type="button"
+          class="rounded-lg px-4 py-2 font-medium text-slate-600 hover:bg-slate-100"
+          @click="emit('cancel')"
+        >
+          Abbrechen
+        </button>
+        <BusyButton
+          type="submit"
+          class="rounded-lg bg-teal-700 px-4 py-2 font-medium text-white hover:bg-teal-800"
+          :busy="busy"
+        >
+          Speichern
+        </BusyButton>
+      </div>
     </div>
   </form>
 </template>

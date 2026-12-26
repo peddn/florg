@@ -99,7 +99,7 @@ function weekLink(date) {
   return { name: 'week', params: { yearId: route.params.yearId, date } }
 }
 
-// Confirms a block exactly as it is shown.
+// Confirms a block exactly as it is shown, with nobody missing.
 async function hold(block) {
   holding.value.add(block.id)
   delete holdErrors.value[block.id]
@@ -108,6 +108,7 @@ async function hold(block) {
     remark: null,
     technique_ids: [],
     finished: false,
+    absent_student_ids: [],
   })
   holding.value.delete(block.id)
   if (!result.ok) {
@@ -292,7 +293,7 @@ const stepClass =
         :open="dialog?.type === 'remove'"
         title="Nachweis entfernen?"
         :message="
-          dialog ? `${blockText(dialog.block)}: Der Nachweis wird mit seiner Bemerkung gelöscht.` : ''
+          dialog ? `${blockText(dialog.block)}: Der Nachweis wird mit Fehlenden und Bemerkung gelöscht.` : ''
         "
         confirm-label="Entfernen"
         :busy="busy"

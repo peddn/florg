@@ -11,8 +11,8 @@ use axum::{
 };
 use chrono::NaiveDate;
 use sea_orm::{
-    ActiveModelTrait, ColumnTrait, ConnectionTrait, EntityTrait, IntoActiveModel, PaginatorTrait,
-    QueryFilter, Set, TransactionTrait,
+    ActiveModelTrait, ColumnTrait, ConnectionTrait, EntityTrait, IntoActiveModel, JoinType,
+    PaginatorTrait, QueryFilter, QueryOrder, QuerySelect, RelationTrait, Set, TransactionTrait,
 };
 use serde::{Deserialize, Serialize};
 
@@ -21,8 +21,8 @@ use crate::{
     db::now,
     distribution::{GroupPlan, plans_of},
     entity::{
-        group_membership, learning_group, learning_unit, lesson_block, school_year,
-        student::FormOfAddress, subject, timetable_entry,
+        absence, group_membership, learning_group, learning_unit, lesson_block, lesson_record,
+        school_year, student::FormOfAddress, subject, timetable_entry,
     },
     error::ApiError,
     lesson_block::hint_counts,
@@ -264,6 +264,82 @@ fn effective(
     )
 }
 
+/// The students who belong to a learning group on a day, in display order.
+pub async fn members_on(
+    db: &impl ConnectionTrait,
+    group_id: i32,
+    date: NaiveDate,
+) -> Result<Vec<StudentRow>, ApiError> {
+    let group = find_group(db, group_id).await?;
+    let year = find_year(db, group.school_year_id).await?;
+    let member_ids: HashSet<i32> = memberships_of(db, vec![group_id])
+        .await?
+        .iter()
+        .filter(|membership| covers(&year, membership, date))
+        .map(|membership| membership.student_id)
+        .collect();
+    let mut students = load_students(db, year.id).await?;
+    students.retain(|student| member_ids.contains(&student.id));
+    Ok(students)
+}
+
+fn covers(
+    year: &school_year::Model,
+    membership: &group_membership::Model,
+    date: NaiveDate,
+) -> bool {
+    let (first, last) = effective(year, membership.joined_on, membership.left_on);
+    (first..=last).contains(&date)
+}
+
+/// Refuses a change of memberships that leaves absences of the student
+/// outside of them (D-N10). Called after the change, within its
+/// transaction.
+async fn ensure_absences_covered(
+    db: &impl ConnectionTrait,
+    group_id: i32,
+    student_id: i32,
+) -> Result<(), ApiError> {
+    let group = find_group(db, group_id).await?;
+    let year = find_year(db, group.school_year_id).await?;
+    let memberships = memberships_of(db, vec![group_id]).await?;
+    let mut dates: Vec<NaiveDate> = lesson_block::Entity::find()
+        .join(
+            JoinType::InnerJoin,
+            lesson_record::Relation::LessonBlock.def().rev(),
+        )
+        .join(
+            JoinType::InnerJoin,
+            absence::Relation::LessonRecord.def().rev(),
+        )
+        .filter(lesson_block::Column::LearningGroupId.eq(group_id))
+        .filter(absence::Column::StudentId.eq(student_id))
+        .order_by_asc(lesson_block::Column::Date)
+        .all(db)
+        .await?
+        .into_iter()
+        .map(|block| block.date)
+        .filter(|&date| {
+            !memberships.iter().any(|membership| {
+                membership.student_id == student_id && covers(&year, membership, date)
+            })
+        })
+        .collect();
+    dates.dedup();
+    if dates.is_empty() {
+        return Ok(());
+    }
+    let days: Vec<_> = dates
+        .iter()
+        .map(|date| date.format("%d.%m.%Y").to_string())
+        .collect();
+    Err(ApiError::conflict_with(format!(
+        "Der Schüler ist an Tagen als fehlend eingetragen, an denen er dann nicht mehr zur \
+         Lerngruppe gehört: {}. Ändere zuerst die Nachweise dieser Tage.",
+        days.join(", ")
+    )))
+}
+
 /// Checks a period of a student in a group: within the school year, in
 /// order, and without overlapping another period of the same student in
 /// the same group. `except_id` is the membership being changed.
@@ -350,7 +426,9 @@ pub async fn set_period(
     membership.joined_on = Set(joined_on);
     membership.left_on = Set(left_on);
     membership.updated_at = Set(now());
-    Ok(membership.update(db).await?)
+    let membership = membership.update(db).await?;
+    ensure_absences_covered(db, group.id, membership.student_id).await?;
+    Ok(membership)
 }
 
 /// Adds a period of a student in a group, e.g. when the student returns
@@ -398,7 +476,8 @@ async fn find_membership(
 }
 
 /// Ends all memberships of a student in the learning groups of a school
-/// year. Called when the student is removed from that school year.
+/// year. Called when the student is removed from that school year. Refused
+/// once there are absences (concept P6).
 pub async fn remove_student_from_year(
     db: &impl ConnectionTrait,
     year_id: i32,
@@ -409,6 +488,21 @@ pub async fn remove_student_from_year(
         .into_iter()
         .map(|group| group.id)
         .collect();
+    let absences = absence::Entity::find()
+        .join(JoinType::InnerJoin, absence::Relation::LessonRecord.def())
+        .join(
+            JoinType::InnerJoin,
+            lesson_record::Relation::LessonBlock.def(),
+        )
+        .filter(lesson_block::Column::LearningGroupId.is_in(group_ids.iter().copied()))
+        .filter(absence::Column::StudentId.eq(student_id))
+        .count(db)
+        .await?;
+    if absences > 0 {
+        return Err(ApiError::conflict(
+            "Der Schüler hat in diesem Schuljahr Fehlzeiten. Er lässt sich deshalb nur noch vollständig löschen.",
+        ));
+    }
     group_membership::Entity::delete_many()
         .filter(group_membership::Column::LearningGroupId.is_in(group_ids))
         .filter(group_membership::Column::StudentId.eq(student_id))
@@ -649,9 +743,17 @@ async fn remove_membership(
     State(state): State<AppState>,
     Path(id): Path<i32>,
 ) -> Result<StatusCode, ApiError> {
-    find_membership(&state.db, id).await?;
+    let transaction = state.db.begin().await?;
+    let membership = find_membership(&transaction, id).await?;
     group_membership::Entity::delete_by_id(id)
-        .exec(&state.db)
+        .exec(&transaction)
         .await?;
+    ensure_absences_covered(
+        &transaction,
+        membership.learning_group_id,
+        membership.student_id,
+    )
+    .await?;
+    transaction.commit().await?;
     Ok(StatusCode::NO_CONTENT)
 }

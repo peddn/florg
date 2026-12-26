@@ -55,6 +55,7 @@ async fn catalog_endpoints_need_a_session() {
         ("POST", "/api/catalogs/import"),
         ("GET", "/api/catalogs/1"),
         ("DELETE", "/api/catalogs/1"),
+        ("GET", "/api/catalogs/trees"),
     ] {
         let response = app.send(&mut browser, method, uri, None).await;
         assert_eq!(

@@ -36,7 +36,7 @@ impl Fixture {
         let uri = format!("/api/school-years/{}/learning-groups", f.year);
         let body = value!({ "name": "7a Technik", "subject_id": subject });
         f.group = f.send("POST", &uri, body, created).await["id"].clone();
-        let body = value!({ "name": " Holz " });
+        let body = value!({ "name": " Holz ", "competency_ids": [] });
         f.wood = f.send("POST", "/api/topic-areas", body, created).await["id"].clone();
         f
     }
@@ -57,7 +57,7 @@ impl Fixture {
     fn unit(&self, name: &str, lesson_quota: i32) -> Value {
         value!({
             "name": name, "topic_area_id": self.wood, "kind": "workpiece",
-            "lesson_quota": lesson_quota, "description": "  ",
+            "lesson_quota": lesson_quota, "description": "  ", "competency_ids": [],
         })
     }
 
@@ -120,16 +120,26 @@ async fn topic_areas_are_unique_and_kept_while_in_use() {
     f.send(
         "POST",
         "/api/topic-areas",
-        value!({ "name": "HOLZ" }),
+        value!({ "name": "HOLZ", "competency_ids": [] }),
         conflict,
     )
     .await;
     let invalid = StatusCode::UNPROCESSABLE_ENTITY;
-    f.send("POST", "/api/topic-areas", value!({ "name": " " }), invalid)
-        .await;
+    f.send(
+        "POST",
+        "/api/topic-areas",
+        value!({ "name": " ", "competency_ids": [] }),
+        invalid,
+    )
+    .await;
     let uri = format!("/api/topic-areas/{}", f.wood);
     let renamed = f
-        .send("PUT", &uri, value!({ "name": "holz" }), StatusCode::OK)
+        .send(
+            "PUT",
+            &uri,
+            value!({ "name": "holz", "competency_ids": [] }),
+            StatusCode::OK,
+        )
         .await;
     assert_eq!(renamed["name"], "holz");
 
@@ -201,6 +211,7 @@ async fn invalid_units_are_refused() {
         ("lesson_quota", value!(501)),
         ("topic_area_id", value!(9999)),
         ("description", value!("x".repeat(2001))),
+        ("competency_ids", value!([9999])),
     ] {
         let mut body = f.unit("Regal", 10);
         body[field] = wrong;
@@ -216,4 +227,70 @@ async fn invalid_units_are_refused() {
     f.send("POST", missing, body, StatusCode::NOT_FOUND).await;
     let plan = f.send("GET", &uri, Value::Null, StatusCode::OK).await;
     assert_eq!(plan["units"], value!([]));
+}
+
+/// The ids of all competencies in the starter catalog.
+fn competency_ids(sections: &Value, found: &mut Vec<Value>) {
+    for section in sections.as_array().unwrap() {
+        for competency in section["competencies"].as_array().unwrap() {
+            found.push(competency["id"].clone());
+        }
+        competency_ids(&section["sections"], found);
+    }
+}
+
+#[tokio::test]
+async fn competencies_are_assigned_and_protect_their_catalog() {
+    let mut f = Fixture::new().await;
+    let ok = StatusCode::OK;
+    let body = value!({ "json": florg::catalog::STARTER_CATALOG, "dry_run": false });
+    let imported = f.send("POST", "/api/catalogs/import", body, ok).await;
+    let catalog = format!("/api/catalogs/{}", imported["catalog"]["id"]);
+    let trees = f.send("GET", "/api/catalogs/trees", Value::Null, ok).await;
+    let mut ids = Vec::new();
+    competency_ids(&trees[0]["sections"], &mut ids);
+    ids.sort_by_key(Value::as_i64);
+    assert_eq!(ids.len(), 60);
+
+    let area_uri = format!("/api/topic-areas/{}", f.wood);
+    let body = value!({ "name": "Holz", "competency_ids": [ids[1], ids[0], ids[1]] });
+    let area = f.send("PUT", &area_uri, body, ok).await;
+    assert_eq!(area["competency_ids"], value!([ids[0], ids[1]]));
+    let missing = value!({ "name": "Holz", "competency_ids": [99999] });
+    let invalid = StatusCode::UNPROCESSABLE_ENTITY;
+    f.send("PUT", &area_uri, missing, invalid).await;
+    let conflict = StatusCode::CONFLICT;
+    let refused = f.send("DELETE", &catalog, Value::Null, conflict).await;
+    assert!(refused.to_string().contains("Themenbereich"));
+
+    // A learning unit may have any competency, not only those of its topic
+    // area (J4).
+    let mut unit = f.unit("Regal", 10);
+    unit["competency_ids"] = value!([ids[1], ids[59]]);
+    let uri = f.plan_uri();
+    let plan = f.send("POST", &uri, unit, StatusCode::CREATED).await;
+    let created = &plan["units"][0];
+    assert_eq!(created["competency_ids"], value!([ids[1], ids[59]]));
+    let unit_uri = format!("/api/learning-units/{}", created["id"]);
+
+    // Changing the topic area leaves the unit alone.
+    let none = value!({ "name": "Holz", "competency_ids": [] });
+    f.send("PUT", &area_uri, none, ok).await;
+    let plan = f.send("GET", &uri, Value::Null, ok).await;
+    assert_eq!(
+        plan["units"][0]["competency_ids"],
+        value!([ids[1], ids[59]])
+    );
+    let refused = f.send("DELETE", &catalog, Value::Null, conflict).await;
+    assert!(refused.to_string().contains("Lerneinheit"));
+
+    let mut unit = f.unit("Regal", 10);
+    unit["competency_ids"] = value!([ids[2]]);
+    let plan = f.send("PUT", &unit_uri, unit, ok).await;
+    assert_eq!(plan["units"][0]["competency_ids"], value!([ids[2]]));
+
+    // The assignments go with the unit, then the catalog is free.
+    f.send("DELETE", &unit_uri, Value::Null, ok).await;
+    f.send("DELETE", &catalog, Value::Null, StatusCode::NO_CONTENT)
+        .await;
 }

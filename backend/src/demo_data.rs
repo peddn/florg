@@ -22,7 +22,7 @@ use crate::{
     entity::{
         catalog, competency, enrollment, group_membership, learning_group,
         learning_unit::{self, Kind},
-        lesson_block, school_class, school_free_period, school_year, student,
+        lesson_block, school_class, school_free_period, school_year, section, student,
         student::FormOfAddress,
         subject, timetable, timetable_entry, topic_area,
     },
@@ -56,7 +56,34 @@ const CLASSES: [(&str, usize); 8] = [
     ("9b", 17),
 ];
 
-const TOPIC_AREAS: [&str; 4] = ["Holz", "Metall", "Kunststoff", "Elektro"];
+/// A competency of the starter catalog as section number and position.
+type CompetencyRef = (&'static str, i32);
+
+/// Topic areas with the competencies that new learning units start with.
+const TOPIC_AREAS: [(&str, &[CompetencyRef]); 4] = [
+    (
+        "Holz",
+        &[
+            ("1.2.1", 4),
+            ("1.2.3", 2),
+            ("1.3.2", 4),
+            ("1.5.1", 1),
+            ("1.5.2", 1),
+        ],
+    ),
+    (
+        "Metall",
+        &[("1.2.1", 5), ("1.5.1", 4), ("1.5.2", 1), ("1.5.2", 2)],
+    ),
+    ("Kunststoff", &[("1.2.3", 4), ("1.3.2", 3), ("1.5.2", 1)]),
+    ("Elektro", &[("1.5.1", 2), ("1.5.2", 3), ("5.1", 5)]),
+];
+
+/// Competencies that learning units have besides those of their topic area.
+const EXTRA_COMPETENCIES: [(&str, &[CompetencyRef]); 2] = [
+    ("Schlüsselbrett", &[("1.3.1", 2), ("1.5.1", 3)]),
+    ("Taschenlampe", &[("1.5.3", 1), ("5.2", 3)]),
+];
 
 /// Learning group, topic area, kind, name, lessons and description.
 type UnitSpec = (
@@ -414,7 +441,8 @@ async fn count(db: &impl ConnectionTrait) -> Result<Counts> {
 
 /// Deletes all domain data. Account, sessions and login tokens stay (E3).
 async fn clear(db: &impl ConnectionTrait) -> Result<()> {
-    // Dependent rows first.
+    // Dependent rows first. Assigned competencies go with their learning
+    // unit or topic area.
     learning_unit::Entity::delete_many().exec(db).await?;
     topic_area::Entity::delete_many().exec(db).await?;
     lesson_block::Entity::delete_many().exec(db).await?;
@@ -456,6 +484,22 @@ fn example_student(index: usize) -> (&'static str, &'static str, FormOfAddress) 
         form_of_address
     };
     (first_name, last_name, form_of_address)
+}
+
+/// The ids of all competencies by section number and position. The example
+/// data has only the starter catalog, so this is unique.
+async fn competency_ids_by_ref(db: &impl ConnectionTrait) -> Result<HashMap<(String, i32), i32>> {
+    let numbers: HashMap<i32, String> = section::Entity::find()
+        .all(db)
+        .await?
+        .into_iter()
+        .map(|section| (section.id, section.number))
+        .collect();
+    let competencies = competency::Entity::find().all(db).await?;
+    Ok(competencies
+        .into_iter()
+        .map(|row| ((numbers[&row.section_id].clone(), row.position), row.id))
+        .collect())
 }
 
 /// The only block of a learning group on a day.
@@ -602,17 +646,29 @@ async fn fill(db: &impl ConnectionTrait, today: NaiveDate) -> Result<String> {
     cancel_block(db, moved, Some("Wandertag")).await?;
     insert_manual(db, group_id, monday + Duration::days(4), 1, 2).await?;
 
-    let mut area_ids = HashMap::new();
-    for name in TOPIC_AREAS {
-        area_ids.insert(name, insert_topic_area(db, name).await?.id);
+    let competencies = competency_ids_by_ref(db).await?;
+    let ids_of = |refs: &[CompetencyRef]| -> Vec<i32> {
+        refs.iter()
+            .map(|&(section, position)| competencies[&(section.to_owned(), position)])
+            .collect()
+    };
+    let extra = HashMap::from(EXTRA_COMPETENCIES);
+    let mut areas = HashMap::new();
+    for (name, refs) in TOPIC_AREAS {
+        let id = insert_topic_area(db, name, ids_of(refs)).await?.id;
+        areas.insert(name, (id, refs));
     }
     for (group, area, kind, name, lesson_quota, description) in UNITS {
+        let (topic_area_id, refs) = areas[area];
+        let mut competency_ids = ids_of(refs);
+        competency_ids.extend(ids_of(extra.get(name).copied().unwrap_or_default()));
         let input = UnitInput {
             name: name.to_owned(),
-            topic_area_id: area_ids[area],
+            topic_area_id,
             kind,
             lesson_quota,
             description: description.map(str::to_owned),
+            competency_ids,
         };
         insert_unit(db, groups[group].0.id, input).await?;
     }

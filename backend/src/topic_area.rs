@@ -1,6 +1,8 @@
 //! Topic areas: a small list maintained by the teacher, shared by all
 //! learning groups and school years (concept, J2).
 
+use std::collections::{BTreeSet, HashMap};
+
 use axum::{
     Json, Router,
     extract::{Path, State},
@@ -9,14 +11,15 @@ use axum::{
 };
 use sea_orm::{
     ActiveModelTrait, ColumnTrait, ConnectionTrait, EntityTrait, IntoActiveModel, PaginatorTrait,
-    QueryFilter, Set,
+    QueryFilter, QueryOrder, Set, TransactionTrait,
 };
 use serde::{Deserialize, Serialize};
 
 use crate::{
     AppState,
+    catalog::checked_competencies,
     db::now,
-    entity::{learning_unit, topic_area},
+    entity::{learning_unit, topic_area, topic_area_competency},
     error::ApiError,
     validate::{clean_name, same_name},
 };
@@ -32,20 +35,14 @@ pub fn routes() -> Router<AppState> {
 struct TopicArea {
     id: i32,
     name: String,
+    /// What new learning units start with (J4).
+    competency_ids: Vec<i32>,
 }
 
 #[derive(Deserialize)]
 struct TopicAreaInput {
     name: String,
-}
-
-impl From<topic_area::Model> for TopicArea {
-    fn from(area: topic_area::Model) -> Self {
-        Self {
-            id: area.id,
-            name: area.name,
-        }
-    }
+    competency_ids: Vec<i32>,
 }
 
 /// All topic areas, sorted by name without regard to case.
@@ -81,31 +78,99 @@ async fn find(db: &impl ConnectionTrait, id: i32) -> Result<topic_area::Model, A
 }
 
 async fn list(State(state): State<AppState>) -> Result<Json<Vec<TopicArea>>, ApiError> {
-    let areas = load_all(&state.db).await?;
-    Ok(Json(areas.into_iter().map(Into::into).collect()))
+    Ok(Json(load_list(&state.db).await?))
+}
+
+/// All topic areas with their competencies, in display order.
+async fn load_list(db: &impl ConnectionTrait) -> Result<Vec<TopicArea>, ApiError> {
+    let mut competencies: HashMap<i32, Vec<i32>> = HashMap::new();
+    for row in topic_area_competency::Entity::find()
+        .order_by_asc(topic_area_competency::Column::CompetencyId)
+        .all(db)
+        .await?
+    {
+        competencies
+            .entry(row.topic_area_id)
+            .or_default()
+            .push(row.competency_id);
+    }
+    let areas = load_all(db).await?.into_iter().map(|area| TopicArea {
+        competency_ids: competencies.remove(&area.id).unwrap_or_default(),
+        id: area.id,
+        name: area.name,
+    });
+    Ok(areas.collect())
+}
+
+/// Replaces the competencies of a topic area. Existing learning units keep
+/// theirs (J4).
+async fn set_competencies(
+    db: &impl ConnectionTrait,
+    id: i32,
+    competency_ids: &BTreeSet<i32>,
+) -> Result<(), ApiError> {
+    topic_area_competency::Entity::delete_many()
+        .filter(topic_area_competency::Column::TopicAreaId.eq(id))
+        .exec(db)
+        .await?;
+    if competency_ids.is_empty() {
+        return Ok(());
+    }
+    let now = now();
+    let rows = competency_ids
+        .iter()
+        .map(|&competency_id| topic_area_competency::ActiveModel {
+            topic_area_id: Set(id),
+            competency_id: Set(competency_id),
+            created_at: Set(now),
+            updated_at: Set(now),
+            ..Default::default()
+        });
+    topic_area_competency::Entity::insert_many(rows)
+        .exec(db)
+        .await?;
+    Ok(())
 }
 
 /// Creates a topic area after checking the rules of the data model.
-pub async fn insert(db: &impl ConnectionTrait, name: &str) -> Result<topic_area::Model, ApiError> {
+pub async fn insert(
+    db: &impl ConnectionTrait,
+    name: &str,
+    competency_ids: Vec<i32>,
+) -> Result<topic_area::Model, ApiError> {
     let name = clean_name(name)?;
     ensure_unique(db, &name, None).await?;
+    let competency_ids = checked_competencies(db, competency_ids).await?;
     let now = now();
-    Ok(topic_area::ActiveModel {
+    let area = topic_area::ActiveModel {
         name: Set(name),
         created_at: Set(now),
         updated_at: Set(now),
         ..Default::default()
     }
     .insert(db)
-    .await?)
+    .await?;
+    set_competencies(db, area.id, &competency_ids).await?;
+    Ok(area)
+}
+
+async fn show(db: &impl ConnectionTrait, id: i32) -> Result<TopicArea, ApiError> {
+    load_list(db)
+        .await?
+        .into_iter()
+        .find(|area| area.id == id)
+        .ok_or(ApiError::NOT_FOUND)
 }
 
 async fn create(
     State(state): State<AppState>,
     Json(input): Json<TopicAreaInput>,
 ) -> Result<(StatusCode, Json<TopicArea>), ApiError> {
-    let area = insert(&state.db, &input.name).await?;
-    Ok((StatusCode::CREATED, Json(area.into())))
+    let transaction = state.db.begin().await?;
+    let area = insert(&transaction, &input.name, input.competency_ids).await?;
+    let area = show(&transaction, area.id).await?;
+    transaction.commit().await?;
+    Ok((StatusCode::CREATED, Json(area)))
 }
 
 async fn update(
@@ -114,13 +179,19 @@ async fn update(
     Json(input): Json<TopicAreaInput>,
 ) -> Result<Json<TopicArea>, ApiError> {
     let name = clean_name(&input.name)?;
-    let area = find(&state.db, id).await?;
-    ensure_unique(&state.db, &name, Some(id)).await?;
+    let transaction = state.db.begin().await?;
+    let area = find(&transaction, id).await?;
+    ensure_unique(&transaction, &name, Some(id)).await?;
+    let competency_ids = checked_competencies(&transaction, input.competency_ids).await?;
 
     let mut area = area.into_active_model();
     area.name = Set(name);
     area.updated_at = Set(now());
-    Ok(Json(area.update(&state.db).await?.into()))
+    area.update(&transaction).await?;
+    set_competencies(&transaction, id, &competency_ids).await?;
+    let area = show(&transaction, id).await?;
+    transaction.commit().await?;
+    Ok(Json(area))
 }
 
 /// Deletes a topic area unless a learning unit still uses it.

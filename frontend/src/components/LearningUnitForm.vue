@@ -1,14 +1,17 @@
 <script setup>
-import { reactive } from 'vue'
+import { reactive, watch } from 'vue'
 
 import { LEARNING_UNIT_KINDS } from '../format'
 import BusyButton from './BusyButton.vue'
+import CompetencyPicker from './CompetencyPicker.vue'
 
 const props = defineProps({
   // The learning unit to change, or null for a new one.
   unit: { type: Object, default: null },
   // All topic areas, for the selection.
   topicAreas: { type: Array, required: true },
+  // All catalogs with their trees.
+  catalogs: { type: Array, required: true },
   busy: { type: Boolean, default: false },
   error: { type: String, default: null },
 })
@@ -20,7 +23,22 @@ const form = reactive({
   kind: props.unit?.kind ?? 'workpiece',
   lesson_quota: props.unit?.lesson_quota ?? null,
   description: props.unit?.description ?? '',
+  competency_ids: [...(props.unit?.competency_ids ?? [])],
 })
+
+// A new unit starts with the competencies of its topic area (J4). Choosing
+// another topic area swaps them and keeps what was added by hand.
+if (!props.unit) {
+  const presetOf = (id) => props.topicAreas.find((area) => area.id === id)?.competency_ids ?? []
+  watch(
+    () => form.topic_area_id,
+    (id, previousId) => {
+      const previous = presetOf(previousId)
+      const kept = form.competency_ids.filter((competency) => !previous.includes(competency))
+      form.competency_ids = [...new Set([...kept, ...presetOf(id)])]
+    },
+  )
+}
 </script>
 
 <template>
@@ -85,12 +103,13 @@ const form = reactive({
       Beschreibung (optional)
       <textarea
         v-model="form.description"
-        rows="3"
+        rows="2"
         maxlength="2000"
         placeholder="z. B. Bohren, Massivholz"
         class="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2 text-base"
       />
     </label>
+    <CompetencyPicker v-model="form.competency_ids" :catalogs="catalogs" />
     <p v-if="error" class="text-sm text-red-700" role="alert">{{ error }}</p>
     <div class="mt-2 flex justify-end gap-2">
       <button

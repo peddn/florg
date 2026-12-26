@@ -36,7 +36,7 @@ const FORMAT: &str = "florg-catalog";
 const FORMAT_VERSION: u32 = 1;
 
 /// Largest accepted file (D-K4).
-const MAX_BYTES: usize = 1_000_000;
+pub const MAX_BYTES: usize = 1_000_000;
 const MAX_NUMBER_LENGTH: usize = 20;
 const MAX_TITLE_LENGTH: usize = 300;
 pub const MAX_TEXT_LENGTH: usize = 2000;

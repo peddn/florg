@@ -2,7 +2,7 @@
 
 florg ("Fachlehrer Organizer") unterstützt bayerische Fachlehrer bei Jahresplanung, Wochenplanung, Unterrichtsnachweis, Schülerbeobachtung, Zeugnisbemerkungen, Noten und Materialkosten.
 
-Das Projekt ist im Aufbau. Bisher gibt es das Grundgerüst, die Anmeldung, Schuljahre mit Ferien und Feiertagen, die Listen der Fächer und Klassen, die Kataloge mit Kompetenzen aus mitgelieferten Lehrplänen, Dateien und eigenen, die Schüler je Schuljahr mit CSV-Import und Übernahme aus einem anderen Schuljahr, die Lerngruppen mit ihren Mitgliedern, den Stundenplan mit Unterrichtsblöcken und Stundenbudget sowie den Jahresplan je Lerngruppe mit Themenbereichen, Lerneinheiten, deren Terminen und Kompetenzen. Lerneinheiten lassen sich aus einer anderen Lerngruppe übernehmen.
+Das Projekt ist im Aufbau. Bisher gibt es das Grundgerüst, die Anmeldung, Schuljahre mit Ferien und Feiertagen, die Listen der Fächer und Klassen, die Kataloge mit Kompetenzen aus mitgelieferten Lehrplänen, Dateien und eigenen, die Schüler je Schuljahr mit CSV-Import und Übernahme aus einem anderen Schuljahr, die Lerngruppen mit ihren Mitgliedern, den Stundenplan mit Unterrichtsblöcken und Stundenbudget sowie den Jahresplan je Lerngruppe mit Themenbereichen, Lerneinheiten, deren Terminen und Kompetenzen. Lerneinheiten lassen sich aus einer anderen Lerngruppe übernehmen und als Datei austauschen.
 
 - Konzept und Regeln: [`docs/konzept.md`](docs/konzept.md)
 - Datenmodell: [`docs/datenmodell.md`](docs/datenmodell.md)

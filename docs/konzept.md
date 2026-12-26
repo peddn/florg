@@ -152,7 +152,7 @@ Nicht im Startkatalog: 1.1 und alle weiteren entwicklungsbezogenen Abschnitte, 1
 - J4: Kompetenzen werden der Lerneinheit zugeordnet. Beim Themenbereich lassen sich Kompetenzen hinterlegen, die bei neuen Lerneinheiten vorausgewählt sind und dort einzeln abgewählt oder um beliebige andere ergänzt werden. Es gilt allein die Liste der Lerneinheit. Spätere Änderungen am Themenbereich wirken nur auf neue Lerneinheiten.
 - J5: florg zeigt je Gruppe geplante gegen verfügbare Stunden. Sind zu viele Stunden verplant, weist florg darauf hin, sperrt aber nichts.
 - J6: florg verteilt die Lerneinheiten der Reihe nach auf die nicht ausgefallenen Blöcke der Gruppe. Die Verteilung wird immer berechnet und nie gespeichert. Fällt ein Block aus oder ändert sich der Stundenplan, rücken alle folgenden Lerneinheiten von selbst nach. Feste Termine für Lerneinheiten gibt es nicht. Die Regeln stehen in `docs/datenmodell.md` (D-J1 bis D-J4).
-- J7: Lerneinheiten lassen sich mit ihren Kompetenzen aus einer anderen Lerngruppe übernehmen, auch aus einem anderen Schuljahr, und als Datei exportieren und importieren. Die Datei hält sie auch über das Löschen eines Schuljahres hinaus. Eine eigene Vorlagenverwaltung gibt es nicht. Stückliste und Kriterienraster kommen mit Stufe 6 und 7 dazu.
+- J7: Lerneinheiten lassen sich mit ihren Kompetenzen aus einer anderen Lerngruppe übernehmen, auch aus einem anderen Schuljahr, und als Datei exportieren und importieren. Vor dem Import zeigt florg eine Vorschau, in der der Lehrer auswählt. Fehlende Themenbereiche und eigene Kompetenzen legt florg dabei an. Kompetenzen eines Lehrplans, der nicht importiert ist, fehlen danach; die Vorschau weist darauf hin. Die Datei enthält keine Schülerdaten. Sie hält Lerneinheiten auch über das Löschen eines Schuljahres hinaus. Eine eigene Vorlagenverwaltung gibt es nicht. Stückliste und Kriterienraster kommen mit Stufe 6 und 7 dazu.
 - J8: Kompetenzen werden nicht abgearbeitet. florg unterscheidet deshalb nicht zwischen offenen und erledigten Kompetenzen.
 
 ## 6 Modul Wochenplanung und Unterrichtsnachweis
@@ -362,7 +362,7 @@ Stufe 1 wäre als ein einziger Pull Request zu groß zum Testen. Sie wird deshal
 | 2E | Lerneinheiten aus einer anderen Lerngruppe übernehmen (J7) | Den Plan der 7a in die 7b kopieren | erledigt |
 | 2F | Eigene Abschnitte und Kompetenzen (K7) | Eine eigene Kompetenz anlegen und zuordnen | erledigt |
 | 2F1 | Mitgelieferte Lehrpläne beim Import zur Auswahl anbieten (K8) | Den Lehrplan Technik ohne Datei importieren | erledigt |
-| 2G | Lerneinheiten als Datei exportieren und importieren (J7) | Eine Lerneinheit exportieren und in einer anderen Gruppe einlesen | offen |
+| 2G | Lerneinheiten als Datei exportieren und importieren (J7) | Eine Lerneinheit exportieren und in einer anderen Gruppe einlesen | erledigt |
 
 ## 15 Arbeitsregeln für die Umsetzung
 

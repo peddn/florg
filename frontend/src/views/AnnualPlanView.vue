@@ -9,7 +9,9 @@ import BusyButton from '../components/BusyButton.vue'
 import CompetencyList from '../components/CompetencyList.vue'
 import ConfirmDialog from '../components/ConfirmDialog.vue'
 import LearningUnitCopy from '../components/LearningUnitCopy.vue'
+import LearningUnitExport from '../components/LearningUnitExport.vue'
 import LearningUnitForm from '../components/LearningUnitForm.vue'
+import LearningUnitImport from '../components/LearningUnitImport.vue'
 import ModalDialog from '../components/ModalDialog.vue'
 import { countOf, formatDayMonthRange, unitHint, unitKindLabel } from '../format'
 import { useAnnualPlanStore } from '../stores/annualPlan'
@@ -29,8 +31,8 @@ const plan = computed(() => store.plan)
 const loadError = ref(null)
 const busy = ref(false)
 const error = ref(null)
-// The open window, or null: { type, unit } with the types 'edit', 'copy', 'delete'
-// and 'competencies'. `unit` is null while a new one is created.
+// The open window, or null: { type, unit } with the types 'edit', 'copy',
+// 'export', 'import', 'delete' and 'competencies'. `unit` is null while a new one is created.
 const dialog = ref(null)
 // The move that is on its way: { id, direction }, or null.
 const moving = ref(null)
@@ -145,6 +147,21 @@ function isMoving(unit, direction) {
             @click="show('copy')"
           >
             Übernehmen
+          </button>
+          <button
+            type="button"
+            class="rounded-lg border border-slate-300 bg-white px-4 py-2 font-medium hover:bg-slate-100 disabled:opacity-60"
+            :disabled="plan.units.length === 0"
+            @click="show('export')"
+          >
+            Exportieren
+          </button>
+          <button
+            type="button"
+            class="rounded-lg border border-slate-300 bg-white px-4 py-2 font-medium hover:bg-slate-100"
+            @click="show('import')"
+          >
+            Importieren
           </button>
           <button
             type="button"
@@ -320,6 +337,26 @@ function isMoving(unit, direction) {
           @submit="copy"
           @cancel="setOpen(false)"
         />
+      </ModalDialog>
+
+      <ModalDialog
+        :open="dialog?.type === 'export'"
+        title="Lerneinheiten exportieren"
+        description="Die Datei enthält auch die Kompetenzen, aber keine Schülerdaten."
+        keep-open
+        @update:open="setOpen"
+      >
+        <LearningUnitExport @exported="setOpen(false)" @cancel="setOpen(false)" />
+      </ModalDialog>
+
+      <ModalDialog
+        :open="dialog?.type === 'import'"
+        title="Lerneinheiten importieren"
+        description="Die Lerneinheiten stehen danach am Ende des Jahresplans."
+        keep-open
+        @update:open="setOpen"
+      >
+        <LearningUnitImport @imported="setOpen(false)" @cancel="setOpen(false)" />
       </ModalDialog>
 
       <ConfirmDialog

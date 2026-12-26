@@ -138,7 +138,7 @@ async fn ensure_unique(
     Ok(())
 }
 
-fn clean_text(text: &str) -> Result<String, ApiError> {
+pub fn clean_text(text: &str) -> Result<String, ApiError> {
     let text = text.trim();
     if text.is_empty() {
         return Err(ApiError::invalid("Der Text fehlt."));
@@ -200,6 +200,37 @@ pub async fn insert_competency(
     }
     .insert(db)
     .await?)
+}
+
+/// The own competency with this text in the section with this title. Both
+/// are created if missing.
+pub async fn find_or_insert(
+    db: &impl ConnectionTrait,
+    section_title: &str,
+    text: &str,
+) -> Result<competency::Model, ApiError> {
+    let text = clean_text(text)?;
+    let sections = match find_catalog(db).await? {
+        Some(catalog) => sections_of(db, catalog.id).await?,
+        None => Vec::new(),
+    };
+    let section = match sections
+        .into_iter()
+        .find(|section| same_name(&section.title, section_title))
+    {
+        Some(section) => section,
+        None => insert_section(db, section_title).await?,
+    };
+    let found = competency::Entity::find()
+        .filter(competency::Column::SectionId.eq(section.id))
+        .filter(competency::Column::Text.eq(&text))
+        .order_by_asc(competency::Column::Position)
+        .one(db)
+        .await?;
+    match found {
+        Some(competency) => Ok(competency),
+        None => insert_competency(db, section.id, &text).await,
+    }
 }
 
 /// The whole tree. Empty before the first section.

@@ -438,7 +438,14 @@ Zwei Tabellen mit je zwei Fremdschlüsseln. Jedes Paar gibt es höchstens einmal
 - D-J3: florg zeigt bei einer Lerneinheit einen Hinweis in zwei Fällen: Ihre Stunden passen nicht mehr oder nur teilweise ins Schuljahr, oder sie bekommt keinen Block, weil ihr Kontingent ganz innerhalb eines Blocks liegt. Solange die Lerngruppe keine Stunden hat, entfallen die Hinweise.
 - D-J4: Blöcke nach der letzten Lerneinheit sind unverplant. florg kennzeichnet sie, sobald die Lerngruppe Lerneinheiten hat.
 
+### Regeln zum Austausch von Lerneinheiten als Datei
+
+- D-J5: Die Datei ist JSON: `format` ("florg-learning-units"), `format_version` (1), `catalogs` und `learning_units`. Unbekannte Felder sind ein Fehler. Eine Datei ist höchstens 1 MB groß.
+- D-J6: `catalogs` nennt `key`, `title` und `version` jedes Lehrplans, aus dem Kompetenzen kommen, damit florg einen fehlenden benennen kann. Die Kompetenzen des Lehrplans selbst stehen nicht darin.
+- D-J7: Eine Lerneinheit hat `name`, `topic_area` (Name), `kind`, `lesson_quota`, `description`, `competencies` und `own_competencies`. Eine Kompetenz eines Lehrplans steht mit `catalog`, `section`, `position` (K3) und `text`, eine eigene mit `section` (Titel) und `text`.
+- D-J8: Beim Import erkennt florg Themenbereiche und eigene Abschnitte am Namen ohne Rücksicht auf Groß- und Kleinschreibung, eigene Kompetenzen am genauen Text in ihrem Abschnitt. Was fehlt, wird angelegt, ein Themenbereich ohne hinterlegte Kompetenzen. Eine Kompetenz eines Lehrplans wird nur zugeordnet, wenn feste ID und Text übereinstimmen, sonst entfällt sie.
+- D-J9: Vor dem Import zeigt florg eine Vorschau. Verletzt eine Lerneinheit der Datei eine Regel, wird nichts importiert. Die gewählten Lerneinheiten kommen in der Reihenfolge der Datei ans Ende. Gleiche Namen sind erlaubt; florg weist darauf hin.
+
 ### Noch festzulegen
 
-- Vor 2G: das Dateiformat für Lerneinheiten.
 - Vor Stufe 3: ob ein Stundenthema (W2) mitrückt, wenn seine Lerneinheit nachrückt.

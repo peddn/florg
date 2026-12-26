@@ -1,6 +1,8 @@
 import { defineStore } from 'pinia'
 
 import { api } from '../api'
+import { useCatalogsStore } from './catalogs'
+import { useTopicAreasStore } from './masterData'
 
 // The annual plan of one learning group.
 export const useAnnualPlanStore = defineStore('annualPlan', {
@@ -9,6 +11,11 @@ export const useAnnualPlanStore = defineStore('annualPlan', {
     // { lesson_budget, planned_lessons, units }. `null` until loaded.
     plan: null,
   }),
+  getters: {
+    // Names of the learning units in lower case, to point out a second one.
+    presentNames: (state) =>
+      new Set((state.plan?.units ?? []).map((unit) => unit.name.toLowerCase())),
+  },
   actions: {
     async load(groupId) {
       this.groupId = groupId
@@ -27,6 +34,29 @@ export const useAnnualPlanStore = defineStore('annualPlan', {
       return this.change(
         api('POST', `/learning-groups/${this.groupId}/learning-units/copy`, { unit_ids: unitIds }),
       )
+    },
+    // Answers with the content of a file.
+    exportUnits(unitIds) {
+      return api('POST', '/learning-units/export', { unit_ids: unitIds })
+    },
+    // Answers with the content of the file, its errors and, if it was
+    // imported, the new plan. `chosen` are places in the file, from 0. A dry
+    // run creates nothing.
+    async importUnits(json, dryRun, chosen) {
+      const groupId = this.groupId
+      const result = await api('POST', `/learning-groups/${groupId}/learning-units/import`, {
+        json,
+        dry_run: dryRun,
+        chosen,
+      })
+      if (result.ok && result.data.plan) {
+        // Topic areas and own competencies may have been created.
+        await Promise.all([useTopicAreasStore().load(), useCatalogsStore().loadTrees()])
+        if (groupId === this.groupId) {
+          this.plan = result.data.plan
+        }
+      }
+      return result
     },
     update(id, input) {
       return this.change(api('PUT', `/learning-units/${id}`, input))

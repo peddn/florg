@@ -154,6 +154,21 @@ pub async fn insert(
     Ok(area)
 }
 
+/// The topic area with this name, created without competencies if missing.
+pub async fn find_or_insert(
+    db: &impl ConnectionTrait,
+    name: &str,
+) -> Result<topic_area::Model, ApiError> {
+    let found = load_all(db)
+        .await?
+        .into_iter()
+        .find(|area| same_name(&area.name, name));
+    match found {
+        Some(area) => Ok(area),
+        None => insert(db, name, Vec::new()).await,
+    }
+}
+
 async fn show(db: &impl ConnectionTrait, id: i32) -> Result<TopicArea, ApiError> {
     load_list(db)
         .await?

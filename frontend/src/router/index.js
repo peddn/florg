@@ -9,6 +9,7 @@ import ConfirmView from '../views/ConfirmView.vue'
 import LearningGroupsView from '../views/LearningGroupsView.vue'
 import LearningGroupView from '../views/LearningGroupView.vue'
 import LoginView from '../views/LoginView.vue'
+import OwnCompetenciesView from '../views/OwnCompetenciesView.vue'
 import SchoolClassesView from '../views/SchoolClassesView.vue'
 import SchoolYearsView from '../views/SchoolYearsView.vue'
 import SchoolYearView from '../views/SchoolYearView.vue'
@@ -50,6 +51,7 @@ const router = createRouter({
     { path: '/klassen', name: 'schoolClasses', component: SchoolClassesView },
     { path: '/themenbereiche', name: 'topicAreas', component: TopicAreasView },
     { path: '/kataloge', name: 'catalogs', component: CatalogsView },
+    { path: '/kataloge/eigene', name: 'ownCompetencies', component: OwnCompetenciesView },
     { path: '/kataloge/:catalogId(\\d+)', name: 'catalog', component: CatalogView },
     { path: '/konto', name: 'account', component: AccountView },
     { path: '/anmelden', name: 'login', component: LoginView, meta: { public: true } },

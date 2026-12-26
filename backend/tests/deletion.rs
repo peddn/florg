@@ -259,7 +259,7 @@ async fn school_year_is_deleted_with_everything_in_it() {
     assert_eq!(rows!(f, learning_unit), 1);
     // These belong to no school year.
     assert_eq!(rows!(f, topic_area), 4);
-    assert_eq!(rows!(f, catalog), 1);
+    assert_eq!(rows!(f, catalog), 2);
     assert_eq!(rows!(f, subject), 4);
     assert_eq!(rows!(f, school_class), 8);
 }

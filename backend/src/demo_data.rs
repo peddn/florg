@@ -29,6 +29,7 @@ use crate::{
     learning_group::{add_period, insert as insert_group, insert_members, set_period},
     learning_unit::{UnitInput, insert as insert_unit},
     lesson_block::{cancel_block, insert_manual, reconcile, split_block},
+    own_competency::{insert_competency, insert_section},
     school_class::insert as insert_class,
     school_year::insert_with_free_periods,
     student::insert_student,
@@ -56,7 +57,24 @@ const CLASSES: [(&str, usize); 8] = [
     ("9b", 17),
 ];
 
-/// A competency of the starter catalog as section number and position.
+/// Own sections with their competencies (K7). The second one of
+/// "Arbeitshaltung" is not assigned, so it can be deleted.
+const OWN_COMPETENCIES: [(&str, &[&str]); 2] = [
+    (
+        "Arbeitshaltung",
+        &[
+            "räumen ihren Arbeitsplatz selbständig auf.",
+            "beginnen zügig mit der Arbeit.",
+        ],
+    ),
+    (
+        "Umgang mit Material",
+        &["suchen nach Resten, bevor sie neues Material anschneiden."],
+    ),
+];
+
+/// A competency as section number and position. Own sections are numbered
+/// "E1" and "E2".
 type CompetencyRef = (&'static str, i32);
 
 /// Topic areas with the competencies that new learning units start with.
@@ -69,6 +87,7 @@ const TOPIC_AREAS: [(&str, &[CompetencyRef]); 4] = [
             ("1.3.2", 4),
             ("1.5.1", 1),
             ("1.5.2", 1),
+            ("E2", 1),
         ],
     ),
     (
@@ -80,7 +99,8 @@ const TOPIC_AREAS: [(&str, &[CompetencyRef]); 4] = [
 ];
 
 /// Competencies that learning units have besides those of their topic area.
-const EXTRA_COMPETENCIES: [(&str, &[CompetencyRef]); 2] = [
+const EXTRA_COMPETENCIES: [(&str, &[CompetencyRef]); 3] = [
+    ("Sicher arbeiten in der Werkstatt", &[("E1", 1)]),
     ("Schlüsselbrett", &[("1.3.1", 2), ("1.5.1", 3)]),
     ("Taschenlampe", &[("1.5.3", 1), ("5.2", 3)]),
 ];
@@ -487,7 +507,7 @@ fn example_student(index: usize) -> (&'static str, &'static str, FormOfAddress) 
 }
 
 /// The ids of all competencies by section number and position. The example
-/// data has only the starter catalog, so this is unique.
+/// data has one curriculum and the own competencies, so this is unique.
 async fn competency_ids_by_ref(db: &impl ConnectionTrait) -> Result<HashMap<(String, i32), i32>> {
     let numbers: HashMap<i32, String> = section::Entity::find()
         .all(db)
@@ -533,6 +553,12 @@ async fn fill(db: &impl ConnectionTrait, today: NaiveDate) -> Result<String> {
     }
 
     import_valid(db, STARTER_CATALOG).await?;
+    for (title, texts) in OWN_COMPETENCIES {
+        let section = insert_section(db, title).await?;
+        for text in texts {
+            insert_competency(db, section.id, text).await?;
+        }
+    }
 
     // Students of each class in the order they were created.
     let mut students_of: HashMap<&str, Vec<i32>> = HashMap::new();

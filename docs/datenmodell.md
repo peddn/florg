@@ -428,8 +428,8 @@ Drei Tabellen mit je zwei Fremdschlüsseln. Jedes Paar gibt es höchstens einmal
 
 - D-J1: Die Verteilung auf Blöcke wird bei jeder Abfrage berechnet und nicht gespeichert (J6). Eine Lerneinheit zählt deshalb nicht als "Daten" im Sinne von D-B3 und schützt keinen Block vor dem Abgleich.
 - D-J2: Die Stunden aller nicht ausgefallenen Blöcke einer Lerngruppe werden nach Datum und Stunde fortlaufend gezählt, ebenso die Kontingente der Lerneinheiten in ihrer Reihenfolge. Ein Block gehört zu der Lerneinheit, in deren Kontingent seine erste Stunde fällt. So verschieben sich Rundungen nicht von Lerneinheit zu Lerneinheit.
-- D-J3: Bekommt eine Lerneinheit keinen Block, zeigt florg einen Hinweis: Entweder reichen die Stunden des Schuljahres nicht, oder ihr Kontingent liegt ganz innerhalb eines Blocks.
-- D-J4: Blöcke nach der letzten Lerneinheit sind unverplant.
+- D-J3: florg zeigt bei einer Lerneinheit einen Hinweis in zwei Fällen: Ihre Stunden passen nicht mehr oder nur teilweise ins Schuljahr, oder sie bekommt keinen Block, weil ihr Kontingent ganz innerhalb eines Blocks liegt. Solange die Lerngruppe keine Stunden hat, entfallen die Hinweise.
+- D-J4: Blöcke nach der letzten Lerneinheit sind unverplant. florg kennzeichnet sie, sobald die Lerngruppe Lerneinheiten hat.
 
 ### Noch festzulegen
 

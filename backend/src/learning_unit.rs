@@ -9,6 +9,7 @@ use axum::{
     http::StatusCode,
     routing::{get, post, put},
 };
+use chrono::NaiveDate;
 use sea_orm::{
     ActiveModelTrait, ColumnTrait, ConnectionTrait, EntityTrait, IntoActiveModel, QueryFilter,
     QueryOrder, QuerySelect, Set, TransactionTrait,
@@ -18,13 +19,14 @@ use serde::{Deserialize, Serialize};
 use crate::{
     AppState,
     db::now,
+    distribution::{missing_lessons, units_of_blocks},
     entity::{
         learning_unit::{self, Kind},
         topic_area,
     },
     error::ApiError,
     learning_group::find_group,
-    lesson_block::lesson_budgets,
+    lesson_block::active_blocks_of,
     validate::clean_name,
 };
 
@@ -63,6 +65,12 @@ struct Unit {
     kind: Kind,
     lesson_quota: i32,
     description: Option<String>,
+    /// Days of the first and the last block. `None` without a block.
+    first_date: Option<NaiveDate>,
+    last_date: Option<NaiveDate>,
+    block_count: usize,
+    /// Lessons that do not fit into the school year any more (D-J3).
+    missing_lessons: i64,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -119,7 +127,7 @@ impl UnitInput {
 }
 
 /// The learning units of a group in the order of the plan.
-async fn units_of(
+pub async fn units_of(
     db: &impl ConnectionTrait,
     group_id: i32,
 ) -> Result<Vec<learning_unit::Model>, ApiError> {
@@ -155,10 +163,24 @@ async fn load_plan(db: &impl ConnectionTrait, group_id: i32) -> Result<Plan, Api
         .into_iter()
         .map(|area| (area.id, area.name))
         .collect();
-    let units: Vec<Unit> = units_of(db, group_id)
-        .await?
+    let units = units_of(db, group_id).await?;
+    let quotas: Vec<_> = units.iter().map(|unit| unit.lesson_quota).collect();
+    let blocks = active_blocks_of(db, group_id).await?;
+    let durations: Vec<_> = blocks.iter().map(|block| block.duration).collect();
+    let lesson_budget = durations.iter().copied().map(i64::from).sum();
+
+    let mut dates: Vec<Vec<NaiveDate>> = vec![Vec::new(); units.len()];
+    for (block, unit) in blocks.iter().zip(units_of_blocks(&quotas, &durations)) {
+        if let Some(unit) = unit {
+            dates[unit].push(block.date);
+        }
+    }
+
+    let units = units
         .into_iter()
-        .map(|unit| Unit {
+        .zip(dates)
+        .zip(missing_lessons(&quotas, lesson_budget))
+        .map(|((unit, dates), missing_lessons)| Unit {
             id: unit.id,
             name: unit.name,
             topic_area_id: unit.topic_area_id,
@@ -166,15 +188,15 @@ async fn load_plan(db: &impl ConnectionTrait, group_id: i32) -> Result<Plan, Api
             kind: unit.kind,
             lesson_quota: unit.lesson_quota,
             description: unit.description,
+            first_date: dates.first().copied(),
+            last_date: dates.last().copied(),
+            block_count: dates.len(),
+            missing_lessons,
         })
         .collect();
     Ok(Plan {
-        lesson_budget: lesson_budgets(db, vec![group_id])
-            .await?
-            .get(&group_id)
-            .copied()
-            .unwrap_or(0),
-        planned_lessons: units.iter().map(|unit| i64::from(unit.lesson_quota)).sum(),
+        lesson_budget,
+        planned_lessons: quotas.into_iter().map(i64::from).sum(),
         units,
     })
 }

@@ -519,3 +519,92 @@ async fn held_blocks_are_left_alone() {
     let list = fixture.reset("2026-09-14").await;
     assert_eq!(list["blocks"][0]["status"], "held");
 }
+
+/// The learning units as "name first..last blocks missing".
+fn unit_dates(plan: &Value) -> Vec<String> {
+    plan["units"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|unit| {
+            format!(
+                "{} {}..{} {} {}",
+                unit["name"].as_str().unwrap(),
+                unit["first_date"].as_str().unwrap_or("-"),
+                unit["last_date"].as_str().unwrap_or("-"),
+                unit["block_count"],
+                unit["missing_lessons"]
+            )
+        })
+        .collect()
+}
+
+/// The names of the learning units at the blocks.
+fn block_units(list: &Value) -> Vec<&str> {
+    list["blocks"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|block| block["learning_unit"]["name"].as_str().unwrap_or("-"))
+        .collect()
+}
+
+#[tokio::test]
+async fn learning_units_move_with_the_blocks() {
+    let mut f = Fixture::new().await;
+    let area = f
+        .ok("POST", "/api/topic-areas", value!({ "name": "Holz" }))
+        .await["id"]
+        .clone();
+    let plan_uri = format!("/api/learning-groups/{}/learning-units", f.group);
+    for (name, lesson_quota) in [("A", 3), ("B", 2)] {
+        let unit = value!({
+            "name": name, "topic_area_id": area, "kind": "workpiece",
+            "lesson_quota": lesson_quota, "description": null,
+        });
+        f.ok("POST", &plan_uri, unit).await;
+    }
+    let plan = f.ok("GET", &plan_uri, Value::Null).await;
+    assert_eq!(unit_dates(&plan), ["A -..- 0 3", "B -..- 0 2"]);
+
+    // Four blocks of two lessons.
+    f.lessons(&[(1, 1, None), (1, 2, None)]).await;
+    let uri = format!("/api/learning-groups/{}/lesson-blocks", f.group);
+    let extra = value!({ "date": "2026-10-02", "first_period": 1, "duration": 2 });
+    f.ok("POST", &uri, extra).await;
+    let list = f.list().await;
+    assert_eq!(block_units(&list), ["A", "A", "B", "-"]);
+    let plan = f.ok("GET", &plan_uri, Value::Null).await;
+    assert_eq!(plan["lesson_budget"], 8);
+    assert_eq!(
+        unit_dates(&plan),
+        [
+            "A 2026-09-14..2026-09-21 2 0",
+            "B 2026-09-28..2026-09-28 1 0"
+        ]
+    );
+
+    // Cancelling the first block moves everything back.
+    let first = list["blocks"][0]["id"].clone();
+    let uri = format!("/api/lesson-blocks/{first}/cancel");
+    let list = f.ok("POST", &uri, value!({ "reason": null })).await;
+    assert_eq!(block_units(&list), ["-", "A", "A", "B"]);
+    let plan = f.ok("GET", &plan_uri, Value::Null).await;
+    assert_eq!(
+        unit_dates(&plan),
+        [
+            "A 2026-09-21..2026-09-28 2 0",
+            "B 2026-10-02..2026-10-02 1 0"
+        ]
+    );
+
+    // After another one the last unit does not fit completely.
+    let second = list["blocks"][1]["id"].clone();
+    let uri = format!("/api/lesson-blocks/{second}/cancel");
+    f.ok("POST", &uri, value!({ "reason": null })).await;
+    let plan = f.ok("GET", &plan_uri, Value::Null).await;
+    assert_eq!(
+        unit_dates(&plan),
+        ["A 2026-09-28..2026-10-02 2 0", "B -..- 0 1"]
+    );
+}

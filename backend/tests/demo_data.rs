@@ -36,6 +36,7 @@ const EXPECTED: Counts = Counts {
     learning_units: 10,
     lesson_records: 100,
     absences: 33,
+    observations: 690,
 };
 
 async fn get(app: &TestApp, browser: &mut common::Browser, uri: &str) -> Value {

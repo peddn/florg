@@ -1,7 +1,7 @@
 //! One week of all learning groups of a school year (concept W1; data
 //! model D-N1 and D-N2). Computed from blocks, annual plans and records.
 
-use std::collections::HashMap;
+use std::collections::{BTreeSet, HashMap};
 
 use axum::{
     Json, Router,
@@ -26,6 +26,7 @@ use crate::{
     learning_unit::techniques_of,
     lesson_block::cycle_weeks,
     lesson_record::{self, today},
+    observation::rated_students_of,
     school_year::{find_periods, find_year},
     technique::load_all,
 };
@@ -117,6 +118,8 @@ struct Record {
     /// Names of the techniques, sorted.
     techniques: Vec<String>,
     absent_student_ids: Vec<i32>,
+    /// Empty without a rating (D-O1).
+    rated_student_ids: BTreeSet<i32>,
 }
 
 /// The day whose week is shown first: `day` or the next school day after
@@ -194,7 +197,8 @@ async fn load(
         .map(|record| record.id)
         .collect();
     let mut record_techniques = lesson_record::techniques_of(db, record_ids.clone()).await?;
-    let mut absences = lesson_record::absences_of(db, record_ids).await?;
+    let mut absences = lesson_record::absences_of(db, record_ids.clone()).await?;
+    let mut rated_students = rated_students_of(db, record_ids).await?;
     let techniques = load_all(db).await?;
     let names_of = |ids: &[i32]| -> Vec<String> {
         techniques
@@ -232,6 +236,7 @@ async fn load(
                 techniques: names_of(&technique_ids),
                 technique_ids,
                 absent_student_ids: absences.remove(&record.id).unwrap_or_default(),
+                rated_student_ids: rated_students.remove(&record.id).unwrap_or_default(),
             }
         });
         let active = block.status != Status::Cancelled;

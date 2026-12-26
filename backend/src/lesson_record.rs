@@ -29,6 +29,7 @@ use crate::{
     learning_group::members_on,
     learning_unit,
     lesson_block::find_block,
+    observation::{drop_students, is_rated},
     student::StudentRow,
     technique::checked_techniques,
 };
@@ -63,7 +64,7 @@ pub fn today() -> NaiveDate {
     Local::now().date_naive()
 }
 
-async fn find_record(
+pub async fn find_record(
     db: &impl ConnectionTrait,
     block_id: i32,
 ) -> Result<Option<lesson_record::Model>, ApiError> {
@@ -173,7 +174,14 @@ pub async fn save(
 
     let now = now();
     let mut record = match find_record(db, block.id).await? {
-        Some(record) => record.into_active_model(),
+        Some(record) => {
+            if record.learning_unit_id != input.learning_unit_id && is_rated(db, record.id).await? {
+                return Err(ApiError::conflict(
+                    "Der Block ist bewertet. Entferne zuerst die Bewertung, um die Lerneinheit zu ändern.",
+                ));
+            }
+            record.into_active_model()
+        }
         None => lesson_record::ActiveModel {
             lesson_block_id: Set(block.id),
             created_at: Set(now),
@@ -187,6 +195,7 @@ pub async fn save(
     let record_id = record.id.unwrap();
     set_techniques(db, record_id, &technique_ids).await?;
     set_absences(db, record_id, &absent_ids).await?;
+    drop_students(db, record_id, &absent_ids).await?;
 
     if let (Some(unit_id), true) = (input.learning_unit_id, input.finished) {
         finish_unit(db, block, unit_id).await?;
@@ -297,6 +306,11 @@ async fn remove(
     let record = find_record(&transaction, block_id)
         .await?
         .ok_or(ApiError::NOT_FOUND)?;
+    if is_rated(&transaction, record.id).await? {
+        return Err(ApiError::conflict(
+            "Der Block ist bewertet. Entferne zuerst die Bewertung.",
+        ));
+    }
     // Its techniques and absences go with it.
     lesson_record::Entity::delete_by_id(record.id)
         .exec(&transaction)

@@ -21,13 +21,18 @@ const annualPlan = useAnnualPlanStore()
 const allTechniques = useTechniquesStore()
 const week = useWeekStore()
 
+const recorded = props.block.record
+
+// Students with stars in this block. While there are any, the learning
+// unit is fixed and the record stays (concept W8).
+const ratedIds = recorded?.rated_student_ids ?? []
+
 // Learning units of the group. `null` until loaded.
 const units = ref(null)
 // Students who belong to the group on this day.
 const members = ref([])
 const loadError = ref(null)
 
-const recorded = props.block.record
 const form = reactive({
   learning_unit_id: props.block.learning_unit?.id ?? null,
   remark: recorded?.remark ?? '',
@@ -66,6 +71,13 @@ const techniques = computed(() => {
   }
   return allTechniques.list.filter((technique) => ids.has(technique.id))
 })
+
+// Those who lose their stars because they were missing after all (B2).
+const losing = computed(() =>
+  members.value.filter(
+    ({ id }) => ratedIds.includes(id) && form.absent_student_ids.includes(id),
+  ),
+)
 
 function unitLabel(unit) {
   const planned = !recorded && unit.id === props.block.learning_unit?.id
@@ -123,17 +135,26 @@ function submit() {
           </span>
         </label>
       </div>
+      <p v-if="losing.length" class="mt-2 text-sm text-amber-900" data-testid="losing-stars">
+        Beim Speichern entfallen die Sterne in diesem Block für
+        {{ losing.map(fullName).join(', ') }}.
+      </p>
     </fieldset>
 
     <label class="block text-sm font-medium text-slate-700">
       Lerneinheit
       <select
         v-model="form.learning_unit_id"
-        class="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-base"
+        :disabled="ratedIds.length > 0"
+        class="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-base disabled:bg-slate-100 disabled:text-slate-600"
       >
         <option v-for="unit in units" :key="unit.id" :value="unit.id">{{ unitLabel(unit) }}</option>
         <option :value="null">Ohne Lerneinheit</option>
       </select>
+      <span v-if="ratedIds.length" class="mt-1 block font-normal text-slate-600">
+        Der Block ist bewertet. Um die Lerneinheit zu ändern oder den Nachweis zu entfernen,
+        entferne zuerst die Bewertung.
+      </span>
     </label>
 
     <fieldset v-if="techniques.length">
@@ -187,7 +208,7 @@ function submit() {
       <p v-if="error" class="mb-2 text-sm text-red-700" role="alert">{{ error }}</p>
       <div class="flex flex-wrap justify-end gap-2">
         <button
-          v-if="recorded"
+          v-if="recorded && ratedIds.length === 0"
           type="button"
           class="mr-auto rounded-lg px-4 py-2 font-medium text-red-700 hover:bg-red-50"
           @click="emit('remove')"

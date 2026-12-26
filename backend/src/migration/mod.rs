@@ -20,6 +20,7 @@ mod m20261226_000011_create_competency_links;
 mod m20261226_000012_create_technique_tables;
 mod m20261226_000013_create_lesson_record_tables;
 mod m20261226_000014_create_absence;
+mod m20261226_000015_create_observation;
 
 pub struct Migrator;
 
@@ -41,6 +42,7 @@ impl MigratorTrait for Migrator {
             Box::new(m20261226_000012_create_technique_tables::Migration),
             Box::new(m20261226_000013_create_lesson_record_tables::Migration),
             Box::new(m20261226_000014_create_absence::Migration),
+            Box::new(m20261226_000015_create_observation::Migration),
         ]
     }
 }

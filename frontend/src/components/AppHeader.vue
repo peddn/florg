@@ -26,7 +26,7 @@ const generalLinks = [
 // Second row: pages of the active school year. Their routes carry its id
 // as `yearId`.
 const yearLinks = [
-  { name: 'week', label: 'Woche', below: [] },
+  { name: 'week', label: 'Woche', below: ['rating'] },
   { name: 'students', label: 'Schüler', below: [] },
   { name: 'learningGroups', label: 'Lerngruppen', below: ['learningGroup', 'annualPlan'] },
   { name: 'timetable', label: 'Stundenplan', below: [] },

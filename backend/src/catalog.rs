@@ -110,24 +110,24 @@ pub struct CatalogTree {
     source: String,
     section_count: usize,
     competency_count: usize,
-    sections: Vec<SectionNode>,
+    pub sections: Vec<SectionNode>,
 }
 
 #[derive(Serialize)]
 pub struct SectionNode {
     /// `None` in the preview of an import.
     id: Option<i32>,
-    number: String,
+    pub number: String,
     title: String,
-    sections: Vec<SectionNode>,
-    competencies: Vec<CompetencyNode>,
+    pub sections: Vec<SectionNode>,
+    pub competencies: Vec<CompetencyNode>,
 }
 
 #[derive(Serialize)]
-struct CompetencyNode {
+pub struct CompetencyNode {
     /// `None` in the preview of an import.
-    id: Option<i32>,
-    text: String,
+    pub id: Option<i32>,
+    pub text: String,
 }
 
 #[derive(Deserialize)]
@@ -472,7 +472,7 @@ pub async fn load_tree(
 
 /// All catalogs with their trees, by title, then version. The own
 /// competencies come last.
-async fn load_trees(
+pub async fn load_trees(
     db: &impl ConnectionTrait,
     with_own: bool,
 ) -> Result<Vec<CatalogTree>, ApiError> {

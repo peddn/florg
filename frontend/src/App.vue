@@ -13,9 +13,9 @@ const showHeader = computed(() => route.name && !route.meta.public)
 
 <template>
   <!-- The bottom padding keeps content clear of the fixed status bar. -->
-  <div class="min-h-dvh bg-slate-50 pb-8 text-slate-900">
-    <AppHeader v-if="showHeader" />
+  <div class="min-h-dvh bg-slate-50 pb-8 text-slate-900 print:min-h-0 print:bg-white print:pb-0">
+    <AppHeader v-if="showHeader" class="print:hidden" />
     <RouterView />
-    <StatusBar />
+    <StatusBar class="print:hidden" />
   </div>
 </template>

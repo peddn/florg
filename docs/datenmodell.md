@@ -504,3 +504,5 @@ Je Nachweis und Schüler gibt es höchstens eine Fehlzeit. Sie hängt am Nachwei
 - D-N9: Geplante Stunden (J5) sind die Kontingente aller Lerneinheiten und dazu die Stunden, die für eine Lerneinheit über ihr Kontingent hinaus gehalten wurden (D-N6).
 - D-N10: Eine Fehlzeit gibt es nur für Schüler, die am Tag des Blocks Mitglied der Lerngruppe sind. Lägen Fehlzeiten nach einer Änderung außerhalb der Mitgliedschaften, weist florg die Änderung ab und nennt die Tage. Dasselbe gilt für das Entfernen einer Mitgliedschaft.
 - D-N11: Wird ein Schüler rückwirkend Mitglied, gilt er in schon vorhandenen Nachweisen als anwesend.
+- D-N12: Die Nachweisliste (W7) wird bei jeder Abfrage berechnet und nicht gespeichert. Ein Zeitraum über das Schuljahr hinaus wird darauf gekürzt. Ein Block von heute steht erst darin, wenn er einen Nachweis hat oder ausgefallen ist.
+- D-N13: Die Stunden einer Lerneinheit in der Liste sind die Dauern aller Blöcke im Zeitraum, deren Nachweis sie nennt.

@@ -208,7 +208,7 @@ const canReset = computed(() => {
   return (lessonBlocks.list ?? []).some(
     (block) =>
       block.date === date &&
-      block.status !== 'held' &&
+      !block.held &&
       (block.status === 'cancelled' || block.origin !== 'generated'),
   )
 })
@@ -217,6 +217,13 @@ const canReset = computed(() => {
 const cancelledLessons = computed(() =>
   (lessonBlocks.list ?? [])
     .filter((block) => block.status === 'cancelled')
+    .reduce((sum, block) => sum + block.duration, 0),
+)
+
+// Lessons held without a learning unit. They do not count either (D-N7).
+const otherLessons = computed(() =>
+  (lessonBlocks.list ?? [])
+    .filter((block) => block.held && !block.learning_unit)
     .reduce((sum, block) => sum + block.duration, 0),
 )
 
@@ -377,7 +384,8 @@ function periodText(member) {
       <template v-else>
         <p class="mt-1 text-slate-600" data-testid="lesson-budget">
           <span class="font-semibold text-slate-900">{{ lessonBlocks.budget }} Stunden</span>
-          verfügbar<template v-if="cancelledLessons > 0">, {{ cancelledLessons }} ausgefallen</template>
+          verfügbar<template v-if="cancelledLessons > 0">, {{ cancelledLessons }} ausgefallen</template
+          ><template v-if="otherLessons > 0">, {{ otherLessons }} ohne Lerneinheit gehalten</template>
         </p>
         <LessonBlockList class="mt-3" :blocks="lessonBlocks.list" @choose="showBlock" />
       </template>
@@ -550,6 +558,7 @@ function periodText(member) {
         <LessonBlockEditor
           v-if="dialog?.type === 'block'"
           :block="dialog.block"
+          :year-id="route.params.yearId"
           :can-reset="canReset"
           :busy="busy"
           :error="error"

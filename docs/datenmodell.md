@@ -160,7 +160,7 @@ Ferien, Feiertage und andere unterrichtsfreie Tage. Ein einzelner Tag hat gleich
 
 Eine unterrichtsfreie Zeit liegt vollständig im Schuljahr, und ihr erster Tag liegt nicht nach dem letzten. Unterrichtsfreie Zeiten dürfen sich überschneiden, etwa ein Feiertag in den Ferien.
 
-Ein Schuljahr wird immer vollständig gelöscht, mit allem, was daran hängt (D9): unterrichtsfreie Zeiten, Lerngruppen mit Mitgliedschaften, Lerneinheiten und Blöcken, Stundenpläne mit Einträgen und Schuljahreseinträge. Schüler ohne weiteren Schuljahreseintrag werden mitgelöscht.
+Ein Schuljahr wird immer vollständig gelöscht, mit allem, was daran hängt (D9): unterrichtsfreie Zeiten, Lerngruppen mit Mitgliedschaften, Lerneinheiten, Blöcken und Nachweisen, Stundenpläne mit Einträgen und Schuljahreseinträge. Schüler ohne weiteren Schuljahreseintrag werden mitgelöscht.
 
 ### subject
 
@@ -285,7 +285,7 @@ Je Stundenplan, Wochentag, Stunde und Woche im Wechsel gibt es höchstens einen 
 | `date` | Datum | ja | Unterrichtstag |
 | `first_period` | Ganzzahl | ja | Erste Stunde des Blocks |
 | `duration` | Ganzzahl | ja | Dauer in Unterrichtsstunden, mindestens 1 |
-| `status` | Text | ja | `planned`, `held` oder `cancelled` |
+| `status` | Text | ja | `planned` oder `cancelled`. Ob der Block gehalten ist, sagt sein Nachweis (D-N3) |
 | `cancel_reason` | Text | nein | Grund bei Ausfall |
 | `origin` | Text | ja | `generated` (aus dem Stundenplan), `split` (von Hand geteilt) oder `manual` (von Hand angelegt) |
 
@@ -321,15 +321,15 @@ Je Lerngruppe, Datum und erster Stunde gibt es höchstens einen Block.
 - D-B1a: Eine Schulwoche ist eine Kalenderwoche von Montag bis Freitag mit mindestens einem Schultag, auch wenn es nur einer oder zwei sind. Wochen, die ganz in unterrichtsfreie Zeiten fallen, sind keine Schulwochen.
 - D-B1b: Bei einem Stundenplan mit A/B-Wechsel zählen nur Schulwochen. Die Schulwoche des Ankerdatums ist eine A-Woche, die nächste Schulwoche eine B-Woche, dann wieder A. Ferien unterbrechen die Zählung, verschieben sie aber nicht: Nach den Ferien folgt die Woche, die vorher nicht dran war.
 - D-B2: Aufeinanderfolgende Stunden derselben Lerngruppe am selben Tag ergeben einen Block mit entsprechender Dauer (Z4).
-- D-B3: Ändern sich Stundenplan, unterrichtsfreie Zeiten oder der erste oder letzte Schultag, gleicht florg die Blöcke im ganzen Schuljahr ab, auch rückwirkend. Geändert oder gelöscht werden nur unberührte Blöcke: Status `planned`, Ursprung `generated` und ohne Daten. Passt ein unberührter Block weiterhin, bleibt er mit seiner `id` bestehen. Er passt, wenn Lerngruppe, Tag und erste Stunde gleich sind; seine Dauer wird angepasst.
+- D-B3: Ändern sich Stundenplan, unterrichtsfreie Zeiten oder der erste oder letzte Schultag, gleicht florg die Blöcke im ganzen Schuljahr ab, auch rückwirkend. Geändert oder gelöscht werden nur unberührte Blöcke: Status `planned`, Ursprung `generated` und ohne Nachweis. Passt ein unberührter Block weiterhin, bleibt er mit seiner `id` bestehen. Er passt, wenn Lerngruppe, Tag und erste Stunde gleich sind; seine Dauer wird angepasst.
 - D-B3a: Blöcke, die nach D-B4 bestehen bleiben, belegen ihre Stunden. Für diese Stunden erzeugt florg bei derselben Lerngruppe am selben Tag nichts neu. Die übrigen Stunden werden nach D-B2 zu Blöcken zusammengefasst.
 - D-B3b: Einen Sonderfall für den ersten Stundenplan gibt es nicht: Wird er mitten im Jahr angelegt, entstehen auch die vergangenen Blöcke ab `valid_from`. Für einen Planwechsel wird ein neuer Stundenplan angelegt, statt den laufenden zu ändern. Sonst ändern sich auch vergangene Blöcke ohne Nachweis.
-- D-B4: Blöcke mit Status `held` oder `cancelled`, Blöcke mit Ursprung `split` oder `manual` und Blöcke, an denen Daten hängen, werden beim Abgleich nie geändert oder gelöscht. florg zeigt einen Hinweis in drei Fällen: Ein geteilter Block passt nicht mehr zum Stundenplan, ein nicht ausgefallener Block liegt an einem unterrichtsfreien Tag, oder zwei nicht ausgefallene Blöcke verschiedener Lerngruppen liegen in derselben Stunde. Die Hinweise stehen am Block, ihre Zahl in der Liste der Lerngruppen.
+- D-B4: Blöcke mit Status `cancelled`, Blöcke mit Ursprung `split` oder `manual` und Blöcke mit Nachweis werden beim Abgleich nie geändert oder gelöscht. florg zeigt einen Hinweis in drei Fällen: Ein geteilter Block passt nicht mehr zum Stundenplan, ein nicht ausgefallener Block liegt an einem unterrichtsfreien Tag, oder zwei nicht ausgefallene Blöcke verschiedener Lerngruppen liegen in derselben Stunde. Die Hinweise stehen am Block, ihre Zahl in der Liste der Lerngruppen.
 - D-B4a: Eine Änderung am ersten oder letzten Schultag wird abgelehnt, wenn danach ein Block nach D-B4 außerhalb des Schuljahres läge.
 - D-B5: Teilen eines Blocks (Z5) verkürzt den bestehenden Block und legt für den Rest einen neuen an. Beide erhalten den Ursprung `split`. Die Teile eines von Hand angelegten Blocks behalten `manual`. Teilen lassen sich nur Blöcke mit Status `planned`.
 - D-B5a: Blöcke lassen sich von Hand teilen, als Ausfall markieren und anlegen, aber nicht löschen oder verschieben (Z5a). Ein gelöschter oder verschobener Block käme beim nächsten Abgleich zurück. Von Hand angelegt wird ein Block nur in Stunden, in denen kein nicht ausgefallener Block liegt, auch nicht der einer anderen Lerngruppe. Liegt dort ein ausgefallener Block derselben Lerngruppe, wird stattdessen dessen Ausfall zurückgenommen. Das ist nur möglich, wenn in seinen Stunden inzwischen kein anderer Block liegt; danach gleicht florg die Blöcke ab (D-B3).
-- D-B5b: "Tag zurücksetzen" (Z5c) löscht für eine Lerngruppe an einem Tag alle Blöcke, die nicht `held` sind und keine Daten haben, und erzeugt den Tag nach D-B1 bis D-B3a neu. Das ist die einzige Ausnahme von D-B5a.
-- D-B6: Das Stundenbudget einer Lerngruppe ist die Summe von `duration` über alle Blöcke, deren Status nicht `cancelled` ist (Z7). Es wird berechnet und nicht gespeichert.
+- D-B5b: "Tag zurücksetzen" (Z5c) löscht für eine Lerngruppe an einem Tag alle Blöcke, die keinen Nachweis haben, und erzeugt den Tag nach D-B1 bis D-B3a neu. Das ist die einzige Ausnahme von D-B5a.
+- D-B6: Das Stundenbudget einer Lerngruppe ist die Summe von `duration` über alle Blöcke, deren Status nicht `cancelled` ist (Z7), ohne Blöcke mit einem Nachweis ohne Lerneinheit (D-N7). Es wird berechnet und nicht gespeichert.
 
 ## Bewusst weggelassen in Stufe 1
 
@@ -413,7 +413,7 @@ Ein Themenbereich gehört zu keinem Schuljahr. Er lässt sich nicht löschen, so
 | `id` | Ganzzahl | ja | Primärschlüssel |
 | `name` | Text | ja | z. B. "Sägen", eindeutig ohne Rücksicht auf Groß- und Kleinschreibung |
 
-- D-J10: Eine Arbeitstechnik gehört zu keinem Schuljahr. Sie lässt sich nur löschen, solange kein Themenbereich und keine Lerneinheit sie nutzt. Ein neuer Name gilt überall, wo sie zugeordnet ist.
+- D-J10: Eine Arbeitstechnik gehört zu keinem Schuljahr. Sie lässt sich nur löschen, solange kein Themenbereich, keine Lerneinheit und kein Nachweis sie nutzt. Ein neuer Name gilt überall, wo sie zugeordnet ist.
 
 ### learning_unit
 
@@ -462,7 +462,7 @@ Vier Tabellen mit je zwei Fremdschlüsseln. Jedes Paar gibt es höchstens einmal
 
 ## Teil 4: Stufe 3 im Detail
 
-Die Tabellen entstehen mit 3B und 3C (`docs/konzept.md`, Abschnitt 14).
+Die Tabelle `absence` entsteht mit 3C (`docs/konzept.md`, Abschnitt 14).
 
 ### lesson_record
 
@@ -475,7 +475,7 @@ Der Nachweis eines gehaltenen Blocks (W3 bis W6).
 | `learning_unit_id` | Fremdschlüssel | nein | Gehaltene Lerneinheit derselben Lerngruppe. Leer bedeutet: "Ohne Lerneinheit" |
 | `remark` | Text | nein | Bemerkung |
 
-Datum, Gruppe und Dauer stehen am Block. Die Arbeitstechniken, die dran waren, stehen in `lesson_record_technique` mit je einem Fremdschlüssel auf `lesson_record` und `technique`. Jedes Paar gibt es höchstens einmal.
+Datum, Gruppe und Dauer stehen am Block. Die Arbeitstechniken, die dran waren, stehen in `lesson_record_technique` mit je einem Fremdschlüssel auf `lesson_record` und `technique`. Jedes Paar gibt es höchstens einmal. Ein Nachweis ohne Lerneinheit hat keine Arbeitstechniken.
 
 ### absence
 
@@ -496,9 +496,10 @@ Je Block und Schüler gibt es höchstens eine Fehlzeit. Fehlzeiten gibt es nur z
 
 ### Regeln zum Unterrichtsnachweis
 
-- D-N3: Gehalten ist ein Block, wenn er einen Nachweis hat. Der Wert `held` von `lesson_block.status` wird nirgends gesetzt und entfällt mit 3B, damit derselbe Sachverhalt nicht doppelt gespeichert ist. Was in Teil 2 für `held` gilt, gilt dann für Blöcke mit Nachweis.
-- D-N4: Einen Nachweis bekommen nur Blöcke, die nicht ausgefallen sind und nicht in der Zukunft liegen.
+- D-N3: Gehalten ist ein Block, wenn er einen Nachweis hat. Am Block selbst steht es nicht, damit derselbe Sachverhalt nicht doppelt gespeichert ist.
+- D-N4: Einen Nachweis bekommen nur Blöcke, die nicht ausgefallen sind und nicht in der Zukunft liegen. Es gilt das Datum des Servers.
 - D-N5: Verteilt wird der Reihe nach über alle nicht ausgefallenen Blöcke (ergänzt D-J2). Ein Block ohne Nachweis, auch ein vergangener, gehört zur ersten Lerneinheit, von der noch Stunden übrig sind, und verbraucht deren Stunden. Ein Block mit Nachweis verbraucht Stunden der Lerneinheit im Nachweis, auch wenn sie später im Plan steht.
 - D-N6: Hat die Lerneinheit weniger Stunden übrig, als der Block dauert, verbraucht der Rest die folgenden Lerneinheiten. So ändert "wie geplant gehalten" nie die Verteilung. Hat sie gar keine Stunden mehr übrig, verbraucht ein Block mit Nachweis nichts: Die Lerneinheit dauert länger, und alles Weitere rückt nach hinten.
 - D-N7: Ein Nachweis ohne Lerneinheit verbraucht nichts. Seine Stunden zählen nicht zum Stundenbudget (ergänzt D-B6).
-- D-N8: "Lerneinheit ist fertig" setzt `lesson_quota` so, dass nach diesem Block keine Stunden der Lerneinheit mehr übrig sind.
+- D-N8: "Lerneinheit ist fertig" setzt `lesson_quota` so, dass nach diesem Block keine Stunden der Lerneinheit mehr übrig sind. Es wird dabei nie erhöht.
+- D-N9: Geplante Stunden (J5) sind die Kontingente aller Lerneinheiten und dazu die Stunden, die für eine Lerneinheit über ihr Kontingent hinaus gehalten wurden (D-N6).

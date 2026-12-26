@@ -34,6 +34,7 @@ const details = computed(() => {
     countOf(counts.learning_units, 'Lerneinheit', 'Lerneinheiten'),
     countOf(counts.timetables, 'Stundenplan', 'Stundenpläne'),
     countOf(counts.lesson_blocks, 'Unterrichtsblock', 'Unterrichtsblöcke'),
+    countOf(counts.lesson_records, 'Nachweis', 'Nachweise'),
     countOf(counts.free_periods, 'unterrichtsfreie Zeit', 'unterrichtsfreie Zeiten'),
   ]
 })

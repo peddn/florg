@@ -8,6 +8,7 @@ import BusyButton from './BusyButton.vue'
 
 const props = defineProps({
   block: { type: Object, required: true },
+  yearId: { type: [String, Number], required: true },
   // Whether the day differs from the timetable.
   canReset: { type: Boolean, default: false },
   busy: { type: Boolean, default: false },
@@ -48,10 +49,19 @@ const fieldClass =
     >
       {{ hintText(hint) }}
     </p>
-    <p v-if="block.status === 'held'" class="text-slate-700">Der Block ist gehalten.</p>
+    <p v-if="block.held" class="text-slate-700">
+      Zu diesem Block gibt es einen Nachweis. Teilen oder als Ausfall markieren lässt er sich erst,
+      wenn du den Nachweis in der
+      <RouterLink
+        :to="{ name: 'week', params: { yearId, date: block.date }, hash: `#block-${block.id}` }"
+        class="text-teal-800 underline"
+        >Wochenansicht</RouterLink
+      >
+      entfernst.
+    </p>
 
     <form
-      v-if="block.status !== 'held'"
+      v-if="!block.held"
       class="flex flex-wrap items-end gap-2"
       @submit.prevent="start('cancel-block', reason)"
     >
@@ -75,7 +85,7 @@ const fieldClass =
     </form>
 
     <form
-      v-if="block.status === 'planned' && block.duration > 1"
+      v-if="block.status === 'planned' && !block.held && block.duration > 1"
       class="flex flex-wrap items-end gap-2"
       @submit.prevent="start('split', firstDuration)"
     >

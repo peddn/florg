@@ -23,7 +23,7 @@ use serde::{Deserialize, Serialize};
 use crate::{
     AppState,
     entity::{
-        enrollment, group_membership, learning_group, learning_unit, lesson_block,
+        enrollment, group_membership, learning_group, learning_unit, lesson_block, lesson_record,
         school_free_period, school_year, student, timetable, timetable_entry,
     },
     error::ApiError,
@@ -59,6 +59,7 @@ struct YearExtent {
     learning_units: u64,
     timetables: u64,
     lesson_blocks: u64,
+    lesson_records: u64,
     free_periods: u64,
 }
 
@@ -66,6 +67,16 @@ struct YearExtent {
 struct YearConfirmation {
     /// Name of the school year as typed by the user (P8).
     name: String,
+}
+
+async fn block_ids_of(db: &impl ConnectionTrait, group_ids: &[i32]) -> Result<Vec<i32>, ApiError> {
+    Ok(lesson_block::Entity::find()
+        .filter(lesson_block::Column::LearningGroupId.is_in(group_ids.iter().copied()))
+        .all(db)
+        .await?
+        .into_iter()
+        .map(|block| block.id)
+        .collect())
 }
 
 async fn ensure_student_exists(db: &impl ConnectionTrait, id: i32) -> Result<(), ApiError> {
@@ -140,6 +151,12 @@ async fn delete_year(db: &impl ConnectionTrait, year_id: i32) -> Result<(), ApiE
         .map(|timetable| timetable.id)
         .collect();
 
+    // Techniques of a record go with it.
+    let block_ids = block_ids_of(db, &group_ids).await?;
+    lesson_record::Entity::delete_many()
+        .filter(lesson_record::Column::LessonBlockId.is_in(block_ids))
+        .exec(db)
+        .await?;
     learning_unit::Entity::delete_many()
         .filter(learning_unit::Column::LearningGroupId.is_in(group_ids.iter().copied()))
         .exec(db)
@@ -232,6 +249,7 @@ async fn year_extent(
     find_year(db, id).await?;
     let group_ids = group_ids_of(db, id).await?;
     let (only_here, elsewhere) = students_of(db, id).await?;
+    let block_ids = block_ids_of(db, &group_ids).await?;
     Ok(Json(YearExtent {
         students_deleted: only_here.len(),
         students_kept: elsewhere.len(),
@@ -244,8 +262,9 @@ async fn year_extent(
             .filter(timetable::Column::SchoolYearId.eq(id))
             .count(db)
             .await?,
-        lesson_blocks: lesson_block::Entity::find()
-            .filter(lesson_block::Column::LearningGroupId.is_in(group_ids))
+        lesson_blocks: block_ids.len() as u64,
+        lesson_records: lesson_record::Entity::find()
+            .filter(lesson_record::Column::LessonBlockId.is_in(block_ids))
             .count(db)
             .await?,
         free_periods: school_free_period::Entity::find()

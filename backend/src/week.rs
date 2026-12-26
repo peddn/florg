@@ -1,7 +1,7 @@
 //! One week of all learning groups of a school year (concept W1; data
-//! model D-N1 and D-N2). Computed from blocks and annual plans.
+//! model D-N1 and D-N2). Computed from blocks, annual plans and records.
 
-use std::collections::{BTreeSet, HashMap};
+use std::collections::HashMap;
 
 use axum::{
     Json, Router,
@@ -16,6 +16,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::{
     AppState, calendar,
+    distribution::plans_of,
     entity::{
         learning_group, learning_unit,
         lesson_block::{self, Status},
@@ -23,7 +24,8 @@ use crate::{
     },
     error::ApiError,
     learning_unit::techniques_of,
-    lesson_block::{block_units, cycle_weeks},
+    lesson_block::cycle_weeks,
+    lesson_record::{self, today},
     school_year::{find_periods, find_year},
     technique::load_all,
 };
@@ -52,6 +54,20 @@ struct Week {
     cycle_week: Option<i32>,
     /// Monday to Friday.
     days: Vec<Day>,
+    /// Past blocks of the school year without a record (W3b).
+    open_records: OpenRecords,
+}
+
+#[derive(Serialize)]
+struct OpenRecords {
+    count: usize,
+    oldest: Option<OpenBlock>,
+}
+
+#[derive(Serialize)]
+struct OpenBlock {
+    id: i32,
+    date: NaiveDate,
 }
 
 #[derive(Serialize)]
@@ -72,11 +88,17 @@ struct Block {
     duration: i32,
     status: Status,
     cancel_reason: Option<String>,
-    /// `None` for cancelled blocks and after the last unit (D-J2).
+    /// The recorded unit, else the planned one (D-N5). `None` for cancelled
+    /// blocks, without a learning unit and after the last one.
     learning_unit: Option<Unit>,
     /// The group has an annual plan, but no unit is left for this block
     /// (D-J4).
     unplanned: bool,
+    record: Option<Record>,
+    /// Whether the block can have a record (D-N4).
+    recordable: bool,
+    /// Whether it lies in the past without one (W3b).
+    open: bool,
 }
 
 #[derive(Serialize)]
@@ -84,6 +106,14 @@ struct Unit {
     id: i32,
     name: String,
     description: Option<String>,
+    /// Names of the techniques, sorted.
+    techniques: Vec<String>,
+}
+
+#[derive(Serialize)]
+struct Record {
+    remark: Option<String>,
+    technique_ids: Vec<i32>,
     /// Names of the techniques, sorted.
     techniques: Vec<String>,
 }
@@ -103,6 +133,7 @@ async fn load(
     db: &impl ConnectionTrait,
     year: &school_year::Model,
     query: &WeekQuery,
+    today: NaiveDate,
 ) -> Result<Week, ApiError> {
     let periods = find_periods(db, year.id).await?;
     let mut day = query.day;
@@ -135,24 +166,35 @@ async fn load(
         .all(db)
         .await?;
 
-    // The learning units of these blocks, and which groups have a plan.
-    let mut units: HashMap<i32, learning_unit::Model> = HashMap::new();
-    let mut planned_groups = BTreeSet::new();
-    let group_ids: BTreeSet<_> = blocks.iter().map(|block| block.learning_group_id).collect();
-    for group_id in group_ids {
-        let of_group = block_units(db, group_id).await?;
-        // With a plan, at least the first block has a learning unit.
-        if !of_group.is_empty() {
-            planned_groups.insert(group_id);
-        }
-        units.extend(of_group);
-    }
-    units.retain(|id, _| blocks.iter().any(|block| block.id == *id));
-    let shown: Vec<_> = units.values().cloned().collect();
-    let technique_ids = techniques_of(db, &shown).await?;
+    let plans = plans_of(db, groups.keys().copied().collect()).await?;
+    let mut open: Vec<_> = plans
+        .values()
+        .flat_map(|plan| {
+            plan.blocks
+                .iter()
+                .filter(|block| block.date < today && !plan.records.contains_key(&block.id))
+        })
+        .collect();
+    open.sort_by_key(|block| (block.date, block.first_period, block.id));
+
+    // The learning units and records of the blocks of this week.
+    let shown = |block: &lesson_block::Model| dates.contains(&block.date);
+    let units: HashMap<i32, learning_unit::Model> = plans
+        .values()
+        .flat_map(|plan| plan.blocks_with_units())
+        .filter(|(block, _)| shown(block))
+        .filter_map(|(block, unit)| Some((block.id, unit?.clone())))
+        .collect();
+    let unit_list: Vec<_> = units.values().cloned().collect();
+    let unit_techniques = techniques_of(db, &unit_list).await?;
+    let record_ids = blocks
+        .iter()
+        .filter_map(|block| plans[&block.learning_group_id].records.get(&block.id))
+        .map(|record| record.id)
+        .collect();
+    let mut record_techniques = lesson_record::techniques_of(db, record_ids).await?;
     let techniques = load_all(db).await?;
-    let technique_names = |unit_id: i32| -> Vec<String> {
-        let ids = technique_ids.get(&unit_id).map_or(&[][..], Vec::as_slice);
+    let names_of = |ids: &[i32]| -> Vec<String> {
         techniques
             .iter()
             .filter(|technique| ids.contains(&technique.id))
@@ -174,17 +216,31 @@ async fn load(
         })
         .collect();
     for block in blocks {
-        let learning_unit = units.remove(&block.id).map(|unit| Unit {
-            techniques: technique_names(unit.id),
+        let plan = &plans[&block.learning_group_id];
+        let learning_unit = units.get(&block.id).map(|unit| Unit {
             id: unit.id,
-            name: unit.name,
-            description: unit.description,
+            name: unit.name.clone(),
+            description: unit.description.clone(),
+            techniques: names_of(unit_techniques.get(&unit.id).map_or(&[], Vec::as_slice)),
         });
+        let record = plan.records.get(&block.id).map(|record| {
+            let technique_ids = record_techniques.remove(&record.id).unwrap_or_default();
+            Record {
+                remark: record.remark.clone(),
+                techniques: names_of(&technique_ids),
+                technique_ids,
+            }
+        });
+        let active = block.status != Status::Cancelled;
         let day = (block.date - monday).num_days() as usize;
         days[day].blocks.push(Block {
-            unplanned: learning_unit.is_none()
-                && block.status != Status::Cancelled
-                && planned_groups.contains(&block.learning_group_id),
+            unplanned: active
+                && record.is_none()
+                && learning_unit.is_none()
+                && !plan.units.is_empty(),
+            recordable: active && block.date <= today,
+            open: active && record.is_none() && block.date < today,
+            record,
             id: block.id,
             learning_group_id: block.learning_group_id,
             learning_group_name: groups[&block.learning_group_id].clone(),
@@ -208,6 +264,13 @@ async fn load(
             .flatten()
             .next(),
         days,
+        open_records: OpenRecords {
+            count: open.len(),
+            oldest: open.first().map(|block| OpenBlock {
+                id: block.id,
+                date: block.date,
+            }),
+        },
     })
 }
 
@@ -218,7 +281,7 @@ async fn show(
 ) -> Result<Json<Week>, ApiError> {
     let transaction = state.db.begin().await?;
     let year = find_year(&transaction, id).await?;
-    Ok(Json(load(&transaction, &year, &query).await?))
+    Ok(Json(load(&transaction, &year, &query, today()).await?))
 }
 
 #[cfg(test)]

@@ -19,13 +19,13 @@ use serde::{Deserialize, Serialize};
 use crate::{
     AppState,
     db::now,
+    distribution::{GroupPlan, plans_of},
     entity::{
         group_membership, learning_group, learning_unit, lesson_block, school_year,
         student::FormOfAddress, subject, timetable_entry,
     },
     error::ApiError,
-    learning_unit::planned_lessons,
-    lesson_block::{hint_counts, lesson_budgets},
+    lesson_block::hint_counts,
     school_class::sort_key,
     student::{StudentRow, load_rows as load_students},
     validate::{clean_name, same_name},
@@ -487,8 +487,7 @@ async fn list(
     // A student with several periods in a group counts once.
     let mut members: HashMap<i32, HashSet<i32>> = HashMap::new();
     let group_ids: Vec<_> = groups.iter().map(|group| group.id).collect();
-    let budgets = lesson_budgets(&state.db, group_ids.clone()).await?;
-    let planned = planned_lessons(&state.db, group_ids.clone()).await?;
+    let plans = plans_of(&state.db, group_ids.clone()).await?;
     for membership in memberships_of(&state.db, group_ids).await? {
         members
             .entry(membership.learning_group_id)
@@ -507,8 +506,8 @@ async fn list(
                 subject_name: subject.name.clone(),
                 subject_short_name: subject.short_name.clone(),
                 member_count: members.get(&group.id).map_or(0, HashSet::len),
-                lesson_budget: budgets.get(&group.id).copied().unwrap_or(0),
-                planned_lessons: planned.get(&group.id).copied().unwrap_or(0),
+                lesson_budget: plans.get(&group.id).map_or(0, GroupPlan::lesson_budget),
+                planned_lessons: plans.get(&group.id).map_or(0, GroupPlan::planned_lessons),
                 hint_count: hints.get(&group.id).copied().unwrap_or(0),
             })
         })

@@ -1,11 +1,14 @@
 <script setup>
-// All lesson blocks of one week (concept W1). Days stand side by side on
+// All lesson blocks of one week and their records (concept W1, W3). Days stand side by side on
 // wide screens and below each other on a phone.
 import { computed, nextTick, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 
+import ConfirmDialog from '../components/ConfirmDialog.vue'
+import LessonRecordForm from '../components/LessonRecordForm.vue'
+import ModalDialog from '../components/ModalDialog.vue'
 import WeekBlock from '../components/WeekBlock.vue'
-import { formatShortDate, today } from '../format'
+import { countOf, formatDate, formatShortDate, periodRange, today } from '../format'
 import { useLearningGroupsStore } from '../stores/learningGroups'
 import { useWeekStore } from '../stores/week'
 import { groupColor, WEEKDAYS } from '../timetable'
@@ -18,6 +21,16 @@ const loadError = ref(null)
 const dayElements = ref([])
 
 const week = computed(() => store.week)
+
+// The open window, or null: { type, block } with the types 'record' and
+// 'remove'.
+const dialog = ref(null)
+const busy = ref(false)
+const error = ref(null)
+// Blocks that are being confirmed with a single tap, and what went wrong,
+// both by block id.
+const holding = ref(new Set())
+const holdErrors = ref({})
 
 watch(
   () => route.params.yearId,
@@ -41,13 +54,30 @@ watch(
       return
     }
     loadError.value = result.message
-    if (result.ok && !date) {
+    holdErrors.value = {}
+    if (result.ok) {
       await nextTick()
-      showToday()
+      if (route.hash) {
+        showTarget()
+      } else if (!date) {
+        showToday()
+      }
     }
   },
   { immediate: true },
 )
+// Another block of the week that is already shown.
+watch(
+  () => route.hash,
+  () => nextTick(showTarget),
+)
+
+// Shows the block the address points to, e.g. the oldest open one.
+function showTarget() {
+  if (route.hash) {
+    document.getElementById(route.hash.slice(1))?.scrollIntoView({ block: 'center' })
+  }
+}
 
 // With the days below each other, today may be far down.
 function showToday() {
@@ -67,6 +97,60 @@ function colorOf(block) {
 
 function weekLink(date) {
   return { name: 'week', params: { yearId: route.params.yearId, date } }
+}
+
+// Confirms a block exactly as it is shown.
+async function hold(block) {
+  holding.value.add(block.id)
+  delete holdErrors.value[block.id]
+  const result = await store.saveRecord(block.id, {
+    learning_unit_id: block.learning_unit?.id ?? null,
+    remark: null,
+    technique_ids: [],
+    finished: false,
+  })
+  holding.value.delete(block.id)
+  if (!result.ok) {
+    holdErrors.value[block.id] = result.message
+  }
+}
+
+function show(type, block) {
+  error.value = null
+  dialog.value = { type, block }
+}
+
+function setOpen(open) {
+  if (!open) {
+    dialog.value = null
+  }
+}
+
+// Runs a change and closes the window if it worked.
+async function run(request) {
+  busy.value = true
+  error.value = null
+  const result = await request
+  busy.value = false
+  if (result.ok) {
+    dialog.value = null
+  } else {
+    error.value = result.message
+  }
+}
+
+function save(input) {
+  return run(store.saveRecord(dialog.value.block.id, input))
+}
+
+function remove() {
+  return run(store.removeRecord(dialog.value.block.id))
+}
+
+// "7a Technik, Mo., 21.09.2026, 1.–2. Stunde"
+function blockText(block) {
+  const day = week.value.days.find((entry) => entry.blocks.some((other) => other.id === block.id))
+  return `${block.learning_group_name}, ${formatDate(day.date)}, ${periodRange(block)}`
 }
 
 function emptyText(day) {
@@ -125,6 +209,19 @@ const stepClass =
         </nav>
       </div>
 
+      <RouterLink
+        v-if="week.open_records.count > 0"
+        :to="{
+          ...weekLink(week.open_records.oldest.date),
+          hash: `#block-${week.open_records.oldest.id}`,
+        }"
+        class="mt-3 inline-block rounded-lg bg-amber-100 px-3 py-2 text-sm font-medium text-amber-900 hover:bg-amber-200"
+        data-testid="open-records"
+      >
+        {{ countOf(week.open_records.count, 'offener Nachweis', 'offene Nachweise') }}
+        <span class="underline">Zum ältesten</span>
+      </RouterLink>
+
       <div class="mt-4 grid grid-cols-1 items-start gap-3 lg:grid-cols-5">
         <section
           v-for="(day, index) in week.days"
@@ -163,9 +260,46 @@ const stepClass =
             :block="block"
             :year-id="route.params.yearId"
             :color="colorOf(block)"
+            :highlighted="route.hash === `#block-${block.id}`"
+            :busy="holding.has(block.id)"
+            :error="holdErrors[block.id]"
+            @hold="hold(block)"
+            @edit="show('record', block)"
           />
         </section>
       </div>
+
+      <!-- A stray click must not throw away the remark. -->
+      <ModalDialog
+        :open="dialog?.type === 'record'"
+        title="Nachweis"
+        :description="dialog && blockText(dialog.block)"
+        keep-open
+        @update:open="setOpen"
+      >
+        <LessonRecordForm
+          v-if="dialog?.type === 'record'"
+          :block="dialog.block"
+          :busy="busy"
+          :error="error"
+          @submit="save"
+          @cancel="setOpen(false)"
+          @remove="show('remove', dialog.block)"
+        />
+      </ModalDialog>
+
+      <ConfirmDialog
+        :open="dialog?.type === 'remove'"
+        title="Nachweis entfernen?"
+        :message="
+          dialog ? `${blockText(dialog.block)}: Der Nachweis wird mit seiner Bemerkung gelöscht.` : ''
+        "
+        confirm-label="Entfernen"
+        :busy="busy"
+        :error="error"
+        @confirm="remove"
+        @update:open="setOpen"
+      />
     </template>
   </main>
 </template>

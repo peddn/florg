@@ -18,6 +18,16 @@ export const useAnnualPlanStore = defineStore('annualPlan', {
     create(input) {
       return this.change(api('POST', `/learning-groups/${this.groupId}/learning-units`, input))
     },
+    // The plan of any learning group, without opening it.
+    planOf(groupId) {
+      return api('GET', `/learning-groups/${groupId}/learning-units`)
+    },
+    // Copies learning units of another group to the end of the plan.
+    copy(unitIds) {
+      return this.change(
+        api('POST', `/learning-groups/${this.groupId}/learning-units/copy`, { unit_ids: unitIds }),
+      )
+    },
     update(id, input) {
       return this.change(api('PUT', `/learning-units/${id}`, input))
     },

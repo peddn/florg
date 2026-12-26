@@ -100,6 +100,7 @@ async fn plan_endpoints_need_a_session() {
         ("DELETE", "/api/topic-areas/1"),
         ("GET", "/api/learning-groups/1/learning-units"),
         ("POST", "/api/learning-groups/1/learning-units"),
+        ("POST", "/api/learning-groups/1/learning-units/copy"),
         ("PUT", "/api/learning-units/1"),
         ("DELETE", "/api/learning-units/1"),
         ("POST", "/api/learning-units/1/move"),
@@ -293,4 +294,65 @@ async fn competencies_are_assigned_and_protect_their_catalog() {
     f.send("DELETE", &unit_uri, Value::Null, ok).await;
     f.send("DELETE", &catalog, Value::Null, StatusCode::NO_CONTENT)
         .await;
+}
+
+#[tokio::test]
+async fn units_are_copied_to_another_group() {
+    let mut f = Fixture::new().await;
+    let ok = StatusCode::OK;
+    let created = StatusCode::CREATED;
+    let body = value!({ "json": florg::catalog::STARTER_CATALOG, "dry_run": false });
+    let imported = f.send("POST", "/api/catalogs/import", body, ok).await;
+    let mut ids = Vec::new();
+    competency_ids(&imported["catalog"]["sections"], &mut ids);
+
+    let mut unit = f.unit("A", 10);
+    unit["description"] = value!("Bohren");
+    unit["competency_ids"] = value!([ids[0]]);
+    let source_uri = f.plan_uri();
+    let plan = f.send("POST", &source_uri, unit, created).await;
+    let a = plan["units"][0]["id"].clone();
+    let b = f.add("B", 5).await;
+    let c = f.add("C", 1).await;
+    f.shift(&c, "up").await;
+
+    let uri = format!("/api/school-years/{}/learning-groups", f.year);
+    let groups = f.send("GET", &uri, Value::Null, ok).await;
+    let body = value!({ "name": "7b Technik", "subject_id": groups[0]["subject_id"] });
+    let target = f.send("POST", &uri, body, created).await["id"].clone();
+    let source = std::mem::replace(&mut f.group, target);
+    f.add("Schon da", 3).await;
+
+    // The copies follow the order of the plan, not that of the request.
+    let uri = format!("{}/copy", f.plan_uri());
+    let body = value!({ "unit_ids": [b, c, a] });
+    let plan = f.send("POST", &uri, body, created).await;
+    assert_eq!(names(&plan), ["Schon da", "A", "C", "B"]);
+    assert_eq!(plan["planned_lessons"], 19);
+    let copy = &plan["units"][1];
+    assert_ne!(copy["id"], a);
+    assert_eq!(copy["lesson_quota"], 10);
+    assert_eq!(copy["kind"], "workpiece");
+    assert_eq!(copy["topic_area_id"], f.wood);
+    assert_eq!(copy["description"], "Bohren");
+    assert_eq!(copy["competency_ids"], value!([ids[0]]));
+
+    // Changing the copy leaves the original alone.
+    let copy_uri = format!("/api/learning-units/{}", copy["id"]);
+    let changed = f.unit("A neu", 2);
+    f.send("PUT", &copy_uri, changed, ok).await;
+    f.group = source;
+    let plan = f.send("GET", &source_uri, Value::Null, ok).await;
+    assert_eq!(names(&plan), ["A", "C", "B"]);
+    assert_eq!(plan["units"][0]["competency_ids"], value!([ids[0]]));
+
+    // With an unknown unit nothing is copied.
+    let invalid = StatusCode::UNPROCESSABLE_ENTITY;
+    for wrong in [value!([a, 9999]), value!([])] {
+        f.send("POST", &uri, value!({ "unit_ids": wrong }), invalid)
+            .await;
+    }
+    let missing = "/api/learning-groups/9999/learning-units/copy";
+    let body = value!({ "unit_ids": [a] });
+    f.send("POST", missing, body, StatusCode::NOT_FOUND).await;
 }

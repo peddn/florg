@@ -89,7 +89,7 @@ Alle drei stammen aus der PDF-Sammlung von lehrplanplus.bayern.de (Abruf 23.11.2
 - K5: Eine eigene Kompetenzauswahl je Lerngruppe gibt es nicht. Beim Zuordnen stehen immer alle Kompetenzen aller Kataloge zur Wahl. Eine Stichwortsuche grenzt die Liste ein; sie durchsucht den Text der Kompetenz sowie Nummern und Überschriften ihrer Abschnitte.
 - K6: Entwicklungsbezogene Kompetenzen (Motorik und Wahrnehmung, Denken und Lernstrategien, Kommunikation und Sprache, Emotionen und soziales Handeln) bewertet die Klassleitung. Sie sind nicht Teil des Startkatalogs und werden nicht bewertet.
 - K7: Eigene Kompetenzen legt der Lehrer in eigenen Abschnitten an. Sie stehen getrennt von den Lehrplänen unter "Eigene Kompetenzen" und lassen sich überall wie andere Kompetenzen zuordnen. Ein geänderter Text gilt überall, wo die Kompetenz zugeordnet ist. In Abschnitte eines Lehrplans lassen sich keine eigenen Kompetenzen einfügen, damit der amtliche Wortlaut erkennbar bleibt.
-- K8: Kataloge werden als Datei importiert und stehen nicht fest im Code. Vor dem Import zeigt florg eine Vorschau. Ein importierter Katalog ist unveränderlich; eine neue Fassung ist ein neuer Katalog. Löschen lässt er sich, solange nichts seine Kompetenzen nutzt.
+- K8: Kataloge werden als Datei importiert. florg liefert amtliche Lehrpläne mit, damit alle Lehrer dieselbe Fassung mit denselben IDs (K3) nutzen. Der Lehrer wählt aus, welche davon er importiert; von selbst legt florg keinen an. Eigene Katalogdateien lassen sich ebenso importieren. Vor dem Import zeigt florg eine Vorschau. Ein importierter Katalog ist unveränderlich; eine neue Fassung ist ein neuer Katalog. Löschen lässt er sich, solange nichts seine Kompetenzen nutzt.
 - K9 (später): Inhalte aus dem Mittelschul-Lehrplan wie Bohren oder Massivholz werden nicht als eigene Liste geführt. Dafür hat die Lerneinheit ein freies Beschreibungsfeld. Bewertet werden nur Kompetenzen.
 - K10: Eine Lerneinheit kann Kompetenzen aus mehreren Katalogen mischen.
 - K11 (später): Kompetenzen können als verwandt verknüpft werden, damit eine Beobachtung nicht mehrfach erfasst werden muss.
@@ -114,7 +114,7 @@ Alle drei stammen aus der PDF-Sammlung von lehrplanplus.bayern.de (Abruf 23.11.2
 | | 5.3 Über Arbeitsprozesse und Ergebnisse reflektieren | 2 |
 | | 5.4 Eignung für Berufsfelder und individuelle berufliche Perspektiven einschätzen | 3 |
 
-Der Startkatalog liegt als Importdatei in `backend/data/catalogs/`.
+Der Startkatalog liegt als Importdatei in `backend/data/catalogs/` und ist der erste mitgelieferte Lehrplan (K8).
 
 Nicht im Startkatalog: 1.1 und alle weiteren entwicklungsbezogenen Abschnitte, 1.4 Ernährung und Soziales, Lernbereich 2 (Berufsfelderkundung, ab Jahrgangsstufe 8), Lernbereich 3 (Projekt) und Lernbereich 4 (Berufswahlentscheidung).
 
@@ -361,6 +361,7 @@ Stufe 1 wäre als ein einziger Pull Request zu groß zum Testen. Sie wird deshal
 | 2D | Kompetenzen bei Themenbereichen hinterlegen und Lerneinheiten zuordnen, mit Stichwortsuche (K5, K10, J4) | Eine neue Lerneinheit übernimmt die Kompetenzen ihres Themenbereichs | erledigt |
 | 2E | Lerneinheiten aus einer anderen Lerngruppe übernehmen (J7) | Den Plan der 7a in die 7b kopieren | erledigt |
 | 2F | Eigene Abschnitte und Kompetenzen (K7) | Eine eigene Kompetenz anlegen und zuordnen | erledigt |
+| 2F1 | Mitgelieferte Lehrpläne beim Import zur Auswahl anbieten (K8) | Den Lehrplan Technik ohne Datei importieren | erledigt |
 | 2G | Lerneinheiten als Datei exportieren und importieren (J7) | Eine Lerneinheit exportieren und in einer anderen Gruppe einlesen | offen |
 
 ## 15 Arbeitsregeln für die Umsetzung

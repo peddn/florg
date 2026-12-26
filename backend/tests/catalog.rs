@@ -56,6 +56,7 @@ async fn catalog_endpoints_need_a_session() {
         ("GET", "/api/catalogs/1"),
         ("DELETE", "/api/catalogs/1"),
         ("GET", "/api/catalogs/trees"),
+        ("GET", "/api/catalogs/included"),
     ] {
         let response = app.send(&mut browser, method, uri, None).await;
         assert_eq!(
@@ -131,6 +132,30 @@ async fn starter_catalog_is_previewed_imported_and_deleted() {
     );
     let response = session.request("DELETE", &uri, None).await;
     assert_eq!(response.status(), StatusCode::NOT_FOUND);
+}
+
+#[tokio::test]
+async fn included_curricula_are_offered_until_imported() {
+    let mut session = Session::new().await;
+    let included = session.get("/api/catalogs/included").await;
+    assert_eq!(included.as_array().unwrap().len(), 1);
+    assert_eq!(included[0]["imported"], false);
+
+    // What is offered is imported like a file.
+    let file = included[0]["json"].as_str().unwrap().to_owned();
+    let result = session.import(&file, false).await;
+    assert_eq!(result["imported"], true);
+    assert_eq!(result["catalog"]["title"], included[0]["title"]);
+    let included = session.get("/api/catalogs/included").await;
+    assert_eq!(included[0]["imported"], true);
+
+    // After a deletion it is offered again.
+    let list = session.get("/api/catalogs").await;
+    let uri = format!("/api/catalogs/{}", list[0]["id"]);
+    let response = session.request("DELETE", &uri, None).await;
+    assert_eq!(response.status(), StatusCode::NO_CONTENT);
+    let included = session.get("/api/catalogs/included").await;
+    assert_eq!(included[0]["imported"], false);
 }
 
 #[tokio::test]

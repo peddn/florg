@@ -43,7 +43,6 @@ erDiagram
     section ||--o{ competency : buendelt
     learning_group ||--o{ learning_unit : plant
     topic_area ||--o{ learning_unit : gliedert
-    learning_group }o--o{ competency : waehlt_aus
     topic_area }o--o{ competency : schlaegt_vor
     learning_unit }o--o{ competency : zielt_auf
 
@@ -85,7 +84,7 @@ erDiagram
 ### Andockpunkte, die Stufe 1 schon berücksichtigt
 
 - `lesson_block` ist der Anker für Nachweis, Anwesenheit und Beobachtung (Regeln B1, W3). Deshalb bekommt jeder Block eine stabile `id` und wird nie einzeln gelöscht, sobald Daten an ihm hängen (Regel D-B4 unten). Er verschwindet dann nur mit seinem ganzen Schuljahr (D9).
-- `learning_group` trägt später die Kompetenzauswahl (K5), die Lerneinheiten und die Leistungsnachweise.
+- `learning_group` trägt später die Lerneinheiten und die Leistungsnachweise.
 - `student` ist unabhängig vom Schuljahr, damit Beobachtungen über Jahre weiterlaufen (Z9, B10). Die Zugehörigkeit zu Klasse und Lerngruppe ist je Schuljahr eigens gespeichert.
 - Welche Lerneinheit an einem Block dran ist, wird berechnet und nicht am Block gespeichert (J6, D-J1). `lesson_block` bekommt dafür kein Feld.
 
@@ -331,7 +330,7 @@ Je Lerngruppe, Datum und erster Stunde gibt es höchstens einen Block.
 
 ## Bewusst weggelassen in Stufe 1
 
-- **Klasse je Schuljahr als eigenes Objekt und Jahrgangsstufe.** Die Klasse ist eine Bezeichnung (Z8a). Welche Kompetenzen gelten, hängt an der Lerngruppe (K5). Braucht eine Klasse später Angaben je Schuljahr, kommt eine Tabelle mit Schuljahr und Klasse dazu, ohne bestehende Daten zu ändern.
+- **Klasse je Schuljahr als eigenes Objekt und Jahrgangsstufe.** Die Klasse ist eine Bezeichnung (Z8a). Welche Kompetenzen vorkommen, hängt an den Lerneinheiten (J4). Braucht eine Klasse später Angaben je Schuljahr, kommt eine Tabelle mit Schuljahr und Klasse dazu, ohne bestehende Daten zu ändern.
 - **Geschlecht.** Gespeichert wird die Anrede (Z8b).
 - **Schule als eigenes Objekt.** Eine Instanz bildet eine Schule ab. Wer an mehreren Schulen unterrichtet, betreibt mehrere Instanzen.
 - **Gerätebezeichnung an der Sitzung.** "Überall abmelden" genügt.
@@ -386,7 +385,7 @@ Die feste ID einer Kompetenz (K3) besteht aus `catalog.key`, `section.number` un
 - D-K3: Ein Fehler ist: ein leerer oder zu langer Text, eine doppelte Abschnittsnummer, ein Abschnitt ohne Unterabschnitte und Kompetenzen, oder ein Katalog, dessen `key` es schon gibt.
 - D-K4: Eine Datei ist höchstens 1 MB groß.
 - D-K5: Ein importierter Katalog lässt sich nicht ändern, auch nicht durch einen zweiten Import (K8).
-- D-K6: Ein Katalog lässt sich nur löschen, solange keine seiner Kompetenzen in einer Auswahl, einem Themenbereich oder einer Lerneinheit steht.
+- D-K6: Ein Katalog lässt sich nur löschen, solange keine seiner Kompetenzen in einem Themenbereich oder einer Lerneinheit steht.
 
 ### topic_area
 
@@ -416,11 +415,10 @@ Mit ihrem Schuljahr werden auch die Lerneinheiten gelöscht (D9).
 
 ### Zuordnungen von Kompetenzen
 
-Drei Tabellen mit je zwei Fremdschlüsseln. Jedes Paar gibt es höchstens einmal.
+Zwei Tabellen mit je zwei Fremdschlüsseln. Jedes Paar gibt es höchstens einmal. Eine Zuordnung wird mit ihrem Themenbereich oder ihrer Lerneinheit gelöscht.
 
 | Tabelle | Verbindet Kompetenz mit | Bedeutung |
 | --- | --- | --- |
-| `competency_selection` | `learning_group` | Kompetenzauswahl der Lerngruppe (K5) |
 | `topic_area_competency` | `topic_area` | Vorauswahl für neue Lerneinheiten (J4) |
 | `learning_unit_competency` | `learning_unit` | Kompetenzen der Lerneinheit (J4) |
 

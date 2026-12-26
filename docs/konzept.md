@@ -38,7 +38,6 @@ Die Module bauen aufeinander auf: Zeitgerüst → Jahresplanung → Wochenplanun
 | Katalog | `catalog` | Ein Lehrplan in einer bestimmten Version, als Baum aus Abschnitten und Kompetenzen |
 | Kompetenz | `competency` | Eine Kompetenzerwartung aus einem Katalog oder eine selbst angelegte |
 | Abschnitt | `section` | Knoten im Katalog, der Kompetenzen bündelt (z. B. "1.5.2 Arbeiten"). Zugleich Satzgruppe fürs Zeugnis |
-| Kompetenzauswahl | `competency_selection` | Die Kompetenzen, die eine Lerngruppe im Schuljahr anstrebt |
 | Themenbereich | `topic_area` | Eigene Gliederung des Jahres, z. B. nach Material. Gilt für alle Lerngruppen und Schuljahre |
 | Lerneinheit | `learning_unit` | Werkstück, Kurs oder Themenschwerpunkt einer Lerngruppe, gehört zu einem Themenbereich |
 | Stundenkontingent | `lesson_quota` | Geplante Unterrichtsstunden einer Lerneinheit |
@@ -84,10 +83,10 @@ Alle drei stammen aus der PDF-Sammlung von lehrplanplus.bayern.de (Abruf 23.11.2
 ### 3.2 Regeln
 
 - K1: Ein Katalog ist ein Baum beliebiger Tiefe. Die Lehrpläne sind mal zwei-, mal dreistufig gegliedert.
-- K2: Jeder Katalog nennt seine Fassung mit ihrer Gültigkeit und seine Quelle. florg zeigt beides an und prüft es nicht. Eine Lerngruppe ist an keinen Katalog gebunden: Welche Kompetenzen gelten, bestimmt allein ihre Auswahl (K5).
+- K2: Jeder Katalog nennt seine Fassung mit ihrer Gültigkeit und seine Quelle. florg zeigt beides an und prüft es nicht. Eine Lerngruppe ist an keinen Katalog gebunden: Welche Kompetenzen vorkommen, bestimmen allein ihre Lerneinheiten (J4).
 - K3: Jede Kompetenz hat eine feste ID aus Katalog, Abschnitt und Position. Der Text ist kein Schlüssel, weil derselbe Wortlaut mehrfach vorkommt (z. B. "dokumentieren den Arbeitsprozess" in 1.4.3 und 1.5.3).
 - K4: Kompetenzen sind nicht an eine Jahrgangsstufe gebunden. Der Lehrplan beschreibt das Ergebnis eines dreijährigen Lernprozesses.
-- K5: Je Lerngruppe und damit je Schuljahr wählt der Lehrer aus, welche Kompetenzen angestrebt werden, auch aus mehreren Katalogen. Abgewählte Kompetenzen erscheinen nirgends. Abwählen lässt sich eine Kompetenz erst, wenn keine Lerneinheit der Gruppe sie mehr nutzt.
+- K5: Eine eigene Kompetenzauswahl je Lerngruppe gibt es nicht. Beim Zuordnen stehen immer alle Kompetenzen aller Kataloge zur Wahl. Eine Stichwortsuche grenzt die Liste ein; sie durchsucht den Text der Kompetenz sowie Nummern und Überschriften ihrer Abschnitte.
 - K6: Entwicklungsbezogene Kompetenzen (Motorik und Wahrnehmung, Denken und Lernstrategien, Kommunikation und Sprache, Emotionen und soziales Handeln) bewertet die Klassleitung. Sie sind nicht Teil des Startkatalogs und werden nicht bewertet.
 - K7: Eigene Kompetenzen und eigene Abschnitte können angelegt werden.
 - K8: Kataloge werden als Datei importiert und stehen nicht fest im Code. Vor dem Import zeigt florg eine Vorschau. Ein importierter Katalog ist unveränderlich; eine neue Fassung ist ein neuer Katalog. Löschen lässt er sich, solange nichts seine Kompetenzen nutzt.
@@ -150,11 +149,11 @@ Nicht im Startkatalog: 1.1 und alle weiteren entwicklungsbezogenen Abschnitte, 1
 - J1: Der Jahresplan einer Lerngruppe besteht aus Lerneinheiten in fester Reihenfolge. Jede gehört zu einem Themenbereich.
 - J2: Themenbereiche sind die eigene Ordnung des Lehrers, z. B. nach Material (Holz, Metall, Kunststoff, Elektro). Sie müssen nicht der Lehrplangliederung folgen. Es gibt eine gemeinsame Liste für alle Lerngruppen und Schuljahre, gepflegt wie Fächer und Klassen.
 - J3: Eine Lerneinheit hat eine Art (Werkstück, Kurs oder Themenschwerpunkt), ein Stundenkontingent und eine freie Beschreibung. Die drei Arten sind fest.
-- J4: Kompetenzen werden der Lerneinheit zugeordnet. Beim Themenbereich lassen sich Kompetenzen hinterlegen, die bei neuen Lerneinheiten vorausgewählt sind und dort einzeln abgewählt oder ergänzt werden. Es gilt allein die Liste der Lerneinheit. Spätere Änderungen am Themenbereich wirken nur auf neue Lerneinheiten.
+- J4: Kompetenzen werden der Lerneinheit zugeordnet. Beim Themenbereich lassen sich Kompetenzen hinterlegen, die bei neuen Lerneinheiten vorausgewählt sind und dort einzeln abgewählt oder um beliebige andere ergänzt werden. Es gilt allein die Liste der Lerneinheit. Spätere Änderungen am Themenbereich wirken nur auf neue Lerneinheiten.
 - J5: florg zeigt je Gruppe geplante gegen verfügbare Stunden. Sind zu viele Stunden verplant, weist florg darauf hin, sperrt aber nichts.
 - J6: florg verteilt die Lerneinheiten der Reihe nach auf die nicht ausgefallenen Blöcke der Gruppe. Die Verteilung wird immer berechnet und nie gespeichert. Fällt ein Block aus oder ändert sich der Stundenplan, rücken alle folgenden Lerneinheiten von selbst nach. Feste Termine für Lerneinheiten gibt es nicht. Die Regeln stehen in `docs/datenmodell.md` (D-J1 bis D-J4).
 - J7: Lerneinheiten lassen sich mit ihren Kompetenzen aus einer anderen Lerngruppe übernehmen, auch aus einem anderen Schuljahr, und als Datei exportieren und importieren. Die Datei hält sie auch über das Löschen eines Schuljahres hinaus. Eine eigene Vorlagenverwaltung gibt es nicht. Stückliste und Kriterienraster kommen mit Stufe 6 und 7 dazu.
-- J8: florg zeigt, welche ausgewählten Kompetenzen im Jahr noch keiner Lerneinheit zugeordnet sind.
+- J8: Kompetenzen werden nicht abgearbeitet. florg unterscheidet deshalb nicht zwischen offenen und erledigten Kompetenzen.
 
 ## 6 Modul Wochenplanung und Unterrichtsnachweis
 
@@ -359,7 +358,7 @@ Stufe 1 wäre als ein einziger Pull Request zu groß zum Testen. Sie wird deshal
 | 2A | Kataloge: Import mit Vorschau, Ansicht als Baum, Löschen, Startkatalog | 60 Kompetenzen in 13 Abschnitten sind sichtbar | erledigt |
 | 2B | Themenbereiche und Lerneinheiten mit Stundenkontingent und Reihenfolge (J1 bis J3, J5) | Jahresplan anlegen, geplante gegen verfügbare Stunden sehen | erledigt |
 | 2C | Lerneinheiten auf Blöcke verteilen (J6) | Termine stehen im Jahresplan und an den Blöcken, ein Ausfall verschiebt sie | erledigt |
-| 2D | Kompetenzen je Lerngruppe auswählen, bei Themenbereichen hinterlegen, Lerneinheiten zuordnen (K5, K10, J4, J8) | Offene Kompetenzen werden angezeigt | offen |
+| 2D | Kompetenzen bei Themenbereichen hinterlegen und Lerneinheiten zuordnen, mit Stichwortsuche (K5, K10, J4) | Eine neue Lerneinheit übernimmt die Kompetenzen ihres Themenbereichs | erledigt |
 | 2E | Lerneinheiten aus einer anderen Lerngruppe übernehmen (J7) | Den Plan der 7a in die 7b kopieren | offen |
 | 2F | Eigene Abschnitte und Kompetenzen (K7) | Eine eigene Kompetenz anlegen und zuordnen | offen |
 | 2G | Lerneinheiten als Datei exportieren und importieren (J7) | Eine Lerneinheit exportieren und in einer anderen Gruppe einlesen | offen |

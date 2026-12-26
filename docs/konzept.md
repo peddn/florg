@@ -61,8 +61,9 @@ Die Module bauen aufeinander auf: Zeitgerüst → Jahresplanung → Wochenplanun
 | Schuljahreseintrag | `enrollment` | Ein Schüler in einem Schuljahr, optional mit Klasse |
 | Stundenbudget | `lesson_budget` | Verfügbare Unterrichtsstunden einer Lerngruppe im Schuljahr |
 | Stundenplaneintrag | `timetable_entry` | Eine Stunde im Wochenraster eines Stundenplans |
-| Unterrichtsnachweis | `lesson_record` | Dokumentation eines gehaltenen Unterrichtsblocks |
-| Fehlzeit | `absence` | Abwesenheit eines Schülers in einem Unterrichtsblock |
+| Wochenansicht | `week` | Alle Unterrichtsblöcke einer Woche mit ihren Lerneinheiten |
+| Unterrichtsnachweis | `lesson_record` | Dokumentation eines gehaltenen Unterrichtsblocks. Bestätigt durch den Lehrer, nie von selbst angelegt |
+| Fehlzeit | `absence` | Abwesenheit eines Schülers in einem Unterrichtsblock, ohne Grund |
 | Zeugnistext | `report_text` | Fertiger Fließtext je Schüler, Fach und Zeugnisart |
 | Nachweis-Typ | `assessment_type` | Frei anlegbare Art von Leistungsnachweis |
 | Notenschlüssel | `grading_scale` | Umrechnung von Punkten in Noten |
@@ -159,18 +160,25 @@ Nicht im Startkatalog: 1.1 und alle weiteren entwicklungsbezogenen Abschnitte, 1
 
 ## 6 Modul Wochenplanung und Unterrichtsnachweis
 
-- W1: Die Wochenansicht entsteht aus Stundenplan und Jahresplanung. Sie zeigt je Block Gruppe, Lerneinheit, deren Beschreibung und Arbeitstechniken.
+- W1: Die Wochenansicht entsteht aus Stundenplan und Jahresplanung. Sie zeigt alle Lerngruppen und je Block Gruppe, Lerneinheit, deren Beschreibung und Arbeitstechniken. Ausfälle und unterrichtsfreie Tage sind sichtbar. Geblättert wird wochenweise.
+- W1a: Die Wochenansicht ist die Startseite. Sie öffnet das laufende Schuljahr, in den Sommerferien das nächste, und darin die Woche des heutigen oder nächsten Schultags. In den Ferien erscheint also gleich die erste Woche danach.
 - W2: Eigene Stundenthemen und Planungsnotizen je Block gibt es nicht. Was geplant ist, sagt die Lerneinheit.
-- W3: Der Unterrichtsnachweis ist aus der Planung vorausgefüllt. Im Normalfall genügt ein Tipp auf "wie geplant gehalten".
-- W4: Abweichungen werden im Nachweis editiert: andere Lerneinheit, Ausfall, Vertretung.
-- W5: Verschiebt sich ein Block oder fällt er aus, rücken die folgenden Lerneinheiten von selbst nach (J6). Ab Stufe 3 bleiben gehaltene Blöcke bei der Lerneinheit, die ihr Nachweis nennt.
+- W3: Der Unterrichtsnachweis ist aus der Planung vorausgefüllt. Im Normalfall genügt ein Tipp auf "wie geplant gehalten". Er bestätigt auch, dass niemand gefehlt hat; das steht so am Knopf.
+- W3a: Nachweise gibt es nur für heute und vergangene Tage. Nachtragen, Ändern und Entfernen geht jederzeit, ohne Frist und ohne Sperre.
+- W3b: florg trägt nie selbst einen Nachweis ein. Vergangene Blöcke ohne Nachweis bleiben sichtbar offen: Die Wochenansicht markiert sie und zeigt ihre Gesamtzahl, ein Klick darauf führt zum ältesten. Für die Planung gelten sie als wie geplant gehalten. Einen Knopf, der alle offenen auf einmal bestätigt, gibt es nicht.
+- W4: Abweichungen werden im Nachweis eingetragen: eine andere Lerneinheit oder "Ohne Lerneinheit". Ohne Lerneinheit gilt der Block als gehalten, und die Bemerkung sagt, was war. Seine Stunden stehen der Jahresplanung nicht mehr zur Verfügung.
+- W4a: Eine Angabe "Vertretung" gibt es nicht. Arbeitet ein Kollege an der Lerneinheit weiter, ist es ein normaler Nachweis, bei Bedarf mit Bemerkung. Macht er etwas anderes, passt "Ohne Lerneinheit". Eigene Vertretungen in fremden Klassen gehören nicht in florg. Ein Ausfall (Z6) heißt, dass der Unterricht nicht stattfand.
+- W5: Verschiebt sich ein Block oder fällt er aus, rücken die folgenden Lerneinheiten von selbst nach (J6). Gehaltene Stunden zählen für die Lerneinheit, die im Nachweis steht. Was von jeder Lerneinheit übrig ist, verteilt florg der Reihe nach auf die kommenden Blöcke: Vorgezogenes wird später abgezogen, und dauert eine Lerneinheit länger, rückt alles Weitere nach hinten.
+- W5a: Ist eine Lerneinheit früher fertig, setzt das Häkchen "Lerneinheit ist fertig" im Nachweis ihr Stundenkontingent auf die gehaltenen Stunden. Einen Status "fertig" gibt es nicht. Das Kontingent bleibt im Jahresplan änderbar.
 - W6: Der Nachweis enthält Datum, Gruppe, Dauer, Lerneinheit, Fehlende und optional eine Bemerkung. Freiwillig lassen sich Arbeitstechniken der Lerneinheit antippen, die dran waren.
-- W7: Der Nachweis ist je Gruppe und Zeitraum als Liste ausgebbar.
+- W6a: Angetippt wird nur, wer fehlt. Gezeigt werden die Schüler, die an diesem Tag zur Lerngruppe gehören. Einen Grund speichert florg nicht, weil Krankheit eine Gesundheitsangabe ist. "Zu spät" gibt es nicht.
+- W7: Der Nachweis ist je Gruppe und Zeitraum als Liste ausgebbar. Bei vergangenen Blöcken ohne Nachweis steht dort "kein Nachweis".
+- W8: Ein Block mit Nachweis ist geschützt. Teilen und als Ausfall markieren lässt er sich erst, wenn der Nachweis entfernt ist. Eine Lerneinheit mit Nachweisen lässt sich nicht löschen.
 
 ## 7 Modul Beobachtung
 
 - B1: Bewertet wird einmal je Block, nicht je Einzelstunde.
-- B2: Zuerst wird die Anwesenheit erfasst. Fehlende Schüler erhalten keine Bewertung, auch keine implizite.
+- B2: Die Anwesenheit kommt aus dem Unterrichtsnachweis (W6a). Fehlende Schüler erhalten keine Bewertung, auch keine implizite.
 - B3: Je Block sind höchstens 3 Fokus-Kompetenzen aktiv. Die Lerneinheit liefert die Kandidaten.
 - B4: Die Skala hat 5 Sterne. Der Standardwert ist 3.
 - B5: Erfassung nach dem Ausnahmeprinzip: Der Lehrer tippt nur bei abweichenden Schülern auf mehr oder weniger Sterne.
@@ -249,8 +257,8 @@ Nicht im Startkatalog: 1.1 und alle weiteren entwicklungsbezogenen Abschnitte, 1
 
 ### Entwicklung und Test
 
-- E1: Der Befehl `florg demo-data` füllt eine leere Datenbank mit plausiblen Beispieldaten für das Schuljahr nach dem laufenden. Von selbst legt florg nie Beispieldaten an.
-- E2: Die Beispieldaten sind bei jedem Lauf dieselben und entstehen über dieselben Regeln wie Eingaben in der Oberfläche. Mit jedem neuen Teil der Anwendung kommen dessen Daten dazu.
+- E1: Der Befehl `florg demo-data` füllt eine leere Datenbank mit plausiblen Beispieldaten für das laufende Schuljahr, in den Sommerferien für das nächste. So gibt es vergangene und kommende Blöcke. Von selbst legt florg nie Beispieldaten an.
+- E2: Die Beispieldaten sind innerhalb eines Schuljahres bei jedem Lauf dieselben und entstehen über dieselben Regeln wie Eingaben in der Oberfläche. Mit jedem neuen Teil der Anwendung kommen dessen Daten dazu.
 - E3: Enthält die Datenbank schon Fachdaten, bricht der Befehl ab. Mit dem Zusatz `--reset` löscht er vorher alle Fachdaten. Konto, Sitzungen und offene Anmeldelinks bleiben erhalten.
 - E4: `--reset` verweigert den Dienst, wenn der Mailversand eingerichtet ist. So trifft er keine Instanz im Betrieb.
 
@@ -287,7 +295,7 @@ Nicht im Startkatalog: 1.1 und alle weiteren entwicklungsbezogenen Abschnitte, 1
 - Die Statusleiste zeigt "Speichert …", solange eine Änderung unterwegs ist. Kreisel und Hinweis erscheinen erst nach kurzer Verzögerung, damit bei schneller Verbindung nichts flackert.
 - Listen kommen ohne Blättern aus. Jede Liste ist durch ihren Zusammenhang begrenzt, etwa auf ein Schuljahr oder eine Lerngruppe (siehe Mengengerüst), und lässt sich filtern und durchsuchen.
 - Die Kopfzeile hat zwei Zeilen. Die erste gilt allgemein: links "Schuljahre", "Fächer", "Klassen", "Themenbereiche", "Arbeitstechniken" und "Kataloge", rechts "Konto" und "Abmelden". Die zweite gilt für das aktive Schuljahr: links dessen Auswahl, daneben die Seiten dieses Schuljahres. Gibt es noch kein Schuljahr, entfällt die zweite Zeile.
-- Aktiv ist das Schuljahr, das zuletzt gewählt wurde. Ohne Wahl ist es das Schuljahr, in dem das heutige Datum liegt, sonst das jüngste.
+- Aktiv ist das Schuljahr, das zuletzt gewählt wurde. Ohne Wahl ist es das Schuljahr, in dem das heutige Datum liegt, sonst das jüngste. Die Startseite wählt immer das laufende (W1a).
 - Eine Statusleiste am unteren Bildschirmrand zeigt rechts, ob das Backend erreichbar ist.
 - Ausgaben sind als Text kopierbar und als PDF druckbar.
 
@@ -315,7 +323,7 @@ Nicht im Startkatalog: 1.1 und alle weiteren entwicklungsbezogenen Abschnitte, 1
 4. Format der Importdatei für Satzsammlungen. Das Format der Kataloge steht in `docs/datenmodell.md` (D-K1 bis D-K6).
 5. Die 130 Satzbausteine für den Startkatalog müssen geschrieben werden.
 6. Welche Kompetenzen des Startkatalogs werden für die 7. Klasse tatsächlich ausgewählt?
-7. Datenmodell: steht in `docs/datenmodell.md`, im Detail für Stufe 1 und 2.
+7. Datenmodell: steht in `docs/datenmodell.md`, im Detail für Stufe 1 bis 3.
 8. Wer die Adresse des Kontos kennt, kann die Grenze aus L7 ausschöpfen, so neue Anmeldungen blockieren und Mails auslösen; bestehende Sitzungen sind nicht betroffen. Eine Adresse, die Schüler nicht kennen, erschwert das. Ob zusätzlich bekannte Geräte ein eigenes Kontingent bekommen, ist offen.
 
 ## 14 Umsetzungsreihenfolge
@@ -326,8 +334,8 @@ Es gibt keinen Zeitdruck. Die Anwendung wird 2026 nicht produktiv genutzt. Jede 
 | --- | --- | --- |
 | 1 | Grundgerüst, Login, Schuljahr, Lerngruppen, Schüler, Stundenplan, Unterrichtsblöcke | Alle Blöcke des Jahres und das Stundenbudget sind sichtbar |
 | 2 | Katalogimport, Themenbereiche, Lerneinheiten, Kompetenzzuordnung | Die Jahresplanung steht |
-| 3 | Wochenansicht und Unterrichtsnachweis | Der Nachweis entsteht aus der Planung |
-| 4 | Anwesenheit, Sternebewertung, Notizen, Schülerübersicht (P5) | Die Beobachtungen laufen |
+| 3 | Wochenansicht und Unterrichtsnachweis mit Fehlenden | Der Nachweis entsteht aus der Planung |
+| 4 | Sternebewertung, Notizen, Schülerübersicht (P5) | Die Beobachtungen laufen |
 | 5 | Satzbausteine und Zeugnistexte | Zeugnisbemerkungen entstehen aus den Beobachtungen |
 | 6 | Noten mit Kriterienraster | Die Notenverwaltung ist komplett |
 | 7 | Rohmaterial, Stücklisten, Kostenauswertung | Die Kostenkalkulation ist komplett |
@@ -366,6 +374,15 @@ Stufe 1 wäre als ein einziger Pull Request zu groß zum Testen. Sie wird deshal
 | 2F1 | Mitgelieferte Lehrpläne beim Import zur Auswahl anbieten (K8) | Den Lehrplan Technik ohne Datei importieren | erledigt |
 | 2G | Lerneinheiten als Datei exportieren und importieren (J7) | Eine Lerneinheit exportieren und in einer anderen Gruppe einlesen | erledigt |
 | 2H | Arbeitstechniken pflegen und Themenbereichen und Lerneinheiten zuordnen (J9) | Eine neue Lerneinheit übernimmt die Arbeitstechniken ihres Themenbereichs | erledigt |
+
+### Aufteilung von Stufe 3
+
+| Nr. | Inhalt | Was danach testbar ist | Stand |
+| --- | --- | --- | --- |
+| 3A | Wochenansicht als Startseite (W1, W1a), Beispieldaten im laufenden Schuljahr | Eine Woche mit allen Lerngruppen sehen und wochenweise blättern | erledigt |
+| 3B | Unterrichtsnachweis ohne Fehlende, Verteilung nach gehaltenen Stunden, offene Nachweise (W3 bis W6, W8) | Blöcke bestätigen und Abweichungen eintragen, die Planung folgt | offen |
+| 3C | Fehlende (W6a) | Im Nachweis antippen, wer fehlt | offen |
+| 3D | Nachweisliste (W7) | Die Nachweise einer Lerngruppe drucken | offen |
 
 ## 15 Arbeitsregeln für die Umsetzung
 

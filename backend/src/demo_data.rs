@@ -522,13 +522,14 @@ async fn clear(db: &impl ConnectionTrait) -> Result<()> {
     Ok(())
 }
 
-/// The school year after the one that contains `today`, taken from the
-/// holiday data file (E1). Falls back to its last school year.
-fn next_school_year(today: NaiveDate) -> &'static SchoolYearTemplate {
+/// The school year that contains `today`, or the next one during the summer
+/// holidays, taken from the holiday data file (E1). Falls back to its last
+/// school year.
+fn current_school_year(today: NaiveDate) -> &'static SchoolYearTemplate {
     let years = &calendar::holiday_data().school_years;
     years
         .iter()
-        .find(|year| year.first_school_day > today)
+        .find(|year| year.last_school_day >= today)
         .or(years.last())
         .expect("the holiday data file contains school years")
 }
@@ -578,7 +579,7 @@ async fn block_on(
 }
 
 async fn fill(db: &impl ConnectionTrait, today: NaiveDate) -> Result<String> {
-    let template = next_school_year(today);
+    let template = current_school_year(today);
     let year = insert_with_free_periods(
         db,
         template.name.clone(),
@@ -809,15 +810,16 @@ mod tests {
     }
 
     #[test]
-    fn next_school_year_follows_the_current_one() {
-        // During 2026/27 and in the summer holidays before it.
-        assert_eq!(next_school_year(date(2026, 11, 26)).name, "2027/28");
-        assert_eq!(next_school_year(date(2027, 7, 30)).name, "2027/28");
-        assert_eq!(next_school_year(date(2026, 8, 20)).name, "2026/27");
-        // On its first day a school year is the current one.
-        assert_eq!(next_school_year(date(2027, 9, 14)).name, "2028/29");
+    fn example_data_belongs_to_the_current_school_year() {
+        let name = |today| current_school_year(today).name.as_str();
+        assert_eq!(name(date(2026, 11, 26)), "2026/27");
+        // The last and the first day of a school year belong to it.
+        assert_eq!(name(date(2027, 7, 30)), "2026/27");
+        assert_eq!(name(date(2027, 9, 14)), "2027/28");
+        // In the summer holidays the next one is used.
+        assert_eq!(name(date(2027, 8, 20)), "2027/28");
         // Beyond the data file the last school year is used.
-        assert_eq!(next_school_year(date(2031, 1, 1)).name, "2029/30");
+        assert_eq!(name(date(2031, 1, 1)), "2029/30");
     }
 
     #[test]

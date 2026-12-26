@@ -32,6 +32,7 @@ pub mod technique;
 pub mod timetable;
 pub mod topic_area;
 pub mod validate;
+pub mod week;
 
 use sea_orm::DatabaseConnection;
 use tokio_util::task::TaskTracker;

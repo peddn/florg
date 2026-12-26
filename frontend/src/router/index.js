@@ -1,6 +1,7 @@
 import { createRouter, createWebHistory } from 'vue-router'
 
 import { useAuthStore } from '../stores/auth'
+import { useSchoolYearsStore } from '../stores/schoolYears'
 import AccountView from '../views/AccountView.vue'
 import AnnualPlanView from '../views/AnnualPlanView.vue'
 import CatalogsView from '../views/CatalogsView.vue'
@@ -18,12 +19,25 @@ import SubjectsView from '../views/SubjectsView.vue'
 import TechniquesView from '../views/TechniquesView.vue'
 import TimetableView from '../views/TimetableView.vue'
 import TopicAreasView from '../views/TopicAreasView.vue'
+import WeekView from '../views/WeekView.vue'
+
+// Leads from the start page to the week. Without a school year, or if the
+// list cannot be loaded, the school years open.
+async function openHome() {
+  const schoolYears = useSchoolYearsStore()
+  if (schoolYears.list === null) {
+    await schoolYears.loadList()
+  }
+  const year = schoolYears.running
+  return year ? { name: 'week', params: { yearId: year.id } } : { name: 'schoolYears' }
+}
 
 const router = createRouter({
   history: createWebHistory(),
   routes: [
-    // There is no start page yet. Until there is one, the school years open.
-    { path: '/', name: 'home', redirect: { name: 'schoolYears' } },
+    // The start page is the week of the current school year. `openHome`
+    // always leads on, so the component is never shown.
+    { path: '/', name: 'home', component: SchoolYearsView, beforeEnter: openHome },
     { path: '/schuljahre', name: 'schoolYears', component: SchoolYearsView },
     // Pages of one school year carry its id as `yearId`. The header reads it.
     { path: '/schuljahre/:yearId(\\d+)', name: 'schoolYear', component: SchoolYearView },
@@ -42,6 +56,12 @@ const router = createRouter({
       path: '/schuljahre/:yearId(\\d+)/lerngruppen/:groupId(\\d+)/jahresplan',
       name: 'annualPlan',
       component: AnnualPlanView,
+    },
+    {
+      // Without a date the week of today or of the next school day opens.
+      path: '/schuljahre/:yearId(\\d+)/woche/:date(\\d{4}-\\d{2}-\\d{2})?',
+      name: 'week',
+      component: WeekView,
     },
     {
       path: '/schuljahre/:yearId(\\d+)/stundenplan',

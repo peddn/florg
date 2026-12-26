@@ -9,7 +9,7 @@ use florg::demo_data::{self, Counts};
 use serde_json::Value;
 
 fn today() -> NaiveDate {
-    NaiveDate::from_ymd_opt(2026, 11, 26).unwrap()
+    NaiveDate::from_ymd_opt(2027, 11, 26).unwrap()
 }
 
 const EXPECTED: Counts = Counts {
@@ -43,7 +43,7 @@ async fn get(app: &TestApp, browser: &mut common::Browser, uri: &str) -> Value {
 }
 
 #[tokio::test]
-async fn empty_database_is_filled_with_the_next_school_year() {
+async fn empty_database_is_filled_with_the_current_school_year() {
     let app = TestApp::with_account().await;
     let summary = demo_data::run(&app.db, false, false, today())
         .await

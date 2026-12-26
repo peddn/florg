@@ -37,6 +37,12 @@ export function formatDayMonthRange(start, end) {
     : `${formatDayMonth(start)} bis ${formatDayMonth(end)}`
 }
 
+// "15.09." and "15.09.2026", for places that name the weekday elsewhere.
+export function formatShortDate(iso, withYear = false) {
+  const [year, month, day] = iso.split('-')
+  return `${day}.${month}.${withYear ? year : ''}`
+}
+
 const monthFormat = new Intl.DateTimeFormat('de-DE', {
   month: 'long',
   year: 'numeric',

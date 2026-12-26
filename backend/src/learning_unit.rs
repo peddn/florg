@@ -49,7 +49,7 @@ pub fn routes() -> Router<AppState> {
 }
 
 #[derive(Serialize)]
-struct Plan {
+pub struct Plan {
     /// Available lessons of the learning group (D-B6).
     lesson_budget: i64,
     /// Sum of all quotas. May exceed the budget (J5).
@@ -103,26 +103,32 @@ struct MoveInput {
     direction: Direction,
 }
 
+/// Checks what does not depend on the database and returns the name and the
+/// description without surrounding spaces.
+pub fn clean_fields(
+    name: &str,
+    lesson_quota: i32,
+    description: Option<&str>,
+) -> Result<(String, Option<String>), ApiError> {
+    let name = clean_name(name)?;
+    if !(1..=MAX_LESSON_QUOTA).contains(&lesson_quota) {
+        return Err(ApiError::invalid(
+            "Die Stunden müssen zwischen 1 und 500 liegen.",
+        ));
+    }
+    let description = description.map(str::trim).filter(|text| !text.is_empty());
+    if description.is_some_and(|text| text.chars().count() > MAX_DESCRIPTION_LENGTH) {
+        return Err(ApiError::invalid(
+            "Die Beschreibung darf höchstens 2000 Zeichen lang sein.",
+        ));
+    }
+    Ok((name, description.map(str::to_owned)))
+}
+
 impl UnitInput {
     async fn validated(self, db: &impl ConnectionTrait) -> Result<Self, ApiError> {
-        let name = clean_name(&self.name)?;
-        if !(1..=MAX_LESSON_QUOTA).contains(&self.lesson_quota) {
-            return Err(ApiError::invalid(
-                "Die Stunden müssen zwischen 1 und 500 liegen.",
-            ));
-        }
-        let description = self
-            .description
-            .map(|text| text.trim().to_owned())
-            .filter(|text| !text.is_empty());
-        if description
-            .as_ref()
-            .is_some_and(|text| text.chars().count() > MAX_DESCRIPTION_LENGTH)
-        {
-            return Err(ApiError::invalid(
-                "Die Beschreibung darf höchstens 2000 Zeichen lang sein.",
-            ));
-        }
+        let (name, description) =
+            clean_fields(&self.name, self.lesson_quota, self.description.as_deref())?;
         topic_area::Entity::find_by_id(self.topic_area_id)
             .one(db)
             .await?
@@ -166,7 +172,7 @@ pub async fn planned_lessons(
 }
 
 /// The competencies of learning units, by unit id.
-async fn competencies_of(
+pub async fn competencies_of(
     db: &impl ConnectionTrait,
     units: &[learning_unit::Model],
 ) -> Result<HashMap<i32, Vec<i32>>, ApiError> {
@@ -217,7 +223,7 @@ async fn set_competencies(
     Ok(())
 }
 
-async fn load_plan(db: &impl ConnectionTrait, group_id: i32) -> Result<Plan, ApiError> {
+pub async fn load_plan(db: &impl ConnectionTrait, group_id: i32) -> Result<Plan, ApiError> {
     let areas: HashMap<i32, String> = topic_area::Entity::find()
         .all(db)
         .await?
@@ -323,6 +329,27 @@ async fn create(
     Ok((StatusCode::CREATED, Json(plan)))
 }
 
+/// The learning units with these ids in the order of their plan. Rejects ids
+/// that do not exist, and none at all.
+pub async fn chosen_units(
+    db: &impl ConnectionTrait,
+    ids: &BTreeSet<i32>,
+) -> Result<Vec<learning_unit::Model>, ApiError> {
+    let units = learning_unit::Entity::find()
+        .filter(learning_unit::Column::Id.is_in(ids.iter().copied()))
+        .order_by_asc(learning_unit::Column::LearningGroupId)
+        .order_by_asc(learning_unit::Column::Position)
+        .order_by_asc(learning_unit::Column::Id)
+        .all(db)
+        .await?;
+    if units.is_empty() || units.len() != ids.len() {
+        return Err(ApiError::invalid(
+            "Eine der Lerneinheiten gibt es nicht mehr. Lade die Seite neu.",
+        ));
+    }
+    Ok(units)
+}
+
 /// Copies learning units, usually of another group, to the end of the plan
 /// (J7). They keep their order.
 async fn copy(
@@ -332,18 +359,7 @@ async fn copy(
 ) -> Result<(StatusCode, Json<Plan>), ApiError> {
     let transaction = state.db.begin().await?;
     find_group(&transaction, group_id).await?;
-    let units = learning_unit::Entity::find()
-        .filter(learning_unit::Column::Id.is_in(input.unit_ids.iter().copied()))
-        .order_by_asc(learning_unit::Column::LearningGroupId)
-        .order_by_asc(learning_unit::Column::Position)
-        .order_by_asc(learning_unit::Column::Id)
-        .all(&transaction)
-        .await?;
-    if units.is_empty() || units.len() != input.unit_ids.len() {
-        return Err(ApiError::invalid(
-            "Eine der Lerneinheiten gibt es nicht mehr. Lade die Seite neu.",
-        ));
-    }
+    let units = chosen_units(&transaction, &input.unit_ids).await?;
     let mut competencies = competencies_of(&transaction, &units).await?;
     for unit in units {
         let copy = UnitInput {

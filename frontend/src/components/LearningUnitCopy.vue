@@ -3,11 +3,11 @@
 // open annual plan (concept, J7).
 import { computed, ref, watch } from 'vue'
 
-import { countOf, unitKindLabel } from '../format'
 import { useAnnualPlanStore } from '../stores/annualPlan'
 import { useLearningGroupsStore } from '../stores/learningGroups'
 import { useSchoolYearsStore } from '../stores/schoolYears'
 import BusyButton from './BusyButton.vue'
+import LearningUnitChoice from './LearningUnitChoice.vue'
 
 const props = defineProps({
   // School year of the open learning group, chosen first.
@@ -33,20 +33,6 @@ const loadError = ref(null)
 
 const sourceYearName = computed(
   () => schoolYears.list?.find((year) => year.id === sourceYearId.value)?.name,
-)
-
-const presentNames = computed(
-  () => new Set(plans.plan.units.map((unit) => unit.name.toLowerCase())),
-)
-
-function isPresent(unit) {
-  return presentNames.value.has(unit.name.toLowerCase())
-}
-
-const chosenLessons = computed(() =>
-  (units.value ?? [])
-    .filter((unit) => chosen.value.includes(unit.id))
-    .reduce((sum, unit) => sum + unit.lesson_quota, 0),
 )
 
 watch(
@@ -90,7 +76,9 @@ watch(sourceGroupId, async (id) => {
     return
   }
   units.value = result.data.units
-  chosen.value = units.value.filter((unit) => !isPresent(unit)).map((unit) => unit.id)
+  chosen.value = units.value
+    .filter((unit) => !plans.presentNames.has(unit.name.toLowerCase()))
+    .map((unit) => unit.id)
 })
 </script>
 
@@ -134,41 +122,16 @@ watch(sourceGroupId, async (id) => {
     >
       Wird geladen …
     </p>
-    <ul
+    <LearningUnitChoice
       v-else-if="units"
-      class="max-h-[45dvh] divide-y divide-slate-200 overflow-auto rounded-lg border border-slate-200"
-    >
-      <li v-for="unit in units" :key="unit.id">
-        <label class="flex cursor-pointer items-start gap-3 px-3 py-2 hover:bg-slate-50">
-          <input
-            v-model="chosen"
-            type="checkbox"
-            :value="unit.id"
-            :disabled="busy"
-            class="mt-1 size-4 shrink-0 accent-teal-700"
-          />
-          <span class="min-w-0 grow">
-            <span class="font-medium">{{ unit.name }}</span>
-            <span class="block text-sm text-slate-600">
-              {{ unit.topic_area_name }} · {{ unitKindLabel(unit.kind) }} ·
-              {{ countOf(unit.competency_ids.length, 'Kompetenz', 'Kompetenzen') }}
-            </span>
-            <span v-if="isPresent(unit)" class="block text-sm font-medium text-amber-800">
-              schon vorhanden
-            </span>
-          </span>
-          <span class="text-sm whitespace-nowrap tabular-nums">
-            {{ countOf(unit.lesson_quota, 'Stunde', 'Stunden') }}
-          </span>
-        </label>
-      </li>
-    </ul>
+      v-model="chosen"
+      :units="units"
+      :present-names="plans.presentNames"
+      :busy="busy"
+    />
 
     <p v-if="error" class="text-sm text-red-700" role="alert">{{ error }}</p>
-    <div class="mt-2 flex flex-wrap items-center justify-end gap-2">
-      <span v-if="units" class="mr-auto text-sm text-slate-600" data-testid="chosen-units">
-        {{ chosen.length }} ausgewählt, {{ countOf(chosenLessons, 'Stunde', 'Stunden') }}
-      </span>
+    <div class="mt-2 flex justify-end gap-2">
       <button
         type="button"
         class="rounded-lg px-4 py-2 font-medium text-slate-600 hover:bg-slate-100"

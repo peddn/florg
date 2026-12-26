@@ -17,6 +17,7 @@ pub mod entity;
 pub mod error;
 pub mod learning_group;
 pub mod learning_unit;
+pub mod learning_unit_file;
 pub mod lesson_block;
 pub mod mail;
 pub mod migration;

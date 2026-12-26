@@ -3,6 +3,7 @@ import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
 import ConfirmDialog from '../components/ConfirmDialog.vue'
+import DeleteSchoolYearDialog from '../components/DeleteSchoolYearDialog.vue'
 import FreePeriodForm from '../components/FreePeriodForm.vue'
 import ModalDialog from '../components/ModalDialog.vue'
 import NoticeMessage from '../components/NoticeMessage.vue'
@@ -100,8 +101,8 @@ function saveYear(input) {
   return runWithBlocks(store.update(year.value.id, input))
 }
 
-async function removeYear() {
-  const result = await run(store.remove(year.value.id))
+async function removeYear(name) {
+  const result = await run(store.remove(year.value.id, name))
   if (result.ok) {
     await router.replace({ name: 'schoolYears' })
   }
@@ -265,14 +266,13 @@ function removePeriod() {
         />
       </ModalDialog>
 
-      <ConfirmDialog
-        :open="isOpen('deleteYear')"
-        title="Schuljahr löschen?"
-        :message="`Das Schuljahr ${year.name} wird mit allen unterrichtsfreien Zeiten gelöscht.`"
+      <DeleteSchoolYearDialog
+        v-if="isOpen('deleteYear')"
+        :year="year"
         :busy="busy"
         :error="error"
         @confirm="removeYear"
-        @update:open="setOpen"
+        @cancel="close"
       />
 
       <ConfirmDialog

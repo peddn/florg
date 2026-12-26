@@ -2,8 +2,8 @@
 import { computed, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 
-import ConfirmDialog from '../components/ConfirmDialog.vue'
 import ModalDialog from '../components/ModalDialog.vue'
+import RemoveStudentDialog from '../components/RemoveStudentDialog.vue'
 import StudentForm from '../components/StudentForm.vue'
 import StudentImport from '../components/StudentImport.vue'
 import StudentTransfer from '../components/StudentTransfer.vue'
@@ -102,8 +102,9 @@ function save(input) {
   return run(student ? store.update(student.id, input) : store.create(input))
 }
 
-function remove() {
-  return run(store.remove(dialog.value.student.id))
+function remove(completely) {
+  const { id } = dialog.value.student
+  return run(completely ? store.removeCompletely(id) : store.remove(id))
 }
 
 async function imported(count) {
@@ -267,15 +268,14 @@ async function imported(count) {
       <StudentTransfer @cancel="setOpen(false)" />
     </ModalDialog>
 
-    <ConfirmDialog
-      :open="dialog?.type === 'delete'"
-      title="Schüler entfernen?"
-      :message="`„${dialog?.student ? fullName(dialog.student) : ''}“ wird aus dem Schuljahr ${year?.name} und aus dessen Lerngruppen entfernt. Gehört der Schüler zu keinem anderen Schuljahr, wird er ganz gelöscht.`"
-      confirm-label="Entfernen"
+    <RemoveStudentDialog
+      v-if="dialog?.type === 'delete'"
+      :student="dialog.student"
+      :year-name="year?.name"
       :busy="busy"
       :error="error"
       @confirm="remove"
-      @update:open="setOpen"
+      @cancel="setOpen(false)"
     />
   </main>
 </template>

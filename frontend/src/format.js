@@ -83,6 +83,11 @@ export function blockChangesText(changes) {
   return parts.length === 0 ? null : `Unterrichtsblöcke: ${parts.join(', ')}.`
 }
 
+// "1 Lerngruppe", "8 Lerngruppen"
+export function countOf(count, one, many) {
+  return `${count.toLocaleString('de-DE')} ${count === 1 ? one : many}`
+}
+
 // Today as an ISO date in local time, comparable with the dates of the API.
 export function today() {
   const now = new Date()

@@ -574,25 +574,13 @@ async fn removing_a_student_from_the_school_year_ends_the_memberships() {
 }
 
 #[tokio::test]
-async fn subject_and_school_year_in_use_cannot_be_deleted() {
+async fn subject_in_use_cannot_be_deleted() {
     let mut f = Fixture::new().await;
     let (technik, werken) = (f.technik, f.werken);
-    let empty_year = f.school_year("2027/28", "2027-09-14", "2028-07-28").await;
-    let year_uri = format!("/api/school-years/{empty_year}");
-    let response = f
-        .request(
-            "POST",
-            &format!("{year_uri}/learning-groups"),
-            group_input("Technik", technik),
-        )
-        .await;
-    assert_eq!(response.status(), StatusCode::CREATED);
-    let group = format!("/api/learning-groups/{}", json(response).await["id"]);
+    let group = f.group("Technik", technik).await;
 
     let subject_uri = format!("/api/subjects/{technik}");
     let response = f.request("DELETE", &subject_uri, None).await;
-    assert_error(response, StatusCode::CONFLICT, "conflict").await;
-    let response = f.request("DELETE", &year_uri, None).await;
     assert_error(response, StatusCode::CONFLICT, "conflict").await;
     // A subject no group uses can go.
     let response = f
@@ -601,8 +589,6 @@ async fn subject_and_school_year_in_use_cannot_be_deleted() {
     assert_eq!(response.status(), StatusCode::NO_CONTENT);
 
     let response = f.request("DELETE", &group, None).await;
-    assert_eq!(response.status(), StatusCode::NO_CONTENT);
-    let response = f.request("DELETE", &year_uri, None).await;
     assert_eq!(response.status(), StatusCode::NO_CONTENT);
     let response = f.request("DELETE", &subject_uri, None).await;
     assert_eq!(response.status(), StatusCode::NO_CONTENT);

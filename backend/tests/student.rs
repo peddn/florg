@@ -271,18 +271,15 @@ async fn students_belong_to_their_school_year_only() {
 }
 
 #[tokio::test]
-async fn school_year_and_class_in_use_cannot_be_deleted() {
+async fn class_in_use_cannot_be_deleted() {
     let mut session = Session::new().await;
     let uri = session.year_2026_27().await;
-    let year_uri = uri.trim_end_matches("/students").to_owned();
     let class_7a = session.class("7a").await;
     let class_uri = format!("/api/classes/{class_7a}");
     let anna = session
         .create(&uri, student("Anna", None, "she", Some(class_7a)))
         .await;
 
-    let response = session.request("DELETE", &year_uri, None).await;
-    assert_error(response, StatusCode::CONFLICT, "conflict").await;
     let response = session.request("DELETE", &class_uri, None).await;
     assert_error(response, StatusCode::CONFLICT, "conflict").await;
     // Renaming a class in use is fine and shows in the list.
@@ -297,8 +294,6 @@ async fn school_year_and_class_in_use_cannot_be_deleted() {
         .await;
     assert_eq!(response.status(), StatusCode::NO_CONTENT);
     let response = session.request("DELETE", &class_uri, None).await;
-    assert_eq!(response.status(), StatusCode::NO_CONTENT);
-    let response = session.request("DELETE", &year_uri, None).await;
     assert_eq!(response.status(), StatusCode::NO_CONTENT);
 }
 

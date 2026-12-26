@@ -9,6 +9,7 @@ import CatalogView from '../views/CatalogView.vue'
 import ConfirmView from '../views/ConfirmView.vue'
 import LearningGroupsView from '../views/LearningGroupsView.vue'
 import LearningGroupView from '../views/LearningGroupView.vue'
+import LessonRecordsView from '../views/LessonRecordsView.vue'
 import LoginView from '../views/LoginView.vue'
 import OwnCompetenciesView from '../views/OwnCompetenciesView.vue'
 import SchoolClassesView from '../views/SchoolClassesView.vue'
@@ -56,6 +57,11 @@ const router = createRouter({
       path: '/schuljahre/:yearId(\\d+)/lerngruppen/:groupId(\\d+)/jahresplan',
       name: 'annualPlan',
       component: AnnualPlanView,
+    },
+    {
+      path: '/schuljahre/:yearId(\\d+)/lerngruppen/:groupId(\\d+)/nachweise',
+      name: 'lessonRecords',
+      component: LessonRecordsView,
     },
     {
       // Without a date the week of today or of the next school day opens.

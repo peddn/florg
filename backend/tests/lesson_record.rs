@@ -419,3 +419,100 @@ async fn absences_never_disappear_unnoticed() {
     assert_eq!(absent_in_week(&mut f, "2026-09-21").await, value!([]));
     f.ok("DELETE", &student, Value::Null).await;
 }
+
+#[tokio::test]
+async fn the_record_list_covers_a_period() {
+    let mut f = Fixture::new().await;
+    let uri = "/api/learning-groups/1/record-list";
+    let response = f.app.get(&mut Browser::default(), uri).await;
+    assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
+
+    let [anna, ben, _] = add_students(&mut f).await;
+    let (a, b) = (f.a.clone(), f.b.clone());
+    // As planned: the techniques of the learning unit stand in.
+    f.hold(0, a, false).await;
+    f.hold(1, b, false).await;
+    let third = f.record_uri(2).await;
+    let mut input = absent(&[&ben, &anna]);
+    input["remark"] = "Werkraum aufgeräumt".into();
+    f.ok("PUT", &third, input).await;
+    let cancel = f.record_uri(3).await.replace("record", "cancel");
+    f.ok("POST", &cancel, value!({ "reason": "Wandertag" }))
+        .await;
+
+    let list = f.ok("GET", uri, Value::Null).await;
+    assert_eq!(list["learning_group_name"], "7a");
+    assert_eq!(list["school_year_name"], "kurz");
+    // Today is after the school year.
+    assert_eq!(list["from"], "2026-09-07");
+    assert_eq!(list["to"], "2026-10-09");
+    assert_eq!(list["held_lessons"], 6);
+    assert_eq!(list["cancelled_lessons"], 2);
+    assert_eq!(list["open_lessons"], 2);
+    let blocks = list["blocks"].as_array().unwrap();
+    assert_eq!(blocks.len(), 5);
+    assert_eq!(blocks[0]["record"]["learning_unit_name"], "A");
+    assert_eq!(blocks[0]["record"]["techniques"], value!(["Sägen"]));
+    assert_eq!(blocks[1]["record"]["techniques"], value!([]));
+    let record = &blocks[2]["record"];
+    assert_eq!(record["learning_unit_name"], Value::Null);
+    assert_eq!(record["remark"], "Werkraum aufgeräumt");
+    let absent = record["absent_students"].as_array().unwrap().iter();
+    let absent: Vec<_> = absent.map(|row| row["first_name"].clone()).collect();
+    assert_eq!(absent, ["Anna", "Ben"]);
+    assert_eq!(blocks[3]["record"], Value::Null);
+    assert_eq!(blocks[3]["cancel_reason"], "Wandertag");
+    assert_eq!(blocks[4]["record"], Value::Null);
+    let units = list["units"].as_array().unwrap().iter();
+    let units: Vec<_> = units
+        .map(|u| (u["name"].clone(), u["lessons"].clone()))
+        .collect();
+    assert_eq!(units, [("A".into(), 2.into()), ("B".into(), 2.into())]);
+
+    // Days outside the school year are cut off.
+    let part = format!("{uri}?from=2026-09-14&to=2026-09-14");
+    let list = f.ok("GET", &part, Value::Null).await;
+    assert_eq!(list["blocks"].as_array().unwrap().len(), 1);
+    assert_eq!(list["units"].as_array().unwrap().len(), 1);
+    let wide = format!("{uri}?from=2020-01-01&to=2026-09-13");
+    let list = f.ok("GET", &wide, Value::Null).await;
+    assert_eq!(list["from"], "2026-09-07");
+    assert_eq!(list["blocks"].as_array().unwrap().len(), 1);
+    let early = format!("{uri}?from=2020-01-01&to=2020-02-01");
+    f.refused("GET", &early, Value::Null).await;
+    let wrong = format!("{uri}?from=2026-09-15&to=2026-09-14");
+    f.refused("GET", &wrong, Value::Null).await;
+    f.refused("GET", "/api/learning-groups/99/record-list", Value::Null)
+        .await;
+}
+
+#[tokio::test]
+async fn the_record_list_names_the_competencies_of_a_unit() {
+    let mut f = Fixture::new().await;
+    let sections = "/api/own-competencies/sections";
+    f.ok("POST", sections, value!({ "title": "Ordnung" })).await;
+    f.ok("POST", sections, value!({ "title": "Sparsamkeit" }))
+        .await;
+    // Created in reverse, listed in the order of the sections.
+    for (section, text) in [(2, "sparen Material."), (1, "räumen auf.")] {
+        let uri = format!("{sections}/{section}/competencies");
+        f.ok("POST", &uri, value!({ "text": text })).await;
+    }
+    let unit = value!({
+        "name": "A", "topic_area_id": 1, "kind": "workpiece", "lesson_quota": 4,
+        "description": null, "competency_ids": [1, 2], "technique_ids": [],
+    });
+    let a = f.a.clone();
+    f.ok("PUT", &format!("/api/learning-units/{a}"), unit).await;
+    f.hold(0, a, false).await;
+    let list = f
+        .ok("GET", "/api/learning-groups/1/record-list", Value::Null)
+        .await;
+    assert_eq!(
+        list["units"][0]["competencies"],
+        value!([
+            { "number": "E1", "text": "räumen auf." },
+            { "number": "E2", "text": "sparen Material." },
+        ])
+    );
+}

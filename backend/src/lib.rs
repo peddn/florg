@@ -23,6 +23,7 @@ pub mod lesson_record;
 pub mod mail;
 pub mod migration;
 pub mod own_competency;
+pub mod record_list;
 pub mod routes;
 pub mod school_class;
 pub mod school_year;

@@ -63,6 +63,7 @@ Die Module bauen aufeinander auf: Zeitgerüst → Jahresplanung → Wochenplanun
 | Stundenplaneintrag | `timetable_entry` | Eine Stunde im Wochenraster eines Stundenplans |
 | Wochenansicht | `week` | Alle Unterrichtsblöcke einer Woche mit ihren Lerneinheiten |
 | Unterrichtsnachweis | `lesson_record` | Dokumentation eines gehaltenen Unterrichtsblocks. Bestätigt durch den Lehrer, nie von selbst angelegt |
+| Nachweisliste | `record_list` | Alle Nachweise einer Lerngruppe in einem Zeitraum, zum Ausgeben |
 | Fehlzeit | `absence` | Abwesenheit eines Schülers in einem Unterrichtsblock, ohne Grund |
 | Zeugnistext | `report_text` | Fertiger Fließtext je Schüler, Fach und Zeugnisart |
 | Nachweis-Typ | `assessment_type` | Frei anlegbare Art von Leistungsnachweis |
@@ -174,7 +175,10 @@ Nicht im Startkatalog: 1.1 und alle weiteren entwicklungsbezogenen Abschnitte, 1
 - W6: Der Nachweis enthält Datum, Gruppe, Dauer, Lerneinheit, Fehlende und optional eine Bemerkung. Freiwillig lassen sich Arbeitstechniken der Lerneinheit antippen, die dran waren.
 - W6a: Angetippt wird nur, wer fehlt. Gezeigt werden die Schüler, die an diesem Tag zur Lerngruppe gehören. Einen Grund speichert florg nicht, weil Krankheit eine Gesundheitsangabe ist. "Zu spät" gibt es nicht. Die Wochenansicht zeigt nur, wie viele fehlen, damit am Beamer keine Namen stehen.
 - W6b: Eine Fehlzeit geht nie unbemerkt verloren. Endet eine Mitgliedschaft rückwirkend vor einer Fehlzeit, weist florg die Änderung ab und nennt die Tage. Dann wird zuerst der Nachweis geändert. Wer rückwirkend in die Lerngruppe kommt, gilt in vorhandenen Nachweisen als anwesend.
-- W7: Der Nachweis ist je Gruppe und Zeitraum als Liste ausgebbar. Bei vergangenen Blöcken ohne Nachweis steht dort "kein Nachweis".
+- W7: Der Nachweis ist je Gruppe und Zeitraum als Liste ausgebbar, zum Drucken, als PDF und als Text. Bei vergangenen Blöcken ohne Nachweis steht dort "kein Nachweis". Ausfälle stehen mit ihrem Grund darin, kommende Blöcke nicht. Vorbelegt ist der Zeitraum vom ersten Schultag bis heute.
+- W7a: Die Liste nennt oben die gehaltenen, die ausgefallenen und die Stunden ohne Nachweis. Darunter stehen die Blöcke, nach Monaten gegliedert, mit Lerneinheit, Arbeitstechniken, Bemerkung und den Namen der Fehlenden. Am Ende stehen die gehaltenen Lerneinheiten mit ihren Stunden und Kompetenzen, danach eine Zeile für Datum und Unterschrift.
+- W7b: Sind im Nachweis keine Arbeitstechniken angetippt, nennt die Liste alle der Lerneinheit. Kompetenzen stehen nur bei der Lerneinheit, weil sie nicht je Block festgehalten werden.
+- W7c: In der Liste lässt sich nichts bearbeiten. Das Datum führt zum Block in der Wochenansicht. Gedruckt wird über den Browser, der auch das PDF erzeugt.
 - W8: Ein Block mit Nachweis ist geschützt. Teilen und als Ausfall markieren lässt er sich erst, wenn der Nachweis entfernt ist. Eine Lerneinheit mit Nachweisen lässt sich nicht löschen.
 
 ## 7 Modul Beobachtung
@@ -384,7 +388,7 @@ Stufe 1 wäre als ein einziger Pull Request zu groß zum Testen. Sie wird deshal
 | 3A | Wochenansicht als Startseite (W1, W1a), Beispieldaten im laufenden Schuljahr | Eine Woche mit allen Lerngruppen sehen und wochenweise blättern | erledigt |
 | 3B | Unterrichtsnachweis ohne Fehlende, Verteilung nach gehaltenen Stunden, offene Nachweise (W3 bis W6, W8) | Blöcke bestätigen und Abweichungen eintragen, die Planung folgt | erledigt |
 | 3C | Fehlende (W6a) | Im Nachweis antippen, wer fehlt | erledigt |
-| 3D | Nachweisliste (W7) | Die Nachweise einer Lerngruppe drucken | offen |
+| 3D | Nachweisliste (W7) | Die Nachweise einer Lerngruppe drucken | erledigt |
 
 ## 15 Arbeitsregeln für die Umsetzung
 

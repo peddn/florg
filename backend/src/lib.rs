@@ -12,6 +12,7 @@ pub mod config;
 pub mod db;
 pub mod deletion;
 pub mod demo_data;
+pub mod distribution;
 pub mod entity;
 pub mod error;
 pub mod learning_group;

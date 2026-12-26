@@ -1,6 +1,7 @@
 <script setup>
 // The annual plan of a learning group: its learning units in order, and
-// planned against available lessons (concept, J1 to J5).
+// planned against available lessons, and the computed dates (concept, J1 to
+// J6).
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
@@ -8,7 +9,7 @@ import BusyButton from '../components/BusyButton.vue'
 import ConfirmDialog from '../components/ConfirmDialog.vue'
 import LearningUnitForm from '../components/LearningUnitForm.vue'
 import ModalDialog from '../components/ModalDialog.vue'
-import { countOf, unitKindLabel } from '../format'
+import { countOf, formatDayMonthRange, unitHint, unitKindLabel } from '../format'
 import { useAnnualPlanStore } from '../stores/annualPlan'
 import { useLearningGroupsStore } from '../stores/learningGroups'
 import { useTopicAreasStore } from '../stores/masterData'
@@ -180,6 +181,16 @@ function isMoving(unit, direction) {
             <p class="font-medium">{{ unit.name }}</p>
             <p class="text-sm text-slate-600">
               {{ unit.topic_area_name }} · {{ unitKindLabel(unit.kind) }}
+            </p>
+            <p v-if="unit.block_count > 0" class="text-sm" data-testid="unit-dates">
+              {{ formatDayMonthRange(unit.first_date, unit.last_date) }} ·
+              {{ countOf(unit.block_count, 'Block', 'Blöcke') }}
+            </p>
+            <p
+              v-if="plan.lesson_budget > 0 && unitHint(unit)"
+              class="text-sm font-medium text-amber-800"
+            >
+              Hinweis: {{ unitHint(unit) }}
             </p>
             <p v-if="unit.description" class="mt-1 text-sm break-words whitespace-pre-line text-slate-500">
               {{ unit.description }}

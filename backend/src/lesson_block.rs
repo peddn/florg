@@ -19,6 +19,7 @@ use serde::{Deserialize, Serialize};
 use crate::{
     AppState, calendar,
     db::now,
+    distribution::units_of_blocks,
     entity::{
         learning_group,
         lesson_block::{self, Origin, Status},
@@ -26,6 +27,7 @@ use crate::{
     },
     error::ApiError,
     learning_group::find_group,
+    learning_unit::units_of,
     school_year::{find_year, free_ranges},
     timetable::{LAST_PERIOD, entries_of, school_weeks_of, timetables_of},
     validate::MAX_NAME_LENGTH,
@@ -82,6 +84,15 @@ struct Block {
     /// 1 = week A, 2 = week B. `None` without an A/B cycle on that day.
     cycle_week: Option<i32>,
     hints: Vec<Hint>,
+    /// The learning unit of this block (D-J2). `None` for cancelled blocks
+    /// and after the last unit.
+    learning_unit: Option<BlockUnit>,
+}
+
+#[derive(Clone, Serialize)]
+struct BlockUnit {
+    id: i32,
+    name: String,
 }
 
 /// Why a block needs a look (D-B4). Cancelled blocks never do.
@@ -389,6 +400,41 @@ pub async fn reconcile(db: &impl ConnectionTrait, year_id: i32) -> Result<BlockC
     Ok(changes)
 }
 
+/// The blocks of a learning group that are not cancelled, in order.
+pub async fn active_blocks_of(
+    db: &impl ConnectionTrait,
+    group_id: i32,
+) -> Result<Vec<lesson_block::Model>, ApiError> {
+    Ok(lesson_block::Entity::find()
+        .filter(lesson_block::Column::LearningGroupId.eq(group_id))
+        .filter(lesson_block::Column::Status.ne(Status::Cancelled))
+        .order_by_asc(lesson_block::Column::Date)
+        .order_by_asc(lesson_block::Column::FirstPeriod)
+        .all(db)
+        .await?)
+}
+
+/// The learning unit of each block, by block id (D-J1). Blocks without one
+/// are missing.
+async fn block_units(
+    db: &impl ConnectionTrait,
+    group_id: i32,
+) -> Result<HashMap<i32, BlockUnit>, ApiError> {
+    let units = units_of(db, group_id).await?;
+    let blocks = active_blocks_of(db, group_id).await?;
+    let quotas: Vec<_> = units.iter().map(|unit| unit.lesson_quota).collect();
+    let durations: Vec<_> = blocks.iter().map(|block| block.duration).collect();
+    Ok(blocks
+        .iter()
+        .zip(units_of_blocks(&quotas, &durations))
+        .filter_map(|(block, unit)| {
+            let unit = &units[unit?];
+            let (id, name) = (unit.id, unit.name.clone());
+            Some((block.id, BlockUnit { id, name }))
+        })
+        .collect())
+}
+
 /// Lesson budget per learning group (D-B6). Groups without lessons are
 /// missing.
 pub async fn lesson_budgets(
@@ -571,6 +617,7 @@ async fn load_list(db: &impl ConnectionTrait, group_id: i32) -> Result<BlockList
     let source = Source::load(db, &year).await?;
     let all = blocks_of_year(db, year.id).await?;
     let mut hints = source.hints(&all);
+    let mut units = block_units(db, group_id).await?;
     let lesson_budget = lesson_budgets(db, vec![group_id])
         .await?
         .get(&group_id)
@@ -591,6 +638,7 @@ async fn load_list(db: &impl ConnectionTrait, group_id: i32) -> Result<BlockList
             cycle_week: timetable_on(&source.timetables, block.date)
                 .and_then(|table| cycle_week_on(table, &source.school_weeks, block.date)),
             hints: hints.remove(&block.id).unwrap_or_default(),
+            learning_unit: units.remove(&block.id),
         })
         .collect();
     Ok(BlockList {

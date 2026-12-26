@@ -30,6 +30,13 @@ export function formatDayMonth(iso) {
   return dayMonthFormat.format(new Date(`${iso}T00:00:00Z`))
 }
 
+// "Di., 15.09. bis Do., 01.10.", or a single day.
+export function formatDayMonthRange(start, end) {
+  return start === end
+    ? formatDayMonth(start)
+    : `${formatDayMonth(start)} bis ${formatDayMonth(end)}`
+}
+
 const monthFormat = new Intl.DateTimeFormat('de-DE', {
   month: 'long',
   year: 'numeric',
@@ -115,6 +122,21 @@ export const LEARNING_UNIT_KINDS = [
 
 export function unitKindLabel(kind) {
   return LEARNING_UNIT_KINDS.find((entry) => entry.value === kind)?.label ?? kind
+}
+
+// What is wrong with the dates of a learning unit (D-J3), or null.
+export function unitHint(unit) {
+  if (unit.missing_lessons === unit.lesson_quota) {
+    return 'Passt nicht mehr ins Schuljahr.'
+  }
+  if (unit.missing_lessons > 0) {
+    const fitting = unit.lesson_quota - unit.missing_lessons
+    return `Nur ${fitting} von ${unit.lesson_quota} Stunden passen ins Schuljahr.`
+  }
+  if (unit.block_count === 0) {
+    return 'Kein eigener Termin, weil die Stunden innerhalb eines Blocks liegen.'
+  }
+  return null
 }
 
 // Labels of `student.form_of_address` (concept S7).

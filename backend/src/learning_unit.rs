@@ -1,0 +1,305 @@
+//! The annual plan of a learning group: its learning units in order
+//! (concept, J1 to J5; data model, `learning_unit`).
+
+use std::collections::HashMap;
+
+use axum::{
+    Json, Router,
+    extract::{Path, State},
+    http::StatusCode,
+    routing::{get, post, put},
+};
+use sea_orm::{
+    ActiveModelTrait, ColumnTrait, ConnectionTrait, EntityTrait, IntoActiveModel, QueryFilter,
+    QueryOrder, QuerySelect, Set, TransactionTrait,
+};
+use serde::{Deserialize, Serialize};
+
+use crate::{
+    AppState,
+    db::now,
+    entity::{
+        learning_unit::{self, Kind},
+        topic_area,
+    },
+    error::ApiError,
+    learning_group::find_group,
+    lesson_block::lesson_budgets,
+    validate::clean_name,
+};
+
+/// Far above the lessons of any school year.
+const MAX_LESSON_QUOTA: i32 = 500;
+const MAX_DESCRIPTION_LENGTH: usize = 2000;
+
+/// Routes of this module. All of them need a session. Every change answers
+/// with the whole plan.
+pub fn routes() -> Router<AppState> {
+    Router::new()
+        .route(
+            "/learning-groups/{id}/learning-units",
+            get(show).post(create),
+        )
+        .route("/learning-units/{id}", put(update).delete(remove))
+        .route("/learning-units/{id}/move", post(shift))
+}
+
+#[derive(Serialize)]
+struct Plan {
+    /// Available lessons of the learning group (D-B6).
+    lesson_budget: i64,
+    /// Sum of all quotas. May exceed the budget (J5).
+    planned_lessons: i64,
+    /// In the order of the plan.
+    units: Vec<Unit>,
+}
+
+#[derive(Serialize)]
+struct Unit {
+    id: i32,
+    name: String,
+    topic_area_id: i32,
+    topic_area_name: String,
+    kind: Kind,
+    lesson_quota: i32,
+    description: Option<String>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+pub struct UnitInput {
+    pub name: String,
+    pub topic_area_id: i32,
+    pub kind: Kind,
+    pub lesson_quota: i32,
+    pub description: Option<String>,
+}
+
+#[derive(Clone, Copy, Deserialize)]
+#[serde(rename_all = "snake_case")]
+enum Direction {
+    Up,
+    Down,
+}
+
+#[derive(Deserialize)]
+struct MoveInput {
+    direction: Direction,
+}
+
+impl UnitInput {
+    async fn validated(self, db: &impl ConnectionTrait) -> Result<Self, ApiError> {
+        let name = clean_name(&self.name)?;
+        if !(1..=MAX_LESSON_QUOTA).contains(&self.lesson_quota) {
+            return Err(ApiError::invalid(
+                "Die Stunden müssen zwischen 1 und 500 liegen.",
+            ));
+        }
+        let description = self
+            .description
+            .map(|text| text.trim().to_owned())
+            .filter(|text| !text.is_empty());
+        if description
+            .as_ref()
+            .is_some_and(|text| text.chars().count() > MAX_DESCRIPTION_LENGTH)
+        {
+            return Err(ApiError::invalid(
+                "Die Beschreibung darf höchstens 2000 Zeichen lang sein.",
+            ));
+        }
+        topic_area::Entity::find_by_id(self.topic_area_id)
+            .one(db)
+            .await?
+            .ok_or(ApiError::invalid("Diesen Themenbereich gibt es nicht."))?;
+        Ok(Self {
+            name,
+            description,
+            ..self
+        })
+    }
+}
+
+/// The learning units of a group in the order of the plan.
+async fn units_of(
+    db: &impl ConnectionTrait,
+    group_id: i32,
+) -> Result<Vec<learning_unit::Model>, ApiError> {
+    Ok(learning_unit::Entity::find()
+        .filter(learning_unit::Column::LearningGroupId.eq(group_id))
+        .order_by_asc(learning_unit::Column::Position)
+        .order_by_asc(learning_unit::Column::Id)
+        .all(db)
+        .await?)
+}
+
+/// Planned lessons per learning group. Groups without a plan are missing.
+pub async fn planned_lessons(
+    db: &impl ConnectionTrait,
+    group_ids: Vec<i32>,
+) -> Result<HashMap<i32, i64>, ApiError> {
+    let rows: Vec<(i32, i64)> = learning_unit::Entity::find()
+        .select_only()
+        .column(learning_unit::Column::LearningGroupId)
+        .column_as(learning_unit::Column::LessonQuota.sum(), "planned_lessons")
+        .filter(learning_unit::Column::LearningGroupId.is_in(group_ids))
+        .group_by(learning_unit::Column::LearningGroupId)
+        .into_tuple()
+        .all(db)
+        .await?;
+    Ok(rows.into_iter().collect())
+}
+
+async fn load_plan(db: &impl ConnectionTrait, group_id: i32) -> Result<Plan, ApiError> {
+    let areas: HashMap<i32, String> = topic_area::Entity::find()
+        .all(db)
+        .await?
+        .into_iter()
+        .map(|area| (area.id, area.name))
+        .collect();
+    let units: Vec<Unit> = units_of(db, group_id)
+        .await?
+        .into_iter()
+        .map(|unit| Unit {
+            id: unit.id,
+            name: unit.name,
+            topic_area_id: unit.topic_area_id,
+            topic_area_name: areas.get(&unit.topic_area_id).cloned().unwrap_or_default(),
+            kind: unit.kind,
+            lesson_quota: unit.lesson_quota,
+            description: unit.description,
+        })
+        .collect();
+    Ok(Plan {
+        lesson_budget: lesson_budgets(db, vec![group_id])
+            .await?
+            .get(&group_id)
+            .copied()
+            .unwrap_or(0),
+        planned_lessons: units.iter().map(|unit| i64::from(unit.lesson_quota)).sum(),
+        units,
+    })
+}
+
+async fn find(db: &impl ConnectionTrait, id: i32) -> Result<learning_unit::Model, ApiError> {
+    learning_unit::Entity::find_by_id(id)
+        .one(db)
+        .await?
+        .ok_or(ApiError::NOT_FOUND)
+}
+
+/// Adds a learning unit at the end of the plan.
+pub async fn insert(
+    db: &impl ConnectionTrait,
+    group_id: i32,
+    input: UnitInput,
+) -> Result<learning_unit::Model, ApiError> {
+    find_group(db, group_id).await?;
+    let input = input.validated(db).await?;
+    let position = units_of(db, group_id)
+        .await?
+        .last()
+        .map_or(1, |unit| unit.position + 1);
+    let now = now();
+    Ok(learning_unit::ActiveModel {
+        learning_group_id: Set(group_id),
+        topic_area_id: Set(input.topic_area_id),
+        name: Set(input.name),
+        kind: Set(input.kind),
+        lesson_quota: Set(input.lesson_quota),
+        description: Set(input.description),
+        position: Set(position),
+        created_at: Set(now),
+        updated_at: Set(now),
+        ..Default::default()
+    }
+    .insert(db)
+    .await?)
+}
+
+async fn show(
+    State(state): State<AppState>,
+    Path(group_id): Path<i32>,
+) -> Result<Json<Plan>, ApiError> {
+    find_group(&state.db, group_id).await?;
+    Ok(Json(load_plan(&state.db, group_id).await?))
+}
+
+async fn create(
+    State(state): State<AppState>,
+    Path(group_id): Path<i32>,
+    Json(input): Json<UnitInput>,
+) -> Result<(StatusCode, Json<Plan>), ApiError> {
+    let transaction = state.db.begin().await?;
+    insert(&transaction, group_id, input).await?;
+    let plan = load_plan(&transaction, group_id).await?;
+    transaction.commit().await?;
+    Ok((StatusCode::CREATED, Json(plan)))
+}
+
+async fn update(
+    State(state): State<AppState>,
+    Path(id): Path<i32>,
+    Json(input): Json<UnitInput>,
+) -> Result<Json<Plan>, ApiError> {
+    let transaction = state.db.begin().await?;
+    let unit = find(&transaction, id).await?;
+    let group_id = unit.learning_group_id;
+    let input = input.validated(&transaction).await?;
+
+    let mut unit = unit.into_active_model();
+    unit.name = Set(input.name);
+    unit.topic_area_id = Set(input.topic_area_id);
+    unit.kind = Set(input.kind);
+    unit.lesson_quota = Set(input.lesson_quota);
+    unit.description = Set(input.description);
+    unit.updated_at = Set(now());
+    unit.update(&transaction).await?;
+    let plan = load_plan(&transaction, group_id).await?;
+    transaction.commit().await?;
+    Ok(Json(plan))
+}
+
+/// Swaps a learning unit with its neighbour. At the end of the plan nothing
+/// changes.
+async fn shift(
+    State(state): State<AppState>,
+    Path(id): Path<i32>,
+    Json(input): Json<MoveInput>,
+) -> Result<Json<Plan>, ApiError> {
+    let transaction = state.db.begin().await?;
+    let unit = find(&transaction, id).await?;
+    let group_id = unit.learning_group_id;
+    let units = units_of(&transaction, group_id).await?;
+    let index = units.iter().position(|other| other.id == id);
+    let neighbour = index
+        .and_then(|index| match input.direction {
+            Direction::Up => index.checked_sub(1),
+            Direction::Down => index.checked_add(1),
+        })
+        .and_then(|index| units.get(index));
+    if let Some(neighbour) = neighbour {
+        let now = now();
+        for (moved, position) in [(&unit, neighbour.position), (neighbour, unit.position)] {
+            let mut moved = moved.clone().into_active_model();
+            moved.position = Set(position);
+            moved.updated_at = Set(now);
+            moved.update(&transaction).await?;
+        }
+    }
+    let plan = load_plan(&transaction, group_id).await?;
+    transaction.commit().await?;
+    Ok(Json(plan))
+}
+
+async fn remove(
+    State(state): State<AppState>,
+    Path(id): Path<i32>,
+) -> Result<Json<Plan>, ApiError> {
+    let transaction = state.db.begin().await?;
+    let unit = find(&transaction, id).await?;
+    learning_unit::Entity::delete_by_id(id)
+        .exec(&transaction)
+        .await?;
+    let plan = load_plan(&transaction, unit.learning_group_id).await?;
+    transaction.commit().await?;
+    Ok(Json(plan))
+}

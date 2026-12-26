@@ -20,17 +20,21 @@ use crate::{
     calendar::{self, SchoolYearTemplate},
     catalog::{STARTER_CATALOG, import_valid},
     entity::{
-        catalog, competency, enrollment, group_membership, learning_group, lesson_block,
-        school_class, school_free_period, school_year, student, student::FormOfAddress, subject,
-        timetable, timetable_entry,
+        catalog, competency, enrollment, group_membership, learning_group,
+        learning_unit::{self, Kind},
+        lesson_block, school_class, school_free_period, school_year, student,
+        student::FormOfAddress,
+        subject, timetable, timetable_entry, topic_area,
     },
     learning_group::{add_period, insert as insert_group, insert_members, set_period},
+    learning_unit::{UnitInput, insert as insert_unit},
     lesson_block::{cancel_block, insert_manual, reconcile, split_block},
     school_class::insert as insert_class,
     school_year::insert_with_free_periods,
     student::insert_student,
     subject::insert as insert_subject,
     timetable::{EntryInput, TimetableInput, insert as insert_timetable, replace_entries},
+    topic_area::insert as insert_topic_area,
 };
 
 const SUBJECTS: [(&str, &str); 4] = [
@@ -50,6 +54,103 @@ const CLASSES: [(&str, usize); 8] = [
     ("8b", 18),
     ("9a", 16),
     ("9b", 17),
+];
+
+const TOPIC_AREAS: [&str; 4] = ["Holz", "Metall", "Kunststoff", "Elektro"];
+
+/// Learning group, topic area, kind, name, lessons and description.
+type UnitSpec = (
+    &'static str,
+    &'static str,
+    Kind,
+    &'static str,
+    i32,
+    Option<&'static str>,
+);
+
+/// The learning units in the order of the annual plans. "7a Technik" has
+/// lessons left, "7b Technik" has planned too many.
+const UNITS: [UnitSpec; 10] = [
+    (
+        "7a Technik",
+        "Holz",
+        Kind::FocusTopic,
+        "Sicher arbeiten in der Werkstatt",
+        8,
+        Some("Werkraumordnung, Schutzausrüstung, Handwerkzeuge"),
+    ),
+    (
+        "7a Technik",
+        "Holz",
+        Kind::Workpiece,
+        "Schlüsselbrett",
+        24,
+        Some("Anreißen, Sägen, Bohren, Schleifen. Massivholz"),
+    ),
+    (
+        "7a Technik",
+        "Metall",
+        Kind::Course,
+        "Ständerbohrmaschine",
+        6,
+        None,
+    ),
+    (
+        "7a Technik",
+        "Metall",
+        Kind::Workpiece,
+        "Flaschenöffner",
+        20,
+        Some("Feilen, Bohren, Biegen. Flachstahl"),
+    ),
+    (
+        "7a Technik",
+        "Kunststoff",
+        Kind::Workpiece,
+        "Handyhalter",
+        18,
+        Some("Acrylglas warm umformen"),
+    ),
+    (
+        "7a Technik",
+        "Elektro",
+        Kind::FocusTopic,
+        "Einfacher Stromkreis",
+        12,
+        None,
+    ),
+    (
+        "7a Technik",
+        "Elektro",
+        Kind::Workpiece,
+        "Taschenlampe",
+        20,
+        None,
+    ),
+    (
+        "7b Technik",
+        "Holz",
+        Kind::Workpiece,
+        "Nistkasten",
+        36,
+        None,
+    ),
+    (
+        "7b Technik",
+        "Metall",
+        Kind::Workpiece,
+        "Flaschenöffner",
+        24,
+        None,
+    ),
+    (
+        "7b Technik",
+        "Elektro",
+        Kind::Workpiece,
+        "Taschenlampe",
+        20,
+        None,
+    ),
 ];
 
 /// Which part of a class belongs to a learning group.
@@ -246,6 +347,8 @@ pub struct Counts {
     pub timetables: u64,
     pub timetable_entries: u64,
     pub lesson_blocks: u64,
+    pub topic_areas: u64,
+    pub learning_units: u64,
 }
 
 impl Counts {
@@ -261,7 +364,7 @@ impl std::fmt::Display for Counts {
             "{} Schuljahre, {} unterrichtsfreie Zeiten, {} Fächer, {} Klassen, \
              {} Kataloge mit {} Kompetenzen, {} Schüler, \
              {} Lerngruppen mit {} Mitgliedschaften, {} Stundenpläne mit {} Einträgen, \
-             {} Unterrichtsblöcke",
+             {} Unterrichtsblöcke, {} Themenbereiche, {} Lerneinheiten",
             self.school_years,
             self.free_periods,
             self.subjects,
@@ -273,7 +376,9 @@ impl std::fmt::Display for Counts {
             self.group_memberships,
             self.timetables,
             self.timetable_entries,
-            self.lesson_blocks
+            self.lesson_blocks,
+            self.topic_areas,
+            self.learning_units
         )
     }
 }
@@ -302,12 +407,16 @@ async fn count(db: &impl ConnectionTrait) -> Result<Counts> {
         timetables: timetable::Entity::find().count(db).await?,
         timetable_entries: timetable_entry::Entity::find().count(db).await?,
         lesson_blocks: lesson_block::Entity::find().count(db).await?,
+        topic_areas: topic_area::Entity::find().count(db).await?,
+        learning_units: learning_unit::Entity::find().count(db).await?,
     })
 }
 
 /// Deletes all domain data. Account, sessions and login tokens stay (E3).
 async fn clear(db: &impl ConnectionTrait) -> Result<()> {
     // Dependent rows first.
+    learning_unit::Entity::delete_many().exec(db).await?;
+    topic_area::Entity::delete_many().exec(db).await?;
     lesson_block::Entity::delete_many().exec(db).await?;
     timetable_entry::Entity::delete_many().exec(db).await?;
     timetable::Entity::delete_many().exec(db).await?;
@@ -492,6 +601,21 @@ async fn fill(db: &impl ConnectionTrait, today: NaiveDate) -> Result<String> {
     let group_id = moved.learning_group_id;
     cancel_block(db, moved, Some("Wandertag")).await?;
     insert_manual(db, group_id, monday + Duration::days(4), 1, 2).await?;
+
+    let mut area_ids = HashMap::new();
+    for name in TOPIC_AREAS {
+        area_ids.insert(name, insert_topic_area(db, name).await?.id);
+    }
+    for (group, area, kind, name, lesson_quota, description) in UNITS {
+        let input = UnitInput {
+            name: name.to_owned(),
+            topic_area_id: area_ids[area],
+            kind,
+            lesson_quota,
+            description: description.map(str::to_owned),
+        };
+        insert_unit(db, groups[group].0.id, input).await?;
+    }
 
     Ok(year.name)
 }

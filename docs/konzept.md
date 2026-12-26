@@ -151,7 +151,7 @@ Nicht im Startkatalog: 1.1 und alle weiteren entwicklungsbezogenen Abschnitte, 1
 - J2: Themenbereiche sind die eigene Ordnung des Lehrers, z. B. nach Material (Holz, Metall, Kunststoff, Elektro). Sie müssen nicht der Lehrplangliederung folgen. Es gibt eine gemeinsame Liste für alle Lerngruppen und Schuljahre, gepflegt wie Fächer und Klassen.
 - J3: Eine Lerneinheit hat eine Art (Werkstück, Kurs oder Themenschwerpunkt), ein Stundenkontingent und eine freie Beschreibung. Die drei Arten sind fest.
 - J4: Kompetenzen werden der Lerneinheit zugeordnet. Beim Themenbereich lassen sich Kompetenzen hinterlegen, die bei neuen Lerneinheiten vorausgewählt sind und dort einzeln abgewählt oder ergänzt werden. Es gilt allein die Liste der Lerneinheit. Spätere Änderungen am Themenbereich wirken nur auf neue Lerneinheiten.
-- J5: florg zeigt je Gruppe geplante gegen verfügbare Stunden.
+- J5: florg zeigt je Gruppe geplante gegen verfügbare Stunden. Sind zu viele Stunden verplant, weist florg darauf hin, sperrt aber nichts.
 - J6: florg verteilt die Lerneinheiten der Reihe nach auf die nicht ausgefallenen Blöcke der Gruppe. Die Verteilung wird immer berechnet und nie gespeichert. Fällt ein Block aus oder ändert sich der Stundenplan, rücken alle folgenden Lerneinheiten von selbst nach. Feste Termine für Lerneinheiten gibt es nicht. Die Regeln stehen in `docs/datenmodell.md` (D-J1 bis D-J4).
 - J7: Lerneinheiten lassen sich mit ihren Kompetenzen aus einer anderen Lerngruppe übernehmen, auch aus einem anderen Schuljahr, und als Datei exportieren und importieren. Die Datei hält sie auch über das Löschen eines Schuljahres hinaus. Eine eigene Vorlagenverwaltung gibt es nicht. Stückliste und Kriterienraster kommen mit Stufe 6 und 7 dazu.
 - J8: florg zeigt, welche ausgewählten Kompetenzen im Jahr noch keiner Lerneinheit zugeordnet sind.
@@ -285,7 +285,7 @@ Nicht im Startkatalog: 1.1 und alle weiteren entwicklungsbezogenen Abschnitte, 1
 - Eine Änderung wird erst angezeigt, wenn der Server sie bestätigt hat. Das gilt überall, auch bei der Erfassung im Unterricht. Solange die Anfrage läuft, zeigt das auslösende Element einen Kreisel und ist gesperrt; der Rest der Seite bleibt bedienbar. Bei einem Fehler bleibt der alte Stand stehen, und eine Meldung erscheint. Die Oberfläche zeigt nie einen Wert vorab an, den sie später zurücknehmen müsste.
 - Die Statusleiste zeigt "Speichert …", solange eine Änderung unterwegs ist. Kreisel und Hinweis erscheinen erst nach kurzer Verzögerung, damit bei schneller Verbindung nichts flackert.
 - Listen kommen ohne Blättern aus. Jede Liste ist durch ihren Zusammenhang begrenzt, etwa auf ein Schuljahr oder eine Lerngruppe (siehe Mengengerüst), und lässt sich filtern und durchsuchen.
-- Die Kopfzeile hat zwei Zeilen. Die erste gilt allgemein: links "Schuljahre", "Fächer", "Klassen" und "Kataloge", rechts "Konto" und "Abmelden". Die zweite gilt für das aktive Schuljahr: links dessen Auswahl, daneben die Seiten dieses Schuljahres. Gibt es noch kein Schuljahr, entfällt die zweite Zeile.
+- Die Kopfzeile hat zwei Zeilen. Die erste gilt allgemein: links "Schuljahre", "Fächer", "Klassen", "Themenbereiche" und "Kataloge", rechts "Konto" und "Abmelden". Die zweite gilt für das aktive Schuljahr: links dessen Auswahl, daneben die Seiten dieses Schuljahres. Gibt es noch kein Schuljahr, entfällt die zweite Zeile.
 - Aktiv ist das Schuljahr, das zuletzt gewählt wurde. Ohne Wahl ist es das Schuljahr, in dem das heutige Datum liegt, sonst das jüngste.
 - Eine Statusleiste am unteren Bildschirmrand zeigt rechts, ob das Backend erreichbar ist.
 - Ausgaben sind als Text kopierbar und als PDF druckbar.
@@ -357,7 +357,7 @@ Stufe 1 wäre als ein einziger Pull Request zu groß zum Testen. Sie wird deshal
 | Nr. | Inhalt | Was danach testbar ist | Stand |
 | --- | --- | --- | --- |
 | 2A | Kataloge: Import mit Vorschau, Ansicht als Baum, Löschen, Startkatalog | 60 Kompetenzen in 13 Abschnitten sind sichtbar | erledigt |
-| 2B | Themenbereiche und Lerneinheiten mit Stundenkontingent und Reihenfolge (J1 bis J3, J5) | Jahresplan anlegen, geplante gegen verfügbare Stunden sehen | offen |
+| 2B | Themenbereiche und Lerneinheiten mit Stundenkontingent und Reihenfolge (J1 bis J3, J5) | Jahresplan anlegen, geplante gegen verfügbare Stunden sehen | erledigt |
 | 2C | Lerneinheiten auf Blöcke verteilen (J6) | Termine stehen im Jahresplan und an den Blöcken, ein Ausfall verschiebt sie | offen |
 | 2D | Kompetenzen je Lerngruppe auswählen, bei Themenbereichen hinterlegen, Lerneinheiten zuordnen (K5, K10, J4, J8) | Offene Kompetenzen werden angezeigt | offen |
 | 2E | Lerneinheiten aus einer anderen Lerngruppe übernehmen (J7) | Den Plan der 7a in die 7b kopieren | offen |

@@ -20,10 +20,11 @@ use crate::{
     AppState,
     db::now,
     entity::{
-        group_membership, learning_group, lesson_block, school_year, student::FormOfAddress,
-        subject, timetable_entry,
+        group_membership, learning_group, learning_unit, lesson_block, school_year,
+        student::FormOfAddress, subject, timetable_entry,
     },
     error::ApiError,
+    learning_unit::planned_lessons,
     lesson_block::{hint_counts, lesson_budgets},
     school_class::sort_key,
     student::{StudentRow, load_rows as load_students},
@@ -59,6 +60,8 @@ struct GroupSummary {
     member_count: usize,
     /// Lessons of all blocks that are not cancelled (D-B6).
     lesson_budget: i64,
+    /// Lessons of all learning units in the annual plan (J5).
+    planned_lessons: i64,
     /// Blocks that need a look (D-B4).
     hint_count: usize,
 }
@@ -485,6 +488,7 @@ async fn list(
     let mut members: HashMap<i32, HashSet<i32>> = HashMap::new();
     let group_ids: Vec<_> = groups.iter().map(|group| group.id).collect();
     let budgets = lesson_budgets(&state.db, group_ids.clone()).await?;
+    let planned = planned_lessons(&state.db, group_ids.clone()).await?;
     for membership in memberships_of(&state.db, group_ids).await? {
         members
             .entry(membership.learning_group_id)
@@ -504,6 +508,7 @@ async fn list(
                 subject_short_name: subject.short_name.clone(),
                 member_count: members.get(&group.id).map_or(0, HashSet::len),
                 lesson_budget: budgets.get(&group.id).copied().unwrap_or(0),
+                planned_lessons: planned.get(&group.id).copied().unwrap_or(0),
                 hint_count: hints.get(&group.id).copied().unwrap_or(0),
             })
         })
@@ -578,6 +583,10 @@ async fn remove(
             "Die Lerngruppe hat noch von Hand geänderte Blöcke. Setze zuerst deren Tage zurück.",
         ));
     }
+    learning_unit::Entity::delete_many()
+        .filter(learning_unit::Column::LearningGroupId.eq(id))
+        .exec(&transaction)
+        .await?;
     group_membership::Entity::delete_many()
         .filter(group_membership::Column::LearningGroupId.eq(id))
         .exec(&transaction)

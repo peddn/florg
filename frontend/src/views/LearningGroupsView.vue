@@ -87,6 +87,7 @@ async function create(input) {
             <th scope="col" class="hidden px-4 py-2 font-medium sm:table-cell">Fach</th>
             <th scope="col" class="px-4 py-2 text-right font-medium">Schüler</th>
             <th scope="col" class="px-4 py-2 text-right font-medium">Stunden</th>
+            <th scope="col" class="hidden px-4 py-2 text-right font-medium sm:table-cell">Verplant</th>
           </tr>
         </thead>
         <tbody class="divide-y divide-slate-200">
@@ -108,6 +109,12 @@ async function create(input) {
             <td class="hidden px-4 py-3 sm:table-cell">{{ group.subject_name }}</td>
             <td class="px-4 py-3 text-right tabular-nums">{{ group.member_count }}</td>
             <td class="px-4 py-3 text-right tabular-nums">{{ group.lesson_budget }}</td>
+            <td
+              class="hidden px-4 py-3 text-right tabular-nums sm:table-cell"
+              :class="{ 'font-medium text-amber-800': group.planned_lessons > group.lesson_budget }"
+            >
+              {{ group.planned_lessons }}
+            </td>
           </tr>
         </tbody>
       </table>

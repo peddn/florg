@@ -2,6 +2,7 @@ import { createRouter, createWebHistory } from 'vue-router'
 
 import { useAuthStore } from '../stores/auth'
 import AccountView from '../views/AccountView.vue'
+import AnnualPlanView from '../views/AnnualPlanView.vue'
 import CatalogsView from '../views/CatalogsView.vue'
 import CatalogView from '../views/CatalogView.vue'
 import ConfirmView from '../views/ConfirmView.vue'
@@ -14,6 +15,7 @@ import SchoolYearView from '../views/SchoolYearView.vue'
 import StudentsView from '../views/StudentsView.vue'
 import SubjectsView from '../views/SubjectsView.vue'
 import TimetableView from '../views/TimetableView.vue'
+import TopicAreasView from '../views/TopicAreasView.vue'
 
 const router = createRouter({
   history: createWebHistory(),
@@ -35,12 +37,18 @@ const router = createRouter({
       component: LearningGroupView,
     },
     {
+      path: '/schuljahre/:yearId(\\d+)/lerngruppen/:groupId(\\d+)/jahresplan',
+      name: 'annualPlan',
+      component: AnnualPlanView,
+    },
+    {
       path: '/schuljahre/:yearId(\\d+)/stundenplan',
       name: 'timetable',
       component: TimetableView,
     },
     { path: '/faecher', name: 'subjects', component: SubjectsView },
     { path: '/klassen', name: 'schoolClasses', component: SchoolClassesView },
+    { path: '/themenbereiche', name: 'topicAreas', component: TopicAreasView },
     { path: '/kataloge', name: 'catalogs', component: CatalogsView },
     { path: '/kataloge/:catalogId(\\d+)', name: 'catalog', component: CatalogView },
     { path: '/konto', name: 'account', component: AccountView },

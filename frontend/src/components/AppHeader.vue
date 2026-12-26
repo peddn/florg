@@ -18,6 +18,7 @@ const generalLinks = [
   { name: 'schoolYears', label: 'Schuljahre', below: [] },
   { name: 'subjects', label: 'Fächer', below: [] },
   { name: 'schoolClasses', label: 'Klassen', below: [] },
+  { name: 'topicAreas', label: 'Themenbereiche', below: [] },
   { name: 'catalogs', label: 'Kataloge', below: ['catalog'] },
 ]
 
@@ -25,7 +26,7 @@ const generalLinks = [
 // as `yearId`.
 const yearLinks = [
   { name: 'students', label: 'Schüler', below: [] },
-  { name: 'learningGroups', label: 'Lerngruppen', below: ['learningGroup'] },
+  { name: 'learningGroups', label: 'Lerngruppen', below: ['learningGroup', 'annualPlan'] },
   { name: 'timetable', label: 'Stundenplan', below: [] },
   { name: 'schoolYear', label: 'Unterrichtsfreie Zeiten', below: [] },
 ]

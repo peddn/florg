@@ -41,3 +41,4 @@ function defineListStore(name, path) {
 
 export const useSubjectsStore = defineListStore('subjects', '/subjects')
 export const useSchoolClassesStore = defineListStore('schoolClasses', '/classes')
+export const useTopicAreasStore = defineListStore('topicAreas', '/topic-areas')

@@ -2,7 +2,7 @@
 
 florg ("Fachlehrer Organizer") unterstützt bayerische Fachlehrer bei Jahresplanung, Wochenplanung, Unterrichtsnachweis, Schülerbeobachtung, Zeugnisbemerkungen, Noten und Materialkosten.
 
-Das Projekt ist im Aufbau. Bisher gibt es das Grundgerüst, die Anmeldung, Schuljahre mit Ferien und Feiertagen, die Listen der Fächer und Klassen, die Kataloge mit Kompetenzen, die Schüler je Schuljahr mit CSV-Import und Übernahme aus einem anderen Schuljahr, die Lerngruppen mit ihren Mitgliedern sowie den Stundenplan mit Unterrichtsblöcken und Stundenbudget.
+Das Projekt ist im Aufbau. Bisher gibt es das Grundgerüst, die Anmeldung, Schuljahre mit Ferien und Feiertagen, die Listen der Fächer und Klassen, die Kataloge mit Kompetenzen, die Schüler je Schuljahr mit CSV-Import und Übernahme aus einem anderen Schuljahr, die Lerngruppen mit ihren Mitgliedern, den Stundenplan mit Unterrichtsblöcken und Stundenbudget sowie den Jahresplan je Lerngruppe mit Themenbereichen und Lerneinheiten.
 
 - Konzept und Regeln: [`docs/konzept.md`](docs/konzept.md)
 - Datenmodell: [`docs/datenmodell.md`](docs/datenmodell.md)
@@ -249,7 +249,7 @@ Lösche das Verzeichnis `restore` nach dem Zurückspielen wieder.
 
 ## Beispieldaten
 
-Zum Ausprobieren und Testen füllt ein Befehl die Datenbank mit Beispieldaten: das Schuljahr nach dem laufenden mit Ferien und Feiertagen, vier Fächer, acht Klassen, der Startkatalog mit 60 Kompetenzen, 140 Schüler mit erfundenen Namen und acht Lerngruppen, davon vier klassenübergreifend, sowie zwei Stundenpläne mit A/B-Wechsel und die Unterrichtsblöcke daraus. Ein Block ist geteilt, einer verschoben. Jeder Lauf erzeugt dieselben Daten.
+Zum Ausprobieren und Testen füllt ein Befehl die Datenbank mit Beispieldaten: das Schuljahr nach dem laufenden mit Ferien und Feiertagen, vier Fächer, acht Klassen, der Startkatalog mit 60 Kompetenzen, 140 Schüler mit erfundenen Namen und acht Lerngruppen, davon vier klassenübergreifend, sowie zwei Stundenpläne mit A/B-Wechsel und die Unterrichtsblöcke daraus. Ein Block ist geteilt, einer verschoben. Zwei Lerngruppen haben einen Jahresplan. Jeder Lauf erzeugt dieselben Daten.
 
 ```sh
 cd backend

@@ -9,8 +9,9 @@ use common::{Browser, TestApp, json};
 use florg::{
     demo_data,
     entity::{
-        enrollment, group_membership, learning_group, lesson_block, school_class,
-        school_free_period, school_year, student, subject, timetable, timetable_entry,
+        catalog, enrollment, group_membership, learning_group, learning_unit, lesson_block,
+        school_class, school_free_period, school_year, student, subject, timetable,
+        timetable_entry, topic_area,
     },
 };
 use sea_orm::{ColumnTrait, EntityTrait, PaginatorTrait, QueryFilter};
@@ -198,6 +199,15 @@ async fn school_year_is_deleted_with_everything_in_it() {
     let uri = format!("/api/learning-groups/{group}/members");
     let body = value!({ "student_ids": [kept] });
     f.send("POST", &uri, Some(body), StatusCode::OK).await;
+    let area = topic_area::Entity::find()
+        .one(&f.app.db)
+        .await
+        .unwrap()
+        .unwrap();
+    let body = value!({ "name": "Regal", "topic_area_id": area.id, "kind": "workpiece",
+        "lesson_quota": 10, "description": null });
+    let uri = format!("/api/learning-groups/{group}/learning-units");
+    f.send("POST", &uri, Some(body), StatusCode::CREATED).await;
     let body = value!({ "name": "Plan", "valid_from": "2028-09-12", "cycle_length": 1 });
     let uri = format!("{next}/timetables");
     let table = f.send("POST", &uri, Some(body), StatusCode::CREATED).await["id"].clone();
@@ -219,6 +229,7 @@ async fn school_year_is_deleted_with_everything_in_it() {
             "students_deleted": 139,
             "students_kept": 1,
             "learning_groups": 8,
+            "learning_units": 10,
             "timetables": 2,
             "lesson_blocks": 409,
             "free_periods": 18,
@@ -245,7 +256,10 @@ async fn school_year_is_deleted_with_everything_in_it() {
     assert_eq!(rows!(f, timetable_entry), 1);
     assert_eq!(rows!(f, lesson_block), next_blocks);
     assert_eq!(rows!(f, school_free_period), next_periods);
-    // Subjects and classes belong to no school year.
+    assert_eq!(rows!(f, learning_unit), 1);
+    // These belong to no school year.
+    assert_eq!(rows!(f, topic_area), 4);
+    assert_eq!(rows!(f, catalog), 1);
     assert_eq!(rows!(f, subject), 4);
     assert_eq!(rows!(f, school_class), 8);
 }

@@ -31,6 +31,8 @@ const EXPECTED: Counts = Counts {
     // 407 from the timetable, checked against a separate count of the
     // calendar. One is split, and one was created by hand.
     lesson_blocks: 409,
+    topic_areas: 4,
+    learning_units: 10,
 };
 
 async fn get(app: &TestApp, browser: &mut common::Browser, uri: &str) -> Value {

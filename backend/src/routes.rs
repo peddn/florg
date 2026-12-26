@@ -10,8 +10,8 @@ use tower_http::{
 };
 
 use crate::{
-    AppState, auth, catalog, deletion, learning_group, lesson_block, school_class, school_year,
-    student, subject, timetable,
+    AppState, auth, catalog, deletion, learning_group, learning_unit, lesson_block, school_class,
+    school_year, student, subject, timetable, topic_area,
 };
 
 /// Builds the application router.
@@ -30,6 +30,8 @@ pub fn router(state: AppState, frontend_dir: Option<&Path>) -> Router {
         .merge(catalog::routes())
         .merge(student::routes())
         .merge(learning_group::routes())
+        .merge(topic_area::routes())
+        .merge(learning_unit::routes())
         .merge(timetable::routes())
         .merge(lesson_block::routes())
         .merge(deletion::routes());

@@ -261,7 +261,13 @@ function periodText(member) {
         <p class="mt-1 text-slate-600">
           {{ group.subject_name }}<template v-if="year"> · Schuljahr {{ year.name }}</template>
         </p>
-        <div class="mt-3 flex gap-2">
+        <div class="mt-3 flex flex-wrap gap-2">
+          <RouterLink
+            :to="{ name: 'annualPlan', params: route.params }"
+            class="rounded-lg bg-teal-700 px-3 py-2 text-sm font-medium text-white hover:bg-teal-800"
+          >
+            Jahresplan
+          </RouterLink>
           <button
             type="button"
             class="rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium hover:bg-slate-100"
@@ -572,7 +578,7 @@ function periodText(member) {
       <ConfirmDialog
         :open="dialog?.type === 'delete'"
         title="Lerngruppe löschen?"
-        :message="`„${group.name}“ wird gelöscht. Die Schüler bleiben im Schuljahr erhalten.`"
+        :message="`„${group.name}“ wird mit ihrem Jahresplan gelöscht. Die Schüler bleiben im Schuljahr erhalten.`"
         :busy="busy"
         :error="error"
         @confirm="remove"

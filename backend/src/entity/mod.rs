@@ -1,5 +1,6 @@
 //! Database entities (data model, part 2).
 
+pub mod absence;
 pub mod account;
 pub mod catalog;
 pub mod competency;

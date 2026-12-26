@@ -1,4 +1,4 @@
-//! Lesson records against the HTTP API (concept W3 to W6, W8).
+//! Lesson records and absences against the HTTP API (concept W3 to W6, W8).
 
 mod common;
 
@@ -150,7 +150,8 @@ impl Fixture {
 }
 
 fn record(unit: Value, finished: bool) -> Value {
-    value!({ "learning_unit_id": unit, "remark": null, "technique_ids": [], "finished": finished })
+    value!({ "learning_unit_id": unit, "remark": null, "technique_ids": [], "finished": finished,
+        "absent_student_ids": [] })
 }
 
 #[tokio::test]
@@ -168,6 +169,9 @@ async fn records_need_a_session() {
             .await;
         assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
     }
+    let uri = "/api/lesson-blocks/1/members";
+    let response = app.get(&mut Browser::default(), uri).await;
+    assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
 }
 
 #[tokio::test]
@@ -216,7 +220,7 @@ async fn a_record_keeps_its_content_and_can_be_changed() {
     let uri = f.record_uri(0).await;
     let input = value!({
         "learning_unit_id": a, "remark": "  Vertretung ", "technique_ids": [technique],
-        "finished": false,
+        "finished": false, "absent_student_ids": [],
     });
     f.ok("PUT", &uri, input).await;
     let week_uri = "/api/school-years/1/week?day=2026-09-07";
@@ -224,7 +228,8 @@ async fn a_record_keeps_its_content_and_can_be_changed() {
     let block = &week["days"][0]["blocks"][0];
     assert_eq!(
         block["record"],
-        value!({ "remark": "Vertretung", "technique_ids": [technique], "techniques": ["Sägen"] })
+        value!({ "remark": "Vertretung", "technique_ids": [technique], "techniques": ["Sägen"],
+            "absent_student_ids": [] })
     );
     assert_eq!(block["open"], false);
     // The other four are over and open. The oldest comes first.
@@ -251,7 +256,7 @@ async fn a_record_keeps_its_content_and_can_be_changed() {
     assert_eq!(block["unplanned"], false);
     assert_eq!(
         block["record"],
-        value!({ "remark": null, "technique_ids": [], "techniques": [] })
+        value!({ "remark": null, "technique_ids": [], "techniques": [], "absent_student_ids": [] })
     );
     f.ok("DELETE", &unit, Value::Null).await;
     f.ok("DELETE", &technique, Value::Null).await;
@@ -269,9 +274,9 @@ async fn invalid_records_are_refused() {
         record(foreign, false),
         record(value!(99), false),
         record(Value::Null, true),
-        value!({ "learning_unit_id": null, "remark": null, "technique_ids": [technique], "finished": false }),
-        value!({ "learning_unit_id": a, "remark": null, "technique_ids": [99], "finished": false }),
-        value!({ "learning_unit_id": a, "remark": long, "technique_ids": [], "finished": false }),
+        value!({ "learning_unit_id": null, "remark": null, "technique_ids": [technique], "finished": false, "absent_student_ids": [] }),
+        value!({ "learning_unit_id": a, "remark": null, "technique_ids": [99], "finished": false, "absent_student_ids": [] }),
+        value!({ "learning_unit_id": a, "remark": long, "technique_ids": [], "finished": false, "absent_student_ids": [] }),
     ] {
         f.refused("PUT", &uri, bad).await;
     }
@@ -321,4 +326,96 @@ async fn blocks_in_the_future_have_no_record() {
         .flat_map(|day| day["blocks"].as_array().unwrap())
         .collect();
     assert_eq!(blocks[0]["recordable"], false);
+}
+
+fn absent(students: &[&Value]) -> Value {
+    value!({ "learning_unit_id": null, "remark": null, "technique_ids": [], "finished": false,
+        "absent_student_ids": students })
+}
+
+/// Anna is a member all year, Ben from 21 September, and Cem is none.
+async fn add_students(f: &mut Fixture) -> [Value; 3] {
+    let mut ids = Vec::new();
+    for name in ["Anna", "Ben", "Cem"] {
+        let student = value!({ "first_name": name, "form_of_address": "name_only" });
+        let student = f.ok("POST", "/api/school-years/1/students", student).await;
+        ids.push(student["id"].clone());
+    }
+    for (id, joined_on) in [(&ids[0], Value::Null), (&ids[1], Value::from("2026-09-21"))] {
+        let period = value!({ "student_id": id, "joined_on": joined_on, "left_on": null });
+        f.ok("POST", "/api/learning-groups/1/memberships", period)
+            .await;
+    }
+    ids.try_into().unwrap()
+}
+
+async fn absent_in_week(f: &mut Fixture, day: &str) -> Value {
+    let uri = format!("/api/school-years/1/week?day={day}");
+    let week = f.ok("GET", &uri, Value::Null).await;
+    week["days"][0]["blocks"][0]["record"]["absent_student_ids"].clone()
+}
+
+#[tokio::test]
+async fn only_members_of_that_day_can_be_missing() {
+    let mut f = Fixture::new().await;
+    let [anna, ben, cem] = add_students(&mut f).await;
+    for (index, names) in [(0, vec!["Anna"]), (2, vec!["Anna", "Ben"])] {
+        let uri = f.record_uri(index).await.replace("record", "members");
+        let members = f.ok("GET", &uri, Value::Null).await;
+        let members = members.as_array().unwrap().iter();
+        let members: Vec<_> = members.map(|row| row["first_name"].clone()).collect();
+        assert_eq!(members, names);
+    }
+
+    let first = f.record_uri(0).await;
+    f.refused("PUT", &first, absent(&[&ben])).await;
+    f.refused("PUT", &first, absent(&[&anna, &cem])).await;
+    let third = f.record_uri(2).await;
+    f.ok("PUT", &third, absent(&[&anna, &ben, &anna])).await;
+    assert_eq!(
+        absent_in_week(&mut f, "2026-09-21").await,
+        value!([anna, ben])
+    );
+    // Saving again replaces them.
+    f.ok("PUT", &third, absent(&[&ben])).await;
+    assert_eq!(absent_in_week(&mut f, "2026-09-21").await, value!([ben]));
+}
+
+#[tokio::test]
+async fn absences_never_disappear_unnoticed() {
+    let mut f = Fixture::new().await;
+    let [anna, ben, _] = add_students(&mut f).await;
+    let third = f.record_uri(2).await;
+    f.ok("PUT", &third, absent(&[&ben])).await;
+
+    let group = f.ok("GET", "/api/learning-groups/1", Value::Null).await;
+    let member = |id: &Value| {
+        let members = group["members"].as_array().unwrap();
+        let member = members.iter().find(|row| row["student_id"] == *id);
+        format!("/api/group-memberships/{}", member.unwrap()["id"])
+    };
+    let (anna_member, ben_member) = (member(&anna), member(&ben));
+    let period = |joined: &str, left: Value| value!({ "joined_on": joined, "left_on": left });
+    let late = period("2026-09-22", Value::Null);
+    let message = f.refused("PUT", &ben_member, late.clone()).await;
+    assert!(message.contains(": 21.09.2026. "), "{message}");
+    f.refused("DELETE", &ben_member, Value::Null).await;
+    // The refused changes left no trace, and others are possible.
+    let left = period("2026-09-20", Value::from("2026-09-21"));
+    f.ok("PUT", &ben_member, left).await;
+    f.ok("PUT", &anna_member, late.clone()).await;
+
+    let student = format!("/api/school-years/1/students/{ben}");
+    let message = f.refused("DELETE", &student, Value::Null).await;
+    assert!(message.contains("vollständig"), "{message}");
+    let uri = format!("/api/students/{ben}/deletion");
+    let extent = f.ok("GET", &uri, Value::Null).await;
+    assert_eq!(extent["absences"], 1);
+
+    // Without the record there is no absence.
+    f.ok("DELETE", &third, Value::Null).await;
+    f.ok("PUT", &ben_member, late).await;
+    f.ok("PUT", &third, absent(&[])).await;
+    assert_eq!(absent_in_week(&mut f, "2026-09-21").await, value!([]));
+    f.ok("DELETE", &student, Value::Null).await;
 }

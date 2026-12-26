@@ -3,7 +3,7 @@
 // techniques, and its record (concept W1, W3).
 import { computed } from 'vue'
 
-import { periodRange } from '../format'
+import { countOf, periodRange } from '../format'
 import BusyButton from './BusyButton.vue'
 
 const props = defineProps({
@@ -23,6 +23,7 @@ const emit = defineEmits(['hold', 'edit'])
 const techniques = computed(
   () => (props.block.record ?? props.block.learning_unit)?.techniques ?? [],
 )
+const absentCount = computed(() => props.block.record?.absent_student_ids.length ?? 0)
 </script>
 
 <template>
@@ -87,6 +88,10 @@ const techniques = computed(
       <p v-else class="text-slate-500">
         {{ block.record ? 'Ohne Lerneinheit' : 'unverplant' }}
       </p>
+      <!-- Only how many: the names must not show on a projector (W6a). -->
+      <p v-if="absentCount" class="mt-1 font-medium text-red-800">
+        {{ countOf(absentCount, 'fehlt', 'fehlen') }}
+      </p>
       <p v-if="block.record?.remark" class="mt-1 whitespace-pre-line italic">
         {{ block.record.remark }}
       </p>
@@ -99,7 +104,10 @@ const techniques = computed(
           :busy="busy"
           @click="emit('hold')"
         >
-          {{ block.learning_unit ? 'Wie geplant gehalten' : 'Gehalten' }}
+          <span>
+            {{ block.learning_unit ? 'Wie geplant gehalten' : 'Gehalten' }}
+            <span class="block text-xs font-normal">niemand fehlt</span>
+          </span>
         </BusyButton>
         <button
           type="button"

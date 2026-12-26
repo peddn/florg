@@ -116,6 +116,7 @@ struct Record {
     technique_ids: Vec<i32>,
     /// Names of the techniques, sorted.
     techniques: Vec<String>,
+    absent_student_ids: Vec<i32>,
 }
 
 /// The day whose week is shown first: `day` or the next school day after
@@ -187,12 +188,13 @@ async fn load(
         .collect();
     let unit_list: Vec<_> = units.values().cloned().collect();
     let unit_techniques = techniques_of(db, &unit_list).await?;
-    let record_ids = blocks
+    let record_ids: Vec<i32> = blocks
         .iter()
         .filter_map(|block| plans[&block.learning_group_id].records.get(&block.id))
         .map(|record| record.id)
         .collect();
-    let mut record_techniques = lesson_record::techniques_of(db, record_ids).await?;
+    let mut record_techniques = lesson_record::techniques_of(db, record_ids.clone()).await?;
+    let mut absences = lesson_record::absences_of(db, record_ids).await?;
     let techniques = load_all(db).await?;
     let names_of = |ids: &[i32]| -> Vec<String> {
         techniques
@@ -229,6 +231,7 @@ async fn load(
                 remark: record.remark.clone(),
                 techniques: names_of(&technique_ids),
                 technique_ids,
+                absent_student_ids: absences.remove(&record.id).unwrap_or_default(),
             }
         });
         let active = block.status != Status::Cancelled;

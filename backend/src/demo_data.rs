@@ -21,14 +21,14 @@ use crate::{
     catalog::{STARTER_CATALOG, import_valid},
     distribution::plans_of,
     entity::{
-        catalog, competency, enrollment, group_membership, learning_group,
+        absence, catalog, competency, enrollment, group_membership, learning_group,
         learning_unit::{self, Kind},
         lesson_block, lesson_record, school_class, school_free_period, school_year, section,
         student,
         student::FormOfAddress,
         subject, technique, timetable, timetable_entry, topic_area,
     },
-    learning_group::{add_period, insert as insert_group, insert_members, set_period},
+    learning_group::{add_period, insert as insert_group, insert_members, members_on, set_period},
     learning_unit::{UnitInput, insert as insert_unit},
     lesson_block::{cancel_block, insert_manual, reconcile, split_block},
     lesson_record::{RecordInput, save as save_record},
@@ -350,6 +350,9 @@ const SPECIAL_RECORDS: (&str, [RecordSpec; 4]) = (
     ],
 );
 
+/// Every n-th past block has a missing student, every second one of them two.
+const ABSENCE_EVERY: usize = 4;
+
 /// Number of past blocks without a record.
 const OPEN_RECORDS: usize = 4;
 
@@ -471,6 +474,7 @@ pub struct Counts {
     pub techniques: u64,
     pub learning_units: u64,
     pub lesson_records: u64,
+    pub absences: u64,
 }
 
 impl Counts {
@@ -487,7 +491,7 @@ impl std::fmt::Display for Counts {
              {} Kataloge mit {} Kompetenzen, {} Schüler, \
              {} Lerngruppen mit {} Mitgliedschaften, {} Stundenpläne mit {} Einträgen, \
              {} Unterrichtsblöcke, {} Themenbereiche, {} Arbeitstechniken, {} Lerneinheiten, \
-             {} Nachweise",
+             {} Nachweise mit {} Fehlzeiten",
             self.school_years,
             self.free_periods,
             self.subjects,
@@ -503,7 +507,8 @@ impl std::fmt::Display for Counts {
             self.topic_areas,
             self.techniques,
             self.learning_units,
-            self.lesson_records
+            self.lesson_records,
+            self.absences
         )
     }
 }
@@ -536,13 +541,14 @@ async fn count(db: &impl ConnectionTrait) -> Result<Counts> {
         techniques: technique::Entity::find().count(db).await?,
         learning_units: learning_unit::Entity::find().count(db).await?,
         lesson_records: lesson_record::Entity::find().count(db).await?,
+        absences: absence::Entity::find().count(db).await?,
     })
 }
 
 /// Deletes all domain data. Account, sessions and login tokens stay (E3).
 async fn clear(db: &impl ConnectionTrait) -> Result<()> {
     // Dependent rows first. Assigned competencies and techniques go with
-    // their learning unit, topic area or record.
+    // their learning unit, topic area or record, absences with their record.
     lesson_record::Entity::delete_many().exec(db).await?;
     learning_unit::Entity::delete_many().exec(db).await?;
     topic_area::Entity::delete_many().exec(db).await?;
@@ -619,6 +625,26 @@ async fn block_on(
         .context("the example timetable has a lesson on this day")
 }
 
+/// The students missing in the n-th past block.
+async fn missing_students(
+    db: &impl ConnectionTrait,
+    block: &lesson_block::Model,
+    index: usize,
+) -> Result<Vec<i32>> {
+    if !index.is_multiple_of(ABSENCE_EVERY) {
+        return Ok(Vec::new());
+    }
+    let turn = index / ABSENCE_EVERY;
+    let members = members_on(db, block.learning_group_id, block.date).await?;
+    Ok(members
+        .iter()
+        .cycle()
+        .skip(turn * 5 % members.len().max(1))
+        .take((1 + turn % 2).min(members.len()))
+        .map(|student| student.id)
+        .collect())
+}
+
 /// Records of the past blocks, as planned except for `SPECIAL_RECORDS`. The
 /// latest ones stay open (W3b).
 async fn insert_records(
@@ -643,7 +669,7 @@ async fn insert_records(
             }),
             remark: remark.map(str::to_owned),
             technique_ids: used.iter().map(|name| techniques[name]).collect(),
-            finished: false,
+            ..Default::default()
         };
         save_record(db, block, input, today).await?;
     }
@@ -656,7 +682,7 @@ async fn insert_records(
         .collect();
     past.sort_by_key(|(block, _)| (block.date, block.first_period, block.id));
     past.truncate(past.len().saturating_sub(OPEN_RECORDS));
-    for (block, unit) in past {
+    for (index, (block, unit)) in past.into_iter().enumerate() {
         if plans[&block.learning_group_id]
             .records
             .contains_key(&block.id)
@@ -665,6 +691,7 @@ async fn insert_records(
         }
         let input = RecordInput {
             learning_unit_id: unit.map(|unit| unit.id),
+            absent_student_ids: missing_students(db, block, index).await?,
             ..Default::default()
         };
         save_record(db, block, input, today).await?;

@@ -25,6 +25,10 @@ export const useWeekStore = defineStore('week', {
     removeRecord(blockId) {
       return this.change(api('DELETE', `/lesson-blocks/${blockId}/record`))
     },
+    // The students who belong to the group on the day of the block.
+    membersOf(blockId) {
+      return api('GET', `/lesson-blocks/${blockId}/members`)
+    },
     async change(request) {
       const result = await request
       return result.ok ? this.reload() : result

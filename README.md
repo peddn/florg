@@ -249,7 +249,7 @@ Lösche das Verzeichnis `restore` nach dem Zurückspielen wieder.
 
 ## Beispieldaten
 
-Zum Ausprobieren und Testen füllt ein Befehl die Datenbank mit Beispieldaten: das laufende Schuljahr, in den Sommerferien das nächste, mit Ferien und Feiertagen, vier Fächer, acht Klassen, der Startkatalog mit 60 Kompetenzen, drei eigene Kompetenzen, neun Arbeitstechniken, 140 Schüler mit erfundenen Namen und acht Lerngruppen, davon vier klassenübergreifend, sowie zwei Stundenpläne mit A/B-Wechsel und die Unterrichtsblöcke daraus. Ein Block ist geteilt, einer verschoben. Zwei Lerngruppen haben einen Jahresplan. Vergangene Blöcke haben einen Nachweis, bis auf die letzten vier. Innerhalb eines Schuljahres erzeugt jeder Lauf dieselben Daten, nur die Zahl der Nachweise wächst mit dem Datum.
+Zum Ausprobieren und Testen füllt ein Befehl die Datenbank mit Beispieldaten: das laufende Schuljahr, in den Sommerferien das nächste, mit Ferien und Feiertagen, vier Fächer, acht Klassen, der Startkatalog mit 60 Kompetenzen, drei eigene Kompetenzen, neun Arbeitstechniken, 140 Schüler mit erfundenen Namen und acht Lerngruppen, davon vier klassenübergreifend, sowie zwei Stundenpläne mit A/B-Wechsel und die Unterrichtsblöcke daraus. Ein Block ist geteilt, einer verschoben. Zwei Lerngruppen haben einen Jahresplan. Vergangene Blöcke haben einen Nachweis, bis auf die letzten vier, und in einigen fehlen Schüler. Innerhalb eines Schuljahres erzeugt jeder Lauf dieselben Daten, nur die Zahl der Nachweise wächst mit dem Datum.
 
 ```sh
 cd backend
@@ -262,7 +262,7 @@ Enthält die Datenbank schon Fachdaten, bricht der Befehl ab. Mit `--reset` lös
 cargo run -- demo-data --reset
 ```
 
-- `--reset` löscht Schuljahre, unterrichtsfreie Zeiten, Fächer, Klassen, Schüler, Lerngruppen, Stundenpläne, Unterrichtsblöcke und Nachweise. Konto und Sitzungen bleiben erhalten, du bleibst also angemeldet.
+- `--reset` löscht Schuljahre, unterrichtsfreie Zeiten, Fächer, Klassen, Schüler, Lerngruppen, Stundenpläne, Unterrichtsblöcke, Nachweise und Fehlzeiten. Konto und Sitzungen bleiben erhalten, du bleibst also angemeldet.
 - `--reset` ist gesperrt, solange SMTP-Werte gesetzt sind. Das schützt eine Instanz im Betrieb vor einem Versehen.
 - Das Backend darf dabei weiterlaufen. Lade danach die Seite im Browser neu.
 - Offene Anmeldelinks bleiben ebenfalls erhalten und zählen weiter zur Grenze von drei Links in 15 Minuten.

@@ -172,7 +172,8 @@ Nicht im Startkatalog: 1.1 und alle weiteren entwicklungsbezogenen Abschnitte, 1
 - W5: Verschiebt sich ein Block oder fällt er aus, rücken die folgenden Lerneinheiten von selbst nach (J6). Gehaltene Stunden zählen für die Lerneinheit, die im Nachweis steht. Was von jeder Lerneinheit übrig ist, verteilt florg der Reihe nach auf die kommenden Blöcke: Vorgezogenes wird später abgezogen, und dauert eine Lerneinheit länger, rückt alles Weitere nach hinten.
 - W5a: Ist eine Lerneinheit früher fertig, setzt das Häkchen "Lerneinheit ist fertig" im Nachweis ihr Stundenkontingent auf die gehaltenen Stunden. War sie schon länger als geplant, bleibt es, wie es ist. Einen Status "fertig" gibt es nicht. Das Kontingent bleibt im Jahresplan änderbar.
 - W6: Der Nachweis enthält Datum, Gruppe, Dauer, Lerneinheit, Fehlende und optional eine Bemerkung. Freiwillig lassen sich Arbeitstechniken der Lerneinheit antippen, die dran waren.
-- W6a: Angetippt wird nur, wer fehlt. Gezeigt werden die Schüler, die an diesem Tag zur Lerngruppe gehören. Einen Grund speichert florg nicht, weil Krankheit eine Gesundheitsangabe ist. "Zu spät" gibt es nicht.
+- W6a: Angetippt wird nur, wer fehlt. Gezeigt werden die Schüler, die an diesem Tag zur Lerngruppe gehören. Einen Grund speichert florg nicht, weil Krankheit eine Gesundheitsangabe ist. "Zu spät" gibt es nicht. Die Wochenansicht zeigt nur, wie viele fehlen, damit am Beamer keine Namen stehen.
+- W6b: Eine Fehlzeit geht nie unbemerkt verloren. Endet eine Mitgliedschaft rückwirkend vor einer Fehlzeit, weist florg die Änderung ab und nennt die Tage. Dann wird zuerst der Nachweis geändert. Wer rückwirkend in die Lerngruppe kommt, gilt in vorhandenen Nachweisen als anwesend.
 - W7: Der Nachweis ist je Gruppe und Zeitraum als Liste ausgebbar. Bei vergangenen Blöcken ohne Nachweis steht dort "kein Nachweis".
 - W8: Ein Block mit Nachweis ist geschützt. Teilen und als Ausfall markieren lässt er sich erst, wenn der Nachweis entfernt ist. Eine Lerneinheit mit Nachweisen lässt sich nicht löschen.
 
@@ -259,7 +260,7 @@ Nicht im Startkatalog: 1.1 und alle weiteren entwicklungsbezogenen Abschnitte, 1
 ### Entwicklung und Test
 
 - E1: Der Befehl `florg demo-data` füllt eine leere Datenbank mit plausiblen Beispieldaten für das laufende Schuljahr, in den Sommerferien für das nächste. So gibt es vergangene und kommende Blöcke. Von selbst legt florg nie Beispieldaten an.
-- E2: Die Beispieldaten sind innerhalb eines Schuljahres bei jedem Lauf dieselben, bis auf die Nachweise, die mit dem heutigen Tag wachsen. Vergangene Blöcke haben einen Nachweis, bis auf wenige offene. Alle Daten entstehen über dieselben Regeln wie Eingaben in der Oberfläche. Mit jedem neuen Teil der Anwendung kommen dessen Daten dazu.
+- E2: Die Beispieldaten sind innerhalb eines Schuljahres bei jedem Lauf dieselben, bis auf die Nachweise, die mit dem heutigen Tag wachsen. Vergangene Blöcke haben einen Nachweis, bis auf wenige offene. In einigen fehlen Schüler. Alle Daten entstehen über dieselben Regeln wie Eingaben in der Oberfläche. Mit jedem neuen Teil der Anwendung kommen dessen Daten dazu.
 - E3: Enthält die Datenbank schon Fachdaten, bricht der Befehl ab. Mit dem Zusatz `--reset` löscht er vorher alle Fachdaten. Konto, Sitzungen und offene Anmeldelinks bleiben erhalten.
 - E4: `--reset` verweigert den Dienst, wenn der Mailversand eingerichtet ist. So trifft er keine Instanz im Betrieb.
 
@@ -382,7 +383,7 @@ Stufe 1 wäre als ein einziger Pull Request zu groß zum Testen. Sie wird deshal
 | --- | --- | --- | --- |
 | 3A | Wochenansicht als Startseite (W1, W1a), Beispieldaten im laufenden Schuljahr | Eine Woche mit allen Lerngruppen sehen und wochenweise blättern | erledigt |
 | 3B | Unterrichtsnachweis ohne Fehlende, Verteilung nach gehaltenen Stunden, offene Nachweise (W3 bis W6, W8) | Blöcke bestätigen und Abweichungen eintragen, die Planung folgt | erledigt |
-| 3C | Fehlende (W6a) | Im Nachweis antippen, wer fehlt | offen |
+| 3C | Fehlende (W6a) | Im Nachweis antippen, wer fehlt | erledigt |
 | 3D | Nachweisliste (W7) | Die Nachweise einer Lerngruppe drucken | offen |
 
 ## 15 Arbeitsregeln für die Umsetzung

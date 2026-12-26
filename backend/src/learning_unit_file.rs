@@ -18,13 +18,14 @@ use serde::{Deserialize, Serialize};
 use crate::{
     AppState,
     catalog::{MAX_BYTES, OWN_KEY},
-    entity::{catalog, competency, learning_unit::Kind, section, topic_area},
+    entity::{catalog, competency, learning_unit::Kind, section, technique, topic_area},
     error::ApiError,
     learning_group::find_group,
     learning_unit::{
         Plan, UnitInput, chosen_units, clean_fields, competencies_of, insert, load_plan,
+        techniques_of,
     },
-    own_competency, topic_area as areas,
+    own_competency, technique as techniques, topic_area as areas,
     validate::{clean_name, same_name},
 };
 
@@ -66,6 +67,9 @@ struct UnitEntry {
     kind: Kind,
     lesson_quota: i32,
     description: Option<String>,
+    /// Names of the techniques. Missing in files from before they existed.
+    #[serde(default)]
+    techniques: Vec<String>,
     competencies: Vec<CurriculumEntry>,
     own_competencies: Vec<OwnEntry>,
 }
@@ -127,6 +131,8 @@ struct UnitPreview {
     lesson_quota: i32,
     /// Competencies the learning unit would have, own ones included.
     competency_count: usize,
+    /// Techniques that would be created.
+    new_techniques: Vec<String>,
     /// Own competencies that would be created.
     new_own_competencies: Vec<OwnEntry>,
     /// Competencies that cannot be assigned.
@@ -202,6 +208,8 @@ async fn export(
     let db = &state.db;
     let units = chosen_units(db, &input.unit_ids).await?;
     let assigned = competencies_of(db, &units).await?;
+    let assigned_techniques = techniques_of(db, &units).await?;
+    let all_techniques = techniques::load_all(db).await?;
     let areas: HashMap<i32, String> = topic_area::Entity::find()
         .all(db)
         .await?
@@ -240,12 +248,21 @@ async fn export(
                 });
             }
         }
+        let technique_ids = assigned_techniques
+            .get(&unit.id)
+            .cloned()
+            .unwrap_or_default();
         learning_units.push(UnitEntry {
             name: unit.name,
             topic_area: areas.get(&unit.topic_area_id).cloned().unwrap_or_default(),
             kind: unit.kind,
             lesson_quota: unit.lesson_quota,
             description: unit.description,
+            techniques: all_techniques
+                .iter()
+                .filter(|technique| technique_ids.contains(&technique.id))
+                .map(|technique| technique.name.clone())
+                .collect(),
             competencies,
             own_competencies,
         });
@@ -320,6 +337,11 @@ impl UnitEntry {
         if let Err(error) = clean_name(&self.topic_area) {
             errors.push(format!("Themenbereich: {error}"));
         }
+        for name in &self.techniques {
+            if let Err(error) = clean_name(name) {
+                errors.push(format!("Arbeitstechnik: {error}"));
+            }
+        }
         for own in &self.own_competencies {
             if let Err(error) = clean_name(&own.section) {
                 errors.push(format!("Abschnitt einer eigenen Kompetenz: {error}"));
@@ -342,6 +364,7 @@ impl UnitEntry {
 /// What exists already, to recognise the content of a file.
 struct Known {
     topic_areas: Vec<topic_area::Model>,
+    techniques: Vec<technique::Model>,
     /// Keys of the imported catalogs.
     catalogs: HashSet<String>,
     /// Ids and texts of the competencies of these catalogs.
@@ -353,6 +376,8 @@ struct Known {
 /// A learning unit of a file, matched with what exists.
 struct Matched {
     topic_area_id: Option<i32>,
+    technique_ids: Vec<i32>,
+    new_techniques: Vec<String>,
     competency_ids: Vec<i32>,
     new_own: Vec<OwnEntry>,
     missing: Vec<MissingCompetency>,
@@ -384,6 +409,7 @@ impl Known {
         }
         Ok(Self {
             topic_areas: areas::load_all(db).await?,
+            techniques: techniques::load_all(db).await?,
             catalogs: catalogs
                 .into_iter()
                 .map(|catalog| catalog.key)
@@ -433,7 +459,22 @@ impl Known {
                 None => {}
             }
         }
+        let mut technique_ids = Vec::new();
+        let mut new_techniques: Vec<String> = Vec::new();
+        for name in &unit.techniques {
+            let known = self
+                .techniques
+                .iter()
+                .find(|technique| same_name(&technique.name, name));
+            if let Some(technique) = known {
+                technique_ids.push(technique.id);
+            } else if !new_techniques.iter().any(|other| same_name(other, name)) {
+                new_techniques.push(name.trim().to_owned());
+            }
+        }
         Matched {
+            technique_ids,
+            new_techniques,
             topic_area_id: self
                 .topic_areas
                 .iter()
@@ -447,7 +488,7 @@ impl Known {
 }
 
 /// Adds a learning unit of a file at the end of the plan and creates its
-/// topic area and own competencies where they are missing.
+/// topic area, techniques and own competencies where they are missing.
 async fn insert_entry(
     db: &impl ConnectionTrait,
     group_id: i32,
@@ -463,6 +504,10 @@ async fn insert_entry(
         let created = own_competency::find_or_insert(db, &own.section, &own.text).await?;
         competency_ids.push(created.id);
     }
+    let mut technique_ids = matched.technique_ids;
+    for name in &matched.new_techniques {
+        technique_ids.push(techniques::find_or_insert(db, name).await?.id);
+    }
     let input = UnitInput {
         name: unit.name.clone(),
         topic_area_id,
@@ -470,6 +515,7 @@ async fn insert_entry(
         lesson_quota: unit.lesson_quota,
         description: unit.description.clone(),
         competency_ids,
+        technique_ids,
     };
     insert(db, group_id, input).await?;
     Ok(())
@@ -501,6 +547,7 @@ async fn import(
             kind: unit.kind,
             lesson_quota: unit.lesson_quota,
             competency_count: matched.competency_ids.len() + matched.new_own.len(),
+            new_techniques: matched.new_techniques,
             new_own_competencies: matched.new_own,
             missing: matched.missing,
         });

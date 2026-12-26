@@ -23,9 +23,26 @@ pub fn same_name(a: &str, b: &str) -> bool {
     a.trim().to_lowercase() == b.trim().to_lowercase()
 }
 
+/// Key to sort names as in a German dictionary: case does not matter, and
+/// "ä" counts as "a".
+pub fn sort_key(name: &str) -> String {
+    name.to_lowercase()
+        .replace('ä', "a")
+        .replace('ö', "o")
+        .replace('ü', "u")
+        .replace('ß', "ss")
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn umlauts_are_sorted_like_their_vowels() {
+        let mut names = ["Schleifen", "Sägen", "bohren", "Löten"];
+        names.sort_by_key(|name| sort_key(name));
+        assert_eq!(names, ["bohren", "Löten", "Sägen", "Schleifen"]);
+    }
 
     #[test]
     fn names_are_trimmed_and_limited() {

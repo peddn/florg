@@ -2,7 +2,7 @@ import { defineStore } from 'pinia'
 
 import { api } from '../api'
 import { useCatalogsStore } from './catalogs'
-import { useTopicAreasStore } from './masterData'
+import { useTechniquesStore, useTopicAreasStore } from './masterData'
 
 // The annual plan of one learning group.
 export const useAnnualPlanStore = defineStore('annualPlan', {
@@ -50,8 +50,12 @@ export const useAnnualPlanStore = defineStore('annualPlan', {
         chosen,
       })
       if (result.ok && result.data.plan) {
-        // Topic areas and own competencies may have been created.
-        await Promise.all([useTopicAreasStore().load(), useCatalogsStore().loadTrees()])
+        // Topic areas, techniques and own competencies may have been created.
+        await Promise.all([
+          useTopicAreasStore().load(),
+          useTechniquesStore().load(),
+          useCatalogsStore().loadTrees(),
+        ])
         if (groupId === this.groupId) {
           this.plan = result.data.plan
         }

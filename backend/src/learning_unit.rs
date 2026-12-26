@@ -23,11 +23,12 @@ use crate::{
     distribution::{missing_lessons, units_of_blocks},
     entity::{
         learning_unit::{self, Kind},
-        learning_unit_competency, topic_area,
+        learning_unit_competency, learning_unit_technique, topic_area,
     },
     error::ApiError,
     learning_group::find_group,
     lesson_block::active_blocks_of,
+    technique::checked_techniques,
     validate::clean_name,
 };
 
@@ -68,6 +69,7 @@ struct Unit {
     lesson_quota: i32,
     description: Option<String>,
     competency_ids: Vec<i32>,
+    technique_ids: Vec<i32>,
     /// Days of the first and the last block. `None` without a block.
     first_date: Option<NaiveDate>,
     last_date: Option<NaiveDate>,
@@ -84,6 +86,7 @@ pub struct UnitInput {
     pub lesson_quota: i32,
     pub description: Option<String>,
     pub competency_ids: Vec<i32>,
+    pub technique_ids: Vec<i32>,
 }
 
 #[derive(Deserialize)]
@@ -194,6 +197,28 @@ pub async fn competencies_of(
     Ok(competencies)
 }
 
+/// The techniques of learning units, by unit id.
+pub async fn techniques_of(
+    db: &impl ConnectionTrait,
+    units: &[learning_unit::Model],
+) -> Result<HashMap<i32, Vec<i32>>, ApiError> {
+    let mut techniques: HashMap<i32, Vec<i32>> = HashMap::new();
+    for row in learning_unit_technique::Entity::find()
+        .filter(
+            learning_unit_technique::Column::LearningUnitId.is_in(units.iter().map(|unit| unit.id)),
+        )
+        .order_by_asc(learning_unit_technique::Column::TechniqueId)
+        .all(db)
+        .await?
+    {
+        techniques
+            .entry(row.learning_unit_id)
+            .or_default()
+            .push(row.technique_id);
+    }
+    Ok(techniques)
+}
+
 /// Replaces the competencies of a learning unit.
 async fn set_competencies(
     db: &impl ConnectionTrait,
@@ -223,6 +248,35 @@ async fn set_competencies(
     Ok(())
 }
 
+/// Replaces the techniques of a learning unit.
+async fn set_techniques(
+    db: &impl ConnectionTrait,
+    id: i32,
+    technique_ids: &BTreeSet<i32>,
+) -> Result<(), ApiError> {
+    learning_unit_technique::Entity::delete_many()
+        .filter(learning_unit_technique::Column::LearningUnitId.eq(id))
+        .exec(db)
+        .await?;
+    if technique_ids.is_empty() {
+        return Ok(());
+    }
+    let now = now();
+    let rows = technique_ids
+        .iter()
+        .map(|&technique_id| learning_unit_technique::ActiveModel {
+            learning_unit_id: Set(id),
+            technique_id: Set(technique_id),
+            created_at: Set(now),
+            updated_at: Set(now),
+            ..Default::default()
+        });
+    learning_unit_technique::Entity::insert_many(rows)
+        .exec(db)
+        .await?;
+    Ok(())
+}
+
 pub async fn load_plan(db: &impl ConnectionTrait, group_id: i32) -> Result<Plan, ApiError> {
     let areas: HashMap<i32, String> = topic_area::Entity::find()
         .all(db)
@@ -232,6 +286,7 @@ pub async fn load_plan(db: &impl ConnectionTrait, group_id: i32) -> Result<Plan,
         .collect();
     let units = units_of(db, group_id).await?;
     let mut competencies = competencies_of(db, &units).await?;
+    let mut techniques = techniques_of(db, &units).await?;
     let quotas: Vec<_> = units.iter().map(|unit| unit.lesson_quota).collect();
     let blocks = active_blocks_of(db, group_id).await?;
     let durations: Vec<_> = blocks.iter().map(|block| block.duration).collect();
@@ -257,6 +312,7 @@ pub async fn load_plan(db: &impl ConnectionTrait, group_id: i32) -> Result<Plan,
             lesson_quota: unit.lesson_quota,
             description: unit.description,
             competency_ids: competencies.remove(&unit.id).unwrap_or_default(),
+            technique_ids: techniques.remove(&unit.id).unwrap_or_default(),
             first_date: dates.first().copied(),
             last_date: dates.last().copied(),
             block_count: dates.len(),
@@ -286,6 +342,7 @@ pub async fn insert(
     find_group(db, group_id).await?;
     let input = input.validated(db).await?;
     let competency_ids = checked_competencies(db, input.competency_ids).await?;
+    let technique_ids = checked_techniques(db, input.technique_ids).await?;
     let position = units_of(db, group_id)
         .await?
         .last()
@@ -306,6 +363,7 @@ pub async fn insert(
     .insert(db)
     .await?;
     set_competencies(db, unit.id, &competency_ids).await?;
+    set_techniques(db, unit.id, &technique_ids).await?;
     Ok(unit)
 }
 
@@ -361,6 +419,7 @@ async fn copy(
     find_group(&transaction, group_id).await?;
     let units = chosen_units(&transaction, &input.unit_ids).await?;
     let mut competencies = competencies_of(&transaction, &units).await?;
+    let mut techniques = techniques_of(&transaction, &units).await?;
     for unit in units {
         let copy = UnitInput {
             name: unit.name,
@@ -369,6 +428,7 @@ async fn copy(
             lesson_quota: unit.lesson_quota,
             description: unit.description,
             competency_ids: competencies.remove(&unit.id).unwrap_or_default(),
+            technique_ids: techniques.remove(&unit.id).unwrap_or_default(),
         };
         insert(&transaction, group_id, copy).await?;
     }
@@ -387,6 +447,7 @@ async fn update(
     let group_id = unit.learning_group_id;
     let input = input.validated(&transaction).await?;
     let competency_ids = checked_competencies(&transaction, input.competency_ids).await?;
+    let technique_ids = checked_techniques(&transaction, input.technique_ids).await?;
 
     let mut unit = unit.into_active_model();
     unit.name = Set(input.name);
@@ -397,6 +458,7 @@ async fn update(
     unit.updated_at = Set(now());
     unit.update(&transaction).await?;
     set_competencies(&transaction, id, &competency_ids).await?;
+    set_techniques(&transaction, id, &technique_ids).await?;
     let plan = load_plan(&transaction, group_id).await?;
     transaction.commit().await?;
     Ok(Json(plan))

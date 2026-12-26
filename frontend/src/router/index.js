@@ -15,6 +15,7 @@ import SchoolYearsView from '../views/SchoolYearsView.vue'
 import SchoolYearView from '../views/SchoolYearView.vue'
 import StudentsView from '../views/StudentsView.vue'
 import SubjectsView from '../views/SubjectsView.vue'
+import TechniquesView from '../views/TechniquesView.vue'
 import TimetableView from '../views/TimetableView.vue'
 import TopicAreasView from '../views/TopicAreasView.vue'
 
@@ -50,6 +51,7 @@ const router = createRouter({
     { path: '/faecher', name: 'subjects', component: SubjectsView },
     { path: '/klassen', name: 'schoolClasses', component: SchoolClassesView },
     { path: '/themenbereiche', name: 'topicAreas', component: TopicAreasView },
+    { path: '/arbeitstechniken', name: 'techniques', component: TechniquesView },
     { path: '/kataloge', name: 'catalogs', component: CatalogsView },
     { path: '/kataloge/eigene', name: 'ownCompetencies', component: OwnCompetenciesView },
     { path: '/kataloge/:catalogId(\\d+)', name: 'catalog', component: CatalogView },

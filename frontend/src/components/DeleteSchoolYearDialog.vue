@@ -77,7 +77,7 @@ function submit() {
           {{ countOf(extent.students_kept, 'Schüler', 'Schüler') }} mit weiterem Schuljahr
           {{ extent.students_kept === 1 ? 'bleibt' : 'bleiben' }}.
         </template>
-        Fächer, Klassen, Themenbereiche und Kataloge bleiben.
+        Fächer, Klassen, Themenbereiche, Arbeitstechniken und Kataloge bleiben.
       </p>
       <form class="mt-3" @submit.prevent="submit">
         <label class="block text-sm font-medium text-slate-700">

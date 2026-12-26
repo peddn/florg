@@ -17,6 +17,7 @@ mod m20261224_000008_create_lesson_block;
 mod m20261226_000009_create_catalog_tables;
 mod m20261226_000010_create_learning_unit_tables;
 mod m20261226_000011_create_competency_links;
+mod m20261226_000012_create_technique_tables;
 
 pub struct Migrator;
 
@@ -35,6 +36,7 @@ impl MigratorTrait for Migrator {
             Box::new(m20261226_000009_create_catalog_tables::Migration),
             Box::new(m20261226_000010_create_learning_unit_tables::Migration),
             Box::new(m20261226_000011_create_competency_links::Migration),
+            Box::new(m20261226_000012_create_technique_tables::Migration),
         ]
     }
 }

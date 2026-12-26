@@ -53,15 +53,25 @@ function back() {
 
 const chosenUnits = computed(() => units.value.filter((unit) => chosen.value.includes(unit.id)))
 
-// What the import of the chosen units creates besides them, each once.
-const newTopicAreas = computed(() => {
-  const names = new Map()
-  for (const unit of chosenUnits.value.filter((unit) => unit.new_topic_area)) {
-    const key = unit.topic_area_name.toLowerCase()
-    names.set(key, names.get(key) ?? unit.topic_area_name)
+// Case does not matter, as in the backend.
+function uniqueNames(names) {
+  const found = new Map()
+  for (const name of names) {
+    const key = name.toLowerCase()
+    found.set(key, found.get(key) ?? name)
   }
-  return [...names.values()]
-})
+  return [...found.values()]
+}
+
+// What the import of the chosen units creates besides them, each once.
+const newTopicAreas = computed(() =>
+  uniqueNames(
+    chosenUnits.value.filter((unit) => unit.new_topic_area).map((unit) => unit.topic_area_name),
+  ),
+)
+const newTechniques = computed(() =>
+  uniqueNames(chosenUnits.value.flatMap((unit) => unit.new_techniques)),
+)
 const newOwnCompetencies = computed(() => {
   const found = new Map()
   for (const own of chosenUnits.value.flatMap((unit) => unit.new_own_competencies)) {
@@ -161,13 +171,14 @@ const missingCatalogs = computed(() => {
         </template>
       </LearningUnitChoice>
       <div
-        v-if="newTopicAreas.length || newOwnCompetencies.length"
+        v-if="newTopicAreas.length || newTechniques.length || newOwnCompetencies.length"
         class="rounded-lg bg-slate-50 px-3 py-2 text-sm text-slate-700"
         data-testid="import-creates"
       >
         <p class="font-medium">Wird neu angelegt</p>
         <ul class="max-h-32 list-disc overflow-y-auto pl-5">
           <li v-for="name in newTopicAreas" :key="name">Themenbereich „{{ name }}“</li>
+          <li v-for="name in newTechniques" :key="name">Arbeitstechnik „{{ name }}“</li>
           <li v-for="(own, index) in newOwnCompetencies" :key="index">
             Eigene Kompetenz „{{ own.text }}“ ({{ own.section }})
           </li>

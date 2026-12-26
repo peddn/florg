@@ -18,7 +18,7 @@ const EXPECTED: Counts = Counts {
     free_periods: 18,
     subjects: 4,
     school_classes: 8,
-    // The starter catalog.
+    // The starter catalog and the own competencies.
     catalogs: 2,
     competencies: 63,
     students: 140,
@@ -32,6 +32,7 @@ const EXPECTED: Counts = Counts {
     // calendar. One is split, and one was created by hand.
     lesson_blocks: 409,
     topic_areas: 4,
+    techniques: 9,
     learning_units: 10,
 };
 

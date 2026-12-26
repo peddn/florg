@@ -36,7 +36,7 @@ impl Fixture {
         let uri = format!("/api/school-years/{}/learning-groups", f.year);
         let body = value!({ "name": "7a Technik", "subject_id": subject });
         f.group = f.send("POST", &uri, body, created).await["id"].clone();
-        let body = value!({ "name": " Holz ", "competency_ids": [] });
+        let body = value!({ "name": " Holz ", "competency_ids": [], "technique_ids": [] });
         f.wood = f.send("POST", "/api/topic-areas", body, created).await["id"].clone();
         f
     }
@@ -57,7 +57,7 @@ impl Fixture {
     fn unit(&self, name: &str, lesson_quota: i32) -> Value {
         value!({
             "name": name, "topic_area_id": self.wood, "kind": "workpiece",
-            "lesson_quota": lesson_quota, "description": "  ", "competency_ids": [],
+            "lesson_quota": lesson_quota, "description": "  ", "competency_ids": [], "technique_ids": [],
         })
     }
 
@@ -98,6 +98,10 @@ async fn plan_endpoints_need_a_session() {
         ("POST", "/api/topic-areas"),
         ("PUT", "/api/topic-areas/1"),
         ("DELETE", "/api/topic-areas/1"),
+        ("GET", "/api/techniques"),
+        ("POST", "/api/techniques"),
+        ("PUT", "/api/techniques/1"),
+        ("DELETE", "/api/techniques/1"),
         ("GET", "/api/learning-groups/1/learning-units"),
         ("POST", "/api/learning-groups/1/learning-units"),
         ("POST", "/api/learning-groups/1/learning-units/copy"),
@@ -121,7 +125,7 @@ async fn topic_areas_are_unique_and_kept_while_in_use() {
     f.send(
         "POST",
         "/api/topic-areas",
-        value!({ "name": "HOLZ", "competency_ids": [] }),
+        value!({ "name": "HOLZ", "competency_ids": [], "technique_ids": [] }),
         conflict,
     )
     .await;
@@ -129,7 +133,7 @@ async fn topic_areas_are_unique_and_kept_while_in_use() {
     f.send(
         "POST",
         "/api/topic-areas",
-        value!({ "name": " ", "competency_ids": [] }),
+        value!({ "name": " ", "competency_ids": [], "technique_ids": [] }),
         invalid,
     )
     .await;
@@ -138,7 +142,7 @@ async fn topic_areas_are_unique_and_kept_while_in_use() {
         .send(
             "PUT",
             &uri,
-            value!({ "name": "holz", "competency_ids": [] }),
+            value!({ "name": "holz", "competency_ids": [], "technique_ids": [] }),
             StatusCode::OK,
         )
         .await;
@@ -213,6 +217,7 @@ async fn invalid_units_are_refused() {
         ("topic_area_id", value!(9999)),
         ("description", value!("x".repeat(2001))),
         ("competency_ids", value!([9999])),
+        ("technique_ids", value!([9999])),
     ] {
         let mut body = f.unit("Regal", 10);
         body[field] = wrong;
@@ -254,10 +259,11 @@ async fn competencies_are_assigned_and_protect_their_catalog() {
     assert_eq!(ids.len(), 60);
 
     let area_uri = format!("/api/topic-areas/{}", f.wood);
-    let body = value!({ "name": "Holz", "competency_ids": [ids[1], ids[0], ids[1]] });
+    let body =
+        value!({ "name": "Holz", "competency_ids": [ids[1], ids[0], ids[1]], "technique_ids": [] });
     let area = f.send("PUT", &area_uri, body, ok).await;
     assert_eq!(area["competency_ids"], value!([ids[0], ids[1]]));
-    let missing = value!({ "name": "Holz", "competency_ids": [99999] });
+    let missing = value!({ "name": "Holz", "competency_ids": [99999], "technique_ids": [] });
     let invalid = StatusCode::UNPROCESSABLE_ENTITY;
     f.send("PUT", &area_uri, missing, invalid).await;
     let conflict = StatusCode::CONFLICT;
@@ -275,7 +281,7 @@ async fn competencies_are_assigned_and_protect_their_catalog() {
     let unit_uri = format!("/api/learning-units/{}", created["id"]);
 
     // Changing the topic area leaves the unit alone.
-    let none = value!({ "name": "Holz", "competency_ids": [] });
+    let none = value!({ "name": "Holz", "competency_ids": [], "technique_ids": [] });
     f.send("PUT", &area_uri, none, ok).await;
     let plan = f.send("GET", &uri, Value::Null, ok).await;
     assert_eq!(
@@ -297,6 +303,57 @@ async fn competencies_are_assigned_and_protect_their_catalog() {
 }
 
 #[tokio::test]
+async fn techniques_are_maintained_and_kept_while_in_use() {
+    let mut f = Fixture::new().await;
+    let ok = StatusCode::OK;
+    let created = StatusCode::CREATED;
+    let conflict = StatusCode::CONFLICT;
+    let list = "/api/techniques";
+    let named = |name: &str| value!({ "name": name });
+    let saw = f.send("POST", list, named(" sägen "), created).await;
+    assert_eq!(saw["name"], "sägen");
+    let drill = f.send("POST", list, named("Bohren"), created).await;
+    f.send("POST", list, named("SÄGEN"), conflict).await;
+    let invalid = StatusCode::UNPROCESSABLE_ENTITY;
+    f.send("POST", list, named(" "), invalid).await;
+    let saw_uri = format!("{list}/{}", saw["id"]);
+    f.send("PUT", &saw_uri, named("bohren"), conflict).await;
+    f.send("PUT", &saw_uri, named("Sägen"), ok).await;
+    let all = f.send("GET", list, Value::Null, ok).await;
+    assert_eq!(all[0]["name"], "Bohren");
+    assert_eq!(all[1]["name"], "Sägen");
+
+    // Topic area and learning unit have their own lists (J9).
+    let area_uri = format!("/api/topic-areas/{}", f.wood);
+    let area = |techniques: Value| value!({ "name": "Holz", "competency_ids": [], "technique_ids": techniques });
+    let changed = f
+        .send("PUT", &area_uri, area(value!([saw["id"]])), ok)
+        .await;
+    assert_eq!(changed["technique_ids"], value!([saw["id"]]));
+    f.send("PUT", &area_uri, area(value!([9999])), invalid)
+        .await;
+    let refused = f.send("DELETE", &saw_uri, Value::Null, conflict).await;
+    assert!(refused.to_string().contains("Themenbereich"));
+
+    let mut unit = f.unit("Regal", 10);
+    unit["technique_ids"] = value!([drill["id"], drill["id"]]);
+    let uri = f.plan_uri();
+    let plan = f.send("POST", &uri, unit, created).await;
+    assert_eq!(plan["units"][0]["technique_ids"], value!([drill["id"]]));
+    let drill_uri = format!("{list}/{}", drill["id"]);
+    let refused = f.send("DELETE", &drill_uri, Value::Null, conflict).await;
+    assert!(refused.to_string().contains("Lerneinheit"));
+
+    // The assignments go with their owner, then the techniques are free.
+    let unit_uri = format!("/api/learning-units/{}", plan["units"][0]["id"]);
+    f.send("DELETE", &unit_uri, Value::Null, ok).await;
+    let gone = StatusCode::NO_CONTENT;
+    f.send("DELETE", &drill_uri, Value::Null, gone).await;
+    f.send("DELETE", &area_uri, Value::Null, gone).await;
+    f.send("DELETE", &saw_uri, Value::Null, gone).await;
+}
+
+#[tokio::test]
 async fn units_are_copied_to_another_group() {
     let mut f = Fixture::new().await;
     let ok = StatusCode::OK;
@@ -307,7 +364,10 @@ async fn units_are_copied_to_another_group() {
     competency_ids(&imported["catalog"]["sections"], &mut ids);
 
     let mut unit = f.unit("A", 10);
+    let body = value!({ "name": "Sägen" });
+    let saw = f.send("POST", "/api/techniques", body, created).await["id"].clone();
     unit["description"] = value!("Bohren");
+    unit["technique_ids"] = value!([saw]);
     unit["competency_ids"] = value!([ids[0]]);
     let source_uri = f.plan_uri();
     let plan = f.send("POST", &source_uri, unit, created).await;
@@ -336,6 +396,7 @@ async fn units_are_copied_to_another_group() {
     assert_eq!(copy["topic_area_id"], f.wood);
     assert_eq!(copy["description"], "Bohren");
     assert_eq!(copy["competency_ids"], value!([ids[0]]));
+    assert_eq!(copy["technique_ids"], value!([saw]));
 
     // Changing the copy leaves the original alone.
     let copy_uri = format!("/api/learning-units/{}", copy["id"]);

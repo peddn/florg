@@ -17,19 +17,19 @@ const open = defineModel({ type: String, required: true })
 
 <template>
   <TabsRoot v-model="open">
-    <TabsList class="flex gap-1 border-b border-slate-200" :aria-label="label">
+    <TabsList class="flex gap-1 overflow-x-auto border-b border-slate-200" :aria-label="label">
       <TabsTrigger
         v-for="tab in tabs"
         :key="tab.value"
         :value="tab.value"
-        class="-mb-px border-b-2 border-transparent px-3 py-2 font-medium text-slate-600 hover:text-slate-900 data-[state=active]:border-teal-700 data-[state=active]:text-teal-800"
+        class="border-b-2 border-transparent px-3 py-2 font-medium whitespace-nowrap text-slate-600 hover:text-slate-900 data-[state=active]:border-teal-700 data-[state=active]:text-teal-800"
       >
         {{ tab.label }}
       </TabsTrigger>
     </TabsList>
     <!-- All panes lie on top of each other, so entries stay and the size
          does not change with the tab. -->
-    <div class="mt-3 grid">
+    <div class="mt-3 grid grid-cols-1">
       <TabsContent
         v-for="tab in tabs"
         :key="tab.value"

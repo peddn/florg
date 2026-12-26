@@ -5,6 +5,7 @@ import { LEARNING_UNIT_KINDS } from '../format'
 import BusyButton from './BusyButton.vue'
 import CompetencyPicker from './CompetencyPicker.vue'
 import TabPanes from './TabPanes.vue'
+import TechniquePicker from './TechniquePicker.vue'
 
 const props = defineProps({
   // The learning unit to change, or null for a new one.
@@ -25,18 +26,22 @@ const form = reactive({
   lesson_quota: props.unit?.lesson_quota ?? null,
   description: props.unit?.description ?? '',
   competency_ids: [...(props.unit?.competency_ids ?? [])],
+  technique_ids: [...(props.unit?.technique_ids ?? [])],
 })
 
-// A new unit starts with the competencies of its topic area (J4). Choosing
-// another topic area swaps them and keeps what was added by hand.
+// A new unit starts with the competencies and techniques of its topic area
+// (J4, J9). Choosing another topic area swaps them and keeps what was added
+// by hand.
 if (!props.unit) {
-  const presetOf = (id) => props.topicAreas.find((area) => area.id === id)?.competency_ids ?? []
+  const areaOf = (id) => props.topicAreas.find((area) => area.id === id)
   watch(
     () => form.topic_area_id,
     (id, previousId) => {
-      const previous = presetOf(previousId)
-      const kept = form.competency_ids.filter((competency) => !previous.includes(competency))
-      form.competency_ids = [...new Set([...kept, ...presetOf(id)])]
+      for (const field of ['competency_ids', 'technique_ids']) {
+        const previous = areaOf(previousId)?.[field] ?? []
+        const kept = form[field].filter((entry) => !previous.includes(entry))
+        form[field] = [...new Set([...kept, ...(areaOf(id)?.[field] ?? [])])]
+      }
     },
   )
 }
@@ -44,6 +49,7 @@ if (!props.unit) {
 const tab = ref('general')
 const tabs = computed(() => [
   { value: 'general', label: 'Allgemein' },
+  { value: 'techniques', label: `Arbeitstechniken (${form.technique_ids.length})` },
   { value: 'competencies', label: `Kompetenzen (${form.competency_ids.length})` },
 ])
 
@@ -74,7 +80,7 @@ async function submit() {
     >
     einen an, zum Beispiel „Holz“.
   </p>
-  <form v-else ref="form-element" class="grid gap-3" novalidate @submit.prevent="submit">
+  <form v-else ref="form-element" class="grid grid-cols-1 gap-3" novalidate @submit.prevent="submit">
     <TabPanes v-model="tab" :tabs="tabs" label="Lerneinheit">
       <template #general>
         <div class="grid gap-3">
@@ -134,11 +140,14 @@ async function submit() {
               v-model="form.description"
               rows="5"
               maxlength="2000"
-              placeholder="z. B. Bohren, Massivholz"
+              placeholder="z. B. aus Massivholz, mit fünf Haken"
               class="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2 text-base"
             />
           </label>
         </div>
+      </template>
+      <template #techniques>
+        <TechniquePicker v-model="form.technique_ids" />
       </template>
       <template #competencies>
         <CompetencyPicker v-model="form.competency_ids" :catalogs="catalogs" />

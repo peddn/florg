@@ -28,6 +28,7 @@ pub mod school_year;
 pub mod student;
 pub mod student_import;
 pub mod subject;
+pub mod technique;
 pub mod timetable;
 pub mod topic_area;
 pub mod validate;

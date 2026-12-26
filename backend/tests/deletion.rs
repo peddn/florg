@@ -10,7 +10,7 @@ use florg::{
     demo_data,
     entity::{
         catalog, enrollment, group_membership, learning_group, learning_unit, lesson_block,
-        school_class, school_free_period, school_year, student, subject, timetable,
+        school_class, school_free_period, school_year, student, subject, technique, timetable,
         timetable_entry, topic_area,
     },
 };
@@ -205,7 +205,7 @@ async fn school_year_is_deleted_with_everything_in_it() {
         .unwrap()
         .unwrap();
     let body = value!({ "name": "Regal", "topic_area_id": area.id, "kind": "workpiece",
-        "lesson_quota": 10, "description": null, "competency_ids": [] });
+        "lesson_quota": 10, "description": null, "competency_ids": [], "technique_ids": [] });
     let uri = format!("/api/learning-groups/{group}/learning-units");
     f.send("POST", &uri, Some(body), StatusCode::CREATED).await;
     let body = value!({ "name": "Plan", "valid_from": "2028-09-12", "cycle_length": 1 });
@@ -259,6 +259,7 @@ async fn school_year_is_deleted_with_everything_in_it() {
     assert_eq!(rows!(f, learning_unit), 1);
     // These belong to no school year.
     assert_eq!(rows!(f, topic_area), 4);
+    assert_eq!(rows!(f, technique), 9);
     assert_eq!(rows!(f, catalog), 2);
     assert_eq!(rows!(f, subject), 4);
     assert_eq!(rows!(f, school_class), 8);

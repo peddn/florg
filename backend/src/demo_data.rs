@@ -24,7 +24,7 @@ use crate::{
         learning_unit::{self, Kind},
         lesson_block, school_class, school_free_period, school_year, section, student,
         student::FormOfAddress,
-        subject, timetable, timetable_entry, topic_area,
+        subject, technique, timetable, timetable_entry, topic_area,
     },
     learning_group::{add_period, insert as insert_group, insert_members, set_period},
     learning_unit::{UnitInput, insert as insert_unit},
@@ -34,6 +34,7 @@ use crate::{
     school_year::insert_with_free_periods,
     student::insert_student,
     subject::insert as insert_subject,
+    technique::insert as insert_technique,
     timetable::{EntryInput, TimetableInput, insert as insert_timetable, replace_entries},
     topic_area::insert as insert_topic_area,
 };
@@ -77,8 +78,28 @@ const OWN_COMPETENCIES: [(&str, &[&str]); 2] = [
 /// "E1" and "E2".
 type CompetencyRef = (&'static str, i32);
 
-/// Topic areas with the competencies that new learning units start with.
-const TOPIC_AREAS: [(&str, &[CompetencyRef]); 4] = [
+/// Techniques (J9). "Nieten" is not assigned, so it can be deleted.
+const TECHNIQUES: [&str; 9] = [
+    "Anreißen",
+    "Biegen",
+    "Bohren",
+    "Feilen",
+    "Löten",
+    "Nieten",
+    "Sägen",
+    "Schleifen",
+    "Warmumformen",
+];
+
+/// Name, competencies and techniques of a topic area.
+type TopicAreaSpec = (
+    &'static str,
+    &'static [CompetencyRef],
+    &'static [&'static str],
+);
+
+/// Topic areas with what new learning units start with (J4, J9).
+const TOPIC_AREAS: [TopicAreaSpec; 4] = [
     (
         "Holz",
         &[
@@ -89,13 +110,23 @@ const TOPIC_AREAS: [(&str, &[CompetencyRef]); 4] = [
             ("1.5.2", 1),
             ("E2", 1),
         ],
+        &["Anreißen", "Sägen", "Schleifen"],
     ),
     (
         "Metall",
         &[("1.2.1", 5), ("1.5.1", 4), ("1.5.2", 1), ("1.5.2", 2)],
+        &["Anreißen", "Bohren", "Feilen"],
     ),
-    ("Kunststoff", &[("1.2.3", 4), ("1.3.2", 3), ("1.5.2", 1)]),
-    ("Elektro", &[("1.5.1", 2), ("1.5.2", 3), ("5.1", 5)]),
+    (
+        "Kunststoff",
+        &[("1.2.3", 4), ("1.3.2", 3), ("1.5.2", 1)],
+        &["Sägen", "Warmumformen"],
+    ),
+    (
+        "Elektro",
+        &[("1.5.1", 2), ("1.5.2", 3), ("5.1", 5)],
+        &["Löten"],
+    ),
 ];
 
 /// Competencies that learning units have besides those of their topic area.
@@ -103,6 +134,12 @@ const EXTRA_COMPETENCIES: [(&str, &[CompetencyRef]); 3] = [
     ("Sicher arbeiten in der Werkstatt", &[("E1", 1)]),
     ("Schlüsselbrett", &[("1.3.1", 2), ("1.5.1", 3)]),
     ("Taschenlampe", &[("1.5.3", 1), ("5.2", 3)]),
+];
+
+/// Techniques that learning units have besides those of their topic area.
+const EXTRA_TECHNIQUES: [(&str, &[&str]); 2] = [
+    ("Schlüsselbrett", &["Bohren"]),
+    ("Flaschenöffner", &["Biegen"]),
 ];
 
 /// Learning group, topic area, kind, name, lessons and description.
@@ -132,7 +169,7 @@ const UNITS: [UnitSpec; 10] = [
         Kind::Workpiece,
         "Schlüsselbrett",
         24,
-        Some("Anreißen, Sägen, Bohren, Schleifen. Massivholz"),
+        Some("Aus Massivholz, mit fünf Haken"),
     ),
     (
         "7a Technik",
@@ -148,7 +185,7 @@ const UNITS: [UnitSpec; 10] = [
         Kind::Workpiece,
         "Flaschenöffner",
         20,
-        Some("Feilen, Bohren, Biegen. Flachstahl"),
+        Some("Aus Flachstahl"),
     ),
     (
         "7a Technik",
@@ -156,7 +193,7 @@ const UNITS: [UnitSpec; 10] = [
         Kind::Workpiece,
         "Handyhalter",
         18,
-        Some("Acrylglas warm umformen"),
+        Some("Aus Acrylglas"),
     ),
     (
         "7a Technik",
@@ -395,6 +432,7 @@ pub struct Counts {
     pub timetable_entries: u64,
     pub lesson_blocks: u64,
     pub topic_areas: u64,
+    pub techniques: u64,
     pub learning_units: u64,
 }
 
@@ -411,7 +449,7 @@ impl std::fmt::Display for Counts {
             "{} Schuljahre, {} unterrichtsfreie Zeiten, {} Fächer, {} Klassen, \
              {} Kataloge mit {} Kompetenzen, {} Schüler, \
              {} Lerngruppen mit {} Mitgliedschaften, {} Stundenpläne mit {} Einträgen, \
-             {} Unterrichtsblöcke, {} Themenbereiche, {} Lerneinheiten",
+             {} Unterrichtsblöcke, {} Themenbereiche, {} Arbeitstechniken, {} Lerneinheiten",
             self.school_years,
             self.free_periods,
             self.subjects,
@@ -425,6 +463,7 @@ impl std::fmt::Display for Counts {
             self.timetable_entries,
             self.lesson_blocks,
             self.topic_areas,
+            self.techniques,
             self.learning_units
         )
     }
@@ -455,16 +494,18 @@ async fn count(db: &impl ConnectionTrait) -> Result<Counts> {
         timetable_entries: timetable_entry::Entity::find().count(db).await?,
         lesson_blocks: lesson_block::Entity::find().count(db).await?,
         topic_areas: topic_area::Entity::find().count(db).await?,
+        techniques: technique::Entity::find().count(db).await?,
         learning_units: learning_unit::Entity::find().count(db).await?,
     })
 }
 
 /// Deletes all domain data. Account, sessions and login tokens stay (E3).
 async fn clear(db: &impl ConnectionTrait) -> Result<()> {
-    // Dependent rows first. Assigned competencies go with their learning
-    // unit or topic area.
+    // Dependent rows first. Assigned competencies and techniques go with
+    // their learning unit or topic area.
     learning_unit::Entity::delete_many().exec(db).await?;
     topic_area::Entity::delete_many().exec(db).await?;
+    technique::Entity::delete_many().exec(db).await?;
     lesson_block::Entity::delete_many().exec(db).await?;
     timetable_entry::Entity::delete_many().exec(db).await?;
     timetable::Entity::delete_many().exec(db).await?;
@@ -679,15 +720,26 @@ async fn fill(db: &impl ConnectionTrait, today: NaiveDate) -> Result<String> {
             .collect()
     };
     let extra = HashMap::from(EXTRA_COMPETENCIES);
+    let mut techniques = HashMap::new();
+    for name in TECHNIQUES {
+        techniques.insert(name, insert_technique(db, name).await?.id);
+    }
+    let techniques_of =
+        |names: &[&str]| -> Vec<i32> { names.iter().map(|name| techniques[name]).collect() };
+    let extra_techniques = HashMap::from(EXTRA_TECHNIQUES);
     let mut areas = HashMap::new();
-    for (name, refs) in TOPIC_AREAS {
-        let id = insert_topic_area(db, name, ids_of(refs)).await?.id;
-        areas.insert(name, (id, refs));
+    for (name, refs, presets) in TOPIC_AREAS {
+        let area = insert_topic_area(db, name, ids_of(refs), techniques_of(presets)).await?;
+        areas.insert(name, (area.id, refs, presets));
     }
     for (group, area, kind, name, lesson_quota, description) in UNITS {
-        let (topic_area_id, refs) = areas[area];
+        let (topic_area_id, refs, presets) = areas[area];
         let mut competency_ids = ids_of(refs);
         competency_ids.extend(ids_of(extra.get(name).copied().unwrap_or_default()));
+        let mut technique_ids = techniques_of(presets);
+        technique_ids.extend(techniques_of(
+            extra_techniques.get(name).copied().unwrap_or_default(),
+        ));
         let input = UnitInput {
             name: name.to_owned(),
             topic_area_id,
@@ -695,6 +747,7 @@ async fn fill(db: &impl ConnectionTrait, today: NaiveDate) -> Result<String> {
             lesson_quota,
             description: description.map(str::to_owned),
             competency_ids,
+            technique_ids,
         };
         insert_unit(db, groups[group].0.id, input).await?;
     }

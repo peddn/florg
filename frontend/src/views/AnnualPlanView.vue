@@ -17,12 +17,13 @@ import { countOf, formatDayMonthRange, unitHint, unitKindLabel } from '../format
 import { useAnnualPlanStore } from '../stores/annualPlan'
 import { useCatalogsStore } from '../stores/catalogs'
 import { useLearningGroupsStore } from '../stores/learningGroups'
-import { useTopicAreasStore } from '../stores/masterData'
+import { useTechniquesStore, useTopicAreasStore } from '../stores/masterData'
 
 const store = useAnnualPlanStore()
 const groups = useLearningGroupsStore()
 const topicAreas = useTopicAreasStore()
 const catalogs = useCatalogsStore()
+const techniques = useTechniquesStore()
 const route = useRoute()
 const router = useRouter()
 
@@ -46,13 +47,15 @@ watch(
     }
     dialog.value = null
     moveError.value = null
-    const [result, units, areas, trees] = await Promise.all([
+    const [result, units, areas, trees, all] = await Promise.all([
       groups.loadCurrent(groupId),
       store.load(Number(groupId)),
       topicAreas.load(),
       catalogs.loadTrees(),
+      techniques.load(),
     ])
-    loadError.value = result.message ?? units.message ?? areas.message ?? trees.message
+    loadError.value =
+      result.message ?? units.message ?? areas.message ?? trees.message ?? all.message
     // An address that names the wrong school year is corrected.
     if (result.ok && String(result.data.school_year_id) !== String(route.params.yearId)) {
       await router.replace({
@@ -70,6 +73,14 @@ const share = computed(() => {
   const { lesson_budget: budget, planned_lessons: planned } = plan.value
   return budget > 0 ? Math.min(100, (planned / budget) * 100) : planned > 0 ? 100 : 0
 })
+
+// Names of the techniques of a learning unit in display order.
+function techniqueNames(unit) {
+  return techniques.list
+    .filter((technique) => unit.technique_ids.includes(technique.id))
+    .map((technique) => technique.name)
+    .join(', ')
+}
 
 function show(type, unit = null) {
   error.value = null
@@ -131,7 +142,14 @@ function isMoving(unit, direction) {
     </RouterLink>
 
     <p v-if="loadError" class="mt-4 text-red-700" role="alert">{{ loadError }}</p>
-    <p v-else-if="!group || !plan || topicAreas.list === null || catalogs.trees === null"
+    <p
+      v-else-if="
+        !group ||
+        !plan ||
+        topicAreas.list === null ||
+        catalogs.trees === null ||
+        techniques.list === null
+      "
       class="mt-4 text-slate-500"
     >
       Wird geladen …
@@ -231,6 +249,9 @@ function isMoving(unit, direction) {
             </p>
             <p v-if="unit.description" class="mt-1 text-sm break-words whitespace-pre-line text-slate-500">
               {{ unit.description }}
+            </p>
+            <p v-if="unit.technique_ids.length > 0" class="mt-1 text-sm" data-testid="techniques">
+              {{ techniqueNames(unit) }}
             </p>
             <button
               v-if="unit.competency_ids.length > 0"
@@ -342,7 +363,7 @@ function isMoving(unit, direction) {
       <ModalDialog
         :open="dialog?.type === 'export'"
         title="Lerneinheiten exportieren"
-        description="Die Datei enthält auch die Kompetenzen, aber keine Schülerdaten."
+        description="Die Datei enthält auch Arbeitstechniken und Kompetenzen, aber keine Schülerdaten."
         keep-open
         @update:open="setOpen"
       >

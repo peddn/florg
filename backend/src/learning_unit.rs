@@ -43,6 +43,7 @@ pub fn routes() -> Router<AppState> {
             "/learning-groups/{id}/learning-units",
             get(show).post(create),
         )
+        .route("/learning-groups/{id}/learning-units/copy", post(copy))
         .route("/learning-units/{id}", put(update).delete(remove))
         .route("/learning-units/{id}/move", post(shift))
 }
@@ -83,6 +84,11 @@ pub struct UnitInput {
     pub lesson_quota: i32,
     pub description: Option<String>,
     pub competency_ids: Vec<i32>,
+}
+
+#[derive(Deserialize)]
+struct CopyInput {
+    unit_ids: BTreeSet<i32>,
 }
 
 #[derive(Clone, Copy, Deserialize)]
@@ -312,6 +318,44 @@ async fn create(
 ) -> Result<(StatusCode, Json<Plan>), ApiError> {
     let transaction = state.db.begin().await?;
     insert(&transaction, group_id, input).await?;
+    let plan = load_plan(&transaction, group_id).await?;
+    transaction.commit().await?;
+    Ok((StatusCode::CREATED, Json(plan)))
+}
+
+/// Copies learning units, usually of another group, to the end of the plan
+/// (J7). They keep their order.
+async fn copy(
+    State(state): State<AppState>,
+    Path(group_id): Path<i32>,
+    Json(input): Json<CopyInput>,
+) -> Result<(StatusCode, Json<Plan>), ApiError> {
+    let transaction = state.db.begin().await?;
+    find_group(&transaction, group_id).await?;
+    let units = learning_unit::Entity::find()
+        .filter(learning_unit::Column::Id.is_in(input.unit_ids.iter().copied()))
+        .order_by_asc(learning_unit::Column::LearningGroupId)
+        .order_by_asc(learning_unit::Column::Position)
+        .order_by_asc(learning_unit::Column::Id)
+        .all(&transaction)
+        .await?;
+    if units.is_empty() || units.len() != input.unit_ids.len() {
+        return Err(ApiError::invalid(
+            "Eine der Lerneinheiten gibt es nicht mehr. Lade die Seite neu.",
+        ));
+    }
+    let mut competencies = competencies_of(&transaction, &units).await?;
+    for unit in units {
+        let copy = UnitInput {
+            name: unit.name,
+            topic_area_id: unit.topic_area_id,
+            kind: unit.kind,
+            lesson_quota: unit.lesson_quota,
+            description: unit.description,
+            competency_ids: competencies.remove(&unit.id).unwrap_or_default(),
+        };
+        insert(&transaction, group_id, copy).await?;
+    }
     let plan = load_plan(&transaction, group_id).await?;
     transaction.commit().await?;
     Ok((StatusCode::CREATED, Json(plan)))

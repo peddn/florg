@@ -8,6 +8,7 @@ import { useRoute, useRouter } from 'vue-router'
 import BusyButton from '../components/BusyButton.vue'
 import CompetencyList from '../components/CompetencyList.vue'
 import ConfirmDialog from '../components/ConfirmDialog.vue'
+import LearningUnitCopy from '../components/LearningUnitCopy.vue'
 import LearningUnitForm from '../components/LearningUnitForm.vue'
 import ModalDialog from '../components/ModalDialog.vue'
 import { countOf, formatDayMonthRange, unitHint, unitKindLabel } from '../format'
@@ -28,8 +29,8 @@ const plan = computed(() => store.plan)
 const loadError = ref(null)
 const busy = ref(false)
 const error = ref(null)
-// The open window, or null: { type, unit } with the types 'edit', 'delete' and
-// 'competencies'. `unit` is null while a new one is created.
+// The open window, or null: { type, unit } with the types 'edit', 'copy', 'delete'
+// and 'competencies'. `unit` is null while a new one is created.
 const dialog = ref(null)
 // The move that is on its way: { id, direction }, or null.
 const moving = ref(null)
@@ -97,6 +98,10 @@ function save(input) {
   return run(unit ? store.update(unit.id, input) : store.create(input))
 }
 
+function copy(unitIds) {
+  return run(store.copy(unitIds))
+}
+
 function remove() {
   return run(store.remove(dialog.value.unit.id))
 }
@@ -133,13 +138,22 @@ function isMoving(unit, direction) {
     <template v-else>
       <div class="mt-3 flex flex-wrap items-center justify-between gap-3">
         <h1 class="text-2xl font-semibold">Jahresplan {{ group.name }}</h1>
-        <button
-          type="button"
-          class="rounded-lg bg-teal-700 px-4 py-2 font-medium text-white hover:bg-teal-800"
-          @click="show('edit')"
-        >
-          Lerneinheit anlegen
-        </button>
+        <div class="flex flex-wrap gap-2">
+          <button
+            type="button"
+            class="rounded-lg border border-slate-300 bg-white px-4 py-2 font-medium hover:bg-slate-100"
+            @click="show('copy')"
+          >
+            Übernehmen
+          </button>
+          <button
+            type="button"
+            class="rounded-lg bg-teal-700 px-4 py-2 font-medium text-white hover:bg-teal-800"
+            @click="show('edit')"
+          >
+            Lerneinheit anlegen
+          </button>
+        </div>
       </div>
 
       <section class="mt-4 rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
@@ -290,6 +304,22 @@ function isMoving(unit, direction) {
             Schließen
           </button>
         </div>
+      </ModalDialog>
+
+      <ModalDialog
+        :open="dialog?.type === 'copy'"
+        title="Lerneinheiten übernehmen"
+        description="Die Kopien stehen am Ende des Jahresplans. Das Original bleibt, wie es ist."
+        keep-open
+        @update:open="setOpen"
+      >
+        <LearningUnitCopy
+          :year-id="group.school_year_id"
+          :busy="busy"
+          :error="error"
+          @submit="copy"
+          @cancel="setOpen(false)"
+        />
       </ModalDialog>
 
       <ConfirmDialog

@@ -63,7 +63,7 @@ function toggle(id) {
         </label>
       </div>
       <div
-        class="mt-2 h-[38dvh] overflow-y-auto rounded-lg border border-slate-200"
+        class="mt-2 h-[calc(100dvh-24rem)] min-h-60 overflow-y-auto rounded-lg border border-slate-200"
         data-testid="competency-list"
       >
         <section v-for="section in visible" :key="section.key">

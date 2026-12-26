@@ -44,6 +44,8 @@ erDiagram
     learning_group ||--o{ learning_unit : plant
     topic_area ||--o{ learning_unit : gliedert
     topic_area }o--o{ competency : schlaegt_vor
+    topic_area }o--o{ technique : schlaegt_vor
+    learning_unit }o--o{ technique : nutzt
     learning_unit }o--o{ competency : zielt_auf
 
     lesson_block ||--o| lesson_record : dokumentiert
@@ -74,7 +76,7 @@ erDiagram
 | Stufe | Objekte | Dockt an |
 | --- | --- | --- |
 | 1 Zeitgerüst | `account`, `login_token`, `session`, `school_year`, `school_free_period`, `subject`, `school_class`, `student`, `enrollment`, `learning_group`, `group_membership`, `timetable`, `timetable_entry`, `lesson_block` | – |
-| 2 Jahresplanung | `catalog`, `section`, `competency`, `topic_area`, `learning_unit` sowie die Zuordnungen von Kompetenzen zu Lerngruppe, Themenbereich und Lerneinheit | `learning_group`, `lesson_block` |
+| 2 Jahresplanung | `catalog`, `section`, `competency`, `topic_area`, `technique`, `learning_unit` sowie die Zuordnungen von Kompetenzen und Arbeitstechniken zu Themenbereich und Lerneinheit | `learning_group`, `lesson_block` |
 | 3 Unterrichtsnachweis | `lesson_record`, `absence` | `lesson_block`, `student` |
 | 4 Beobachtung | `observation`, `note` | `lesson_block`, `student`, `competency` |
 | 5 Zeugnisbemerkungen | `report_type`, `phrase`, `report_text` | `section`, `student`, `learning_group` |
@@ -403,6 +405,15 @@ Die feste ID einer Kompetenz (K3) besteht aus `catalog.key`, `section.number` un
 
 Ein Themenbereich gehört zu keinem Schuljahr. Er lässt sich nicht löschen, solange eine Lerneinheit ihn nutzt.
 
+### technique
+
+| Feld | Typ | Pflicht | Bedeutung |
+| --- | --- | --- | --- |
+| `id` | Ganzzahl | ja | Primärschlüssel |
+| `name` | Text | ja | z. B. "Sägen", eindeutig ohne Rücksicht auf Groß- und Kleinschreibung |
+
+- D-J10: Eine Arbeitstechnik gehört zu keinem Schuljahr. Sie lässt sich nur löschen, solange kein Themenbereich und keine Lerneinheit sie nutzt. Ein neuer Name gilt überall, wo sie zugeordnet ist.
+
 ### learning_unit
 
 | Feld | Typ | Pflicht | Bedeutung |
@@ -413,23 +424,25 @@ Ein Themenbereich gehört zu keinem Schuljahr. Er lässt sich nicht löschen, so
 | `name` | Text | ja | z. B. "Schlüsselbrett" |
 | `kind` | Text | ja | `workpiece`, `course` oder `focus_topic` (J3) |
 | `lesson_quota` | Ganzzahl | ja | Stundenkontingent, mindestens 1 |
-| `description` | Text | nein | Freie Beschreibung, auch für Inhalte (K9) |
+| `description` | Text | nein | Freie Beschreibung, z. B. das Material (K9) |
 | `position` | Ganzzahl | ja | Reihenfolge im Jahresplan der Lerngruppe. Lücken sind erlaubt |
 
 Eine neue Lerneinheit steht am Ende. Verschoben wird sie um einen Platz nach oben oder unten.
 
-Beim Übernehmen aus einer anderen Lerngruppe (J7) entstehen neue Lerneinheiten mit Name, Themenbereich, Art, Stundenkontingent, Beschreibung und Kompetenzen. Sie stehen in der Reihenfolge des Originals am Ende. Original und Kopie sind danach unabhängig. Gleiche Namen sind erlaubt; florg weist vor dem Übernehmen darauf hin.
+Beim Übernehmen aus einer anderen Lerngruppe (J7) entstehen neue Lerneinheiten mit Name, Themenbereich, Art, Stundenkontingent, Beschreibung, Kompetenzen und Arbeitstechniken. Sie stehen in der Reihenfolge des Originals am Ende. Original und Kopie sind danach unabhängig. Gleiche Namen sind erlaubt; florg weist vor dem Übernehmen darauf hin.
 
 Mit ihrem Schuljahr werden auch die Lerneinheiten gelöscht (D9).
 
-### Zuordnungen von Kompetenzen
+### Zuordnungen von Kompetenzen und Arbeitstechniken
 
-Zwei Tabellen mit je zwei Fremdschlüsseln. Jedes Paar gibt es höchstens einmal. Eine Zuordnung wird mit ihrem Themenbereich oder ihrer Lerneinheit gelöscht.
+Vier Tabellen mit je zwei Fremdschlüsseln. Jedes Paar gibt es höchstens einmal. Eine Zuordnung wird mit ihrem Themenbereich oder ihrer Lerneinheit gelöscht.
 
-| Tabelle | Verbindet Kompetenz mit | Bedeutung |
+| Tabelle | Verbindet mit | Bedeutung |
 | --- | --- | --- |
 | `topic_area_competency` | `topic_area` | Vorauswahl für neue Lerneinheiten (J4) |
 | `learning_unit_competency` | `learning_unit` | Kompetenzen der Lerneinheit (J4) |
+| `topic_area_technique` | `topic_area` | Vorauswahl für neue Lerneinheiten (J9) |
+| `learning_unit_technique` | `learning_unit` | Arbeitstechniken der Lerneinheit (J9) |
 
 ### Regeln zur Verteilung der Lerneinheiten
 
@@ -442,10 +455,10 @@ Zwei Tabellen mit je zwei Fremdschlüsseln. Jedes Paar gibt es höchstens einmal
 
 - D-J5: Die Datei ist JSON: `format` ("florg-learning-units"), `format_version` (1), `catalogs` und `learning_units`. Unbekannte Felder sind ein Fehler. Eine Datei ist höchstens 1 MB groß.
 - D-J6: `catalogs` nennt `key`, `title` und `version` jedes Lehrplans, aus dem Kompetenzen kommen, damit florg einen fehlenden benennen kann. Die Kompetenzen des Lehrplans selbst stehen nicht darin.
-- D-J7: Eine Lerneinheit hat `name`, `topic_area` (Name), `kind`, `lesson_quota`, `description`, `competencies` und `own_competencies`. Eine Kompetenz eines Lehrplans steht mit `catalog`, `section`, `position` (K3) und `text`, eine eigene mit `section` (Titel) und `text`.
-- D-J8: Beim Import erkennt florg Themenbereiche und eigene Abschnitte am Namen ohne Rücksicht auf Groß- und Kleinschreibung, eigene Kompetenzen am genauen Text in ihrem Abschnitt. Was fehlt, wird angelegt, ein Themenbereich ohne hinterlegte Kompetenzen. Eine Kompetenz eines Lehrplans wird nur zugeordnet, wenn feste ID und Text übereinstimmen, sonst entfällt sie.
+- D-J7: Eine Lerneinheit hat `name`, `topic_area` (Name), `kind`, `lesson_quota`, `description`, `techniques` (Namen), `competencies` und `own_competencies`. `techniques` darf fehlen, damit ältere Dateien lesbar bleiben. Eine Kompetenz eines Lehrplans steht mit `catalog`, `section`, `position` (K3) und `text`, eine eigene mit `section` (Titel) und `text`.
+- D-J8: Beim Import erkennt florg Themenbereiche, Arbeitstechniken und eigene Abschnitte am Namen ohne Rücksicht auf Groß- und Kleinschreibung, eigene Kompetenzen am genauen Text in ihrem Abschnitt. Was fehlt, wird angelegt, ein Themenbereich ohne hinterlegte Kompetenzen. Eine Kompetenz eines Lehrplans wird nur zugeordnet, wenn feste ID und Text übereinstimmen, sonst entfällt sie.
 - D-J9: Vor dem Import zeigt florg eine Vorschau. Verletzt eine Lerneinheit der Datei eine Regel, wird nichts importiert. Die gewählten Lerneinheiten kommen in der Reihenfolge der Datei ans Ende. Gleiche Namen sind erlaubt; florg weist darauf hin.
 
 ### Noch festzulegen
 
-- Vor Stufe 3: ob ein Stundenthema (W2) mitrückt, wenn seine Lerneinheit nachrückt.
+- Vor Stufe 3: `lesson_record` und `absence` im Detail.

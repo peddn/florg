@@ -556,7 +556,7 @@ async fn learning_units_move_with_the_blocks() {
         .ok(
             "POST",
             "/api/topic-areas",
-            value!({ "name": "Holz", "competency_ids": [] }),
+            value!({ "name": "Holz", "competency_ids": [], "technique_ids": [] }),
         )
         .await["id"]
         .clone();
@@ -564,7 +564,7 @@ async fn learning_units_move_with_the_blocks() {
     for (name, lesson_quota) in [("A", 3), ("B", 2)] {
         let unit = value!({
             "name": name, "topic_area_id": area, "kind": "workpiece",
-            "lesson_quota": lesson_quota, "description": null, "competency_ids": [],
+            "lesson_quota": lesson_quota, "description": null, "competency_ids": [], "technique_ids": [],
         });
         f.ok("POST", &plan_uri, unit).await;
     }

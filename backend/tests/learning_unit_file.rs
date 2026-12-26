@@ -64,8 +64,8 @@ impl Installation {
         tree["sections"].as_array().unwrap().last().unwrap()["competencies"][0]["id"].clone()
     }
 
-    /// Adds "Schlüsselbrett" with a competency of the curriculum and an own
-    /// one, and "Dose" without any. Returns the ids of both.
+    /// Adds "Schlüsselbrett" with a technique, a competency of the curriculum
+    /// and an own one, and "Dose" without any. Returns the ids of both.
     async fn fill(&mut self) -> (Value, Value) {
         self.import_catalog().await;
         let own = self
@@ -76,17 +76,19 @@ impl Installation {
             .await;
         // Section 1.2.1, third competency.
         let third = &trees[0]["sections"][0]["sections"][0]["sections"][0]["competencies"][2]["id"];
-        let body = value!({ "name": "Holz", "competency_ids": [] });
+        let body = value!({ "name": "Holz", "competency_ids": [], "technique_ids": [] });
         let wood = self.send("POST", "/api/topic-areas", body, CREATED).await["id"].clone();
+        let body = value!({ "name": "Sägen" });
+        let saw = self.send("POST", "/api/techniques", body, CREATED).await["id"].clone();
         let uri = format!("/api/learning-groups/{}/learning-units", self.group);
         let body = value!({
             "name": "Schlüsselbrett", "topic_area_id": wood, "kind": "workpiece",
-            "lesson_quota": 12, "description": "Bohren", "competency_ids": [third, own],
+            "lesson_quota": 12, "description": "Bohren", "competency_ids": [third, own], "technique_ids": [saw],
         });
         self.send("POST", &uri, body, CREATED).await;
         let body = value!({
             "name": "Dose", "topic_area_id": wood, "kind": "course",
-            "lesson_quota": 4, "description": null, "competency_ids": [],
+            "lesson_quota": 4, "description": null, "competency_ids": [], "technique_ids": [],
         });
         let plan = self.send("POST", &uri, body, CREATED).await;
         (
@@ -146,6 +148,7 @@ async fn units_move_to_another_installation() {
     let unit = &file["learning_units"][0];
     assert_eq!(unit["name"], "Schlüsselbrett");
     assert_eq!(unit["topic_area"], "Holz");
+    assert_eq!(unit["techniques"], value!(["Sägen"]));
     assert_eq!(unit["competencies"][0]["section"], "1.2.1");
     assert_eq!(unit["competencies"][0]["position"], 3);
     assert_eq!(
@@ -161,6 +164,7 @@ async fn units_move_to_another_installation() {
     assert_eq!(preview["plan"], Value::Null);
     let unit = &preview["units"][0];
     assert_eq!(unit["new_topic_area"], true);
+    assert_eq!(unit["new_techniques"], value!(["Sägen"]));
     assert_eq!(unit["competency_count"], 1);
     assert_eq!(len(&unit["new_own_competencies"]), 1);
     assert_eq!(len(&unit["missing"]), 1);
@@ -183,6 +187,7 @@ async fn units_move_to_another_installation() {
     assert_eq!(units[0]["lesson_quota"], 12);
     assert_eq!(units[0]["description"], "Bohren");
     assert_eq!(len(&units[0]["competency_ids"]), 2);
+    assert_eq!(len(&units[0]["technique_ids"]), 1);
 
     // Exported again it is the same file.
     let again = target.export(value!([units[0]["id"]])).await;
@@ -191,6 +196,7 @@ async fn units_move_to_another_installation() {
     // A second import reuses the topic area and the own competency.
     let preview = target.import(&file, true, value!([])).await;
     assert_eq!(preview["units"][0]["new_topic_area"], false);
+    assert_eq!(preview["units"][0]["new_techniques"], value!([]));
     assert_eq!(preview["units"][0]["new_own_competencies"], value!([]));
     let result = target.import(&file, false, value!([0, 1])).await;
     assert_eq!(len(&result["plan"]["units"]), 3);
@@ -207,6 +213,7 @@ async fn what_several_units_share_is_created_once() {
     let mut second = file["learning_units"][0].clone();
     second["name"] = value!("Regal");
     second["topic_area"] = value!("HOLZ");
+    second["techniques"] = value!(["SÄGEN", "sägen"]);
     second["own_competencies"][0]["section"] = value!("arbeitshaltung");
     file["learning_units"].as_array_mut().unwrap().push(second);
 
@@ -215,7 +222,20 @@ async fn what_several_units_share_is_created_once() {
     let units = &result["plan"]["units"];
     assert_eq!(units[0]["topic_area_id"], units[1]["topic_area_id"]);
     assert_eq!(units[0]["competency_ids"], units[1]["competency_ids"]);
+    assert_eq!(units[0]["technique_ids"], units[1]["technique_ids"]);
+    assert_eq!(len(&units[0]["technique_ids"]), 1);
     assert_eq!(len(&units[0]["competency_ids"]), 1);
+}
+
+#[tokio::test]
+async fn files_without_techniques_stay_readable() {
+    let mut f = Installation::new().await;
+    let (board, _) = f.fill().await;
+    let mut file = f.export(value!([board])).await;
+    let unit = file["learning_units"][0].as_object_mut().unwrap();
+    unit.remove("techniques");
+    let result = f.import(&file, false, value!([0])).await;
+    assert_eq!(result["plan"]["units"][2]["technique_ids"], value!([]));
 }
 
 #[tokio::test]
@@ -238,11 +258,12 @@ async fn faulty_files_import_nothing() {
     let file = f.export(value!([board, tin])).await;
 
     // One faulty learning unit stops the whole file.
-    let edits: [(&str, Value); 6] = [
+    let edits: [(&str, Value); 7] = [
         ("/learning_units/1/name", value!(" ")),
         ("/learning_units/1/lesson_quota", value!(0)),
         ("/learning_units/1/description", value!("x".repeat(2001))),
         ("/learning_units/1/topic_area", value!("")),
+        ("/learning_units/0/techniques/0", value!(" ")),
         ("/learning_units/0/own_competencies/0/text", value!("")),
         ("/catalogs", value!([])),
     ];

@@ -128,7 +128,7 @@ async fn students_of(
 
 /// Deletes a school year with everything that belongs to it, including the
 /// students who are in no other school year. Subjects, classes, catalogs and
-/// topic areas stay.
+/// topic areas stay, and so do techniques.
 async fn delete_year(db: &impl ConnectionTrait, year_id: i32) -> Result<(), ApiError> {
     let group_ids = group_ids_of(db, year_id).await?;
     let (only_here, _) = students_of(db, year_id).await?;

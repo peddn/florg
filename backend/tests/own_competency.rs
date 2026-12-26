@@ -147,7 +147,7 @@ async fn sections_and_competencies_are_maintained() {
     }
 
     // Nothing that is assigned can be deleted (D-K9).
-    let area = value!({ "name": "Holz", "competency_ids": [competency] });
+    let area = value!({ "name": "Holz", "competency_ids": [competency], "technique_ids": [] });
     let area = s
         .send("POST", "/api/topic-areas", area, StatusCode::CREATED)
         .await;

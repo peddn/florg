@@ -19,6 +19,7 @@ const generalLinks = [
   { name: 'subjects', label: 'Fächer', below: [] },
   { name: 'schoolClasses', label: 'Klassen', below: [] },
   { name: 'topicAreas', label: 'Themenbereiche', below: [] },
+  { name: 'techniques', label: 'Arbeitstechniken', below: [] },
   { name: 'catalogs', label: 'Kataloge', below: ['catalog', 'ownCompetencies'] },
 ]
 

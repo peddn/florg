@@ -11,15 +11,18 @@ const schoolYears = useSchoolYearsStore()
 const route = useRoute()
 const router = useRouter()
 
+// `below` names pages underneath a link, which highlight it too.
+
 // First row: pages that do not depend on a school year.
 const generalLinks = [
-  { name: 'schoolYears', label: 'Schuljahre' },
-  { name: 'subjects', label: 'Fächer' },
-  { name: 'schoolClasses', label: 'Klassen' },
+  { name: 'schoolYears', label: 'Schuljahre', below: [] },
+  { name: 'subjects', label: 'Fächer', below: [] },
+  { name: 'schoolClasses', label: 'Klassen', below: [] },
+  { name: 'catalogs', label: 'Kataloge', below: ['catalog'] },
 ]
 
 // Second row: pages of the active school year. Their routes carry its id
-// as `yearId`. `below` names pages underneath a link, which highlight it too.
+// as `yearId`.
 const yearLinks = [
   { name: 'students', label: 'Schüler', below: [] },
   { name: 'learningGroups', label: 'Lerngruppen', below: ['learningGroup'] },
@@ -27,7 +30,7 @@ const yearLinks = [
   { name: 'schoolYear', label: 'Unterrichtsfreie Zeiten', below: [] },
 ]
 
-function isYearLinkActive(link) {
+function isLinkActive(link) {
   return route.name === link.name || link.below.includes(route.name)
 }
 
@@ -36,10 +39,6 @@ const active = computed(() => schoolYears.active)
 const linkClass = 'rounded-lg px-3 py-2 text-sm font-medium whitespace-nowrap'
 const activeClass = 'bg-teal-50 text-teal-800'
 const idleClass = 'text-slate-600 hover:bg-slate-100'
-
-function stateClass(name) {
-  return route.name === name ? activeClass : idleClass
-}
 
 onMounted(() => {
   if (schoolYears.list === null) {
@@ -63,7 +62,7 @@ watch(
     }
     schoolYears.ensureActive()
     if (schoolYears.active) {
-      const link = yearLinks.find(isYearLinkActive)
+      const link = yearLinks.find(isLinkActive)
       router.replace({ name: link?.name ?? 'schoolYears', params: { yearId: schoolYears.active.id } })
     } else {
       router.replace({ name: 'schoolYears' })
@@ -78,7 +77,7 @@ watch(
 function chooseYear(event) {
   const id = Number(event.target.value)
   schoolYears.setActive(id)
-  const link = yearLinks.find(isYearLinkActive)
+  const link = yearLinks.find(isLinkActive)
   if (link) {
     router.push({ name: link.name, params: { yearId: id } })
   }
@@ -117,15 +116,15 @@ async function logout() {
         v-for="link in generalLinks"
         :key="link.name"
         :to="{ name: link.name }"
-        :class="[linkClass, stateClass(link.name)]"
-        :aria-current="route.name === link.name ? 'page' : undefined"
+        :class="[linkClass, isLinkActive(link) ? activeClass : idleClass]"
+        :aria-current="isLinkActive(link) ? 'page' : undefined"
       >
         {{ link.label }}
       </RouterLink>
 
       <span class="grow" />
 
-      <RouterLink :to="{ name: 'account' }" :class="[linkClass, stateClass('account')]">
+      <RouterLink :to="{ name: 'account' }" :class="[linkClass, route.name === 'account' ? activeClass : idleClass]">
         Konto
       </RouterLink>
       <BusyButton
@@ -163,8 +162,8 @@ async function logout() {
           v-for="link in yearLinks"
           :key="link.name"
           :to="{ name: link.name, params: { yearId: active.id } }"
-          :class="[linkClass, isYearLinkActive(link) ? 'bg-white text-teal-800 shadow-sm' : idleClass]"
-          :aria-current="isYearLinkActive(link) ? 'page' : undefined"
+          :class="[linkClass, isLinkActive(link) ? 'bg-white text-teal-800 shadow-sm' : idleClass]"
+          :aria-current="isLinkActive(link) ? 'page' : undefined"
         >
           {{ link.label }}
         </RouterLink>

@@ -2,6 +2,8 @@ import { createRouter, createWebHistory } from 'vue-router'
 
 import { useAuthStore } from '../stores/auth'
 import AccountView from '../views/AccountView.vue'
+import CatalogsView from '../views/CatalogsView.vue'
+import CatalogView from '../views/CatalogView.vue'
 import ConfirmView from '../views/ConfirmView.vue'
 import LearningGroupsView from '../views/LearningGroupsView.vue'
 import LearningGroupView from '../views/LearningGroupView.vue'
@@ -39,6 +41,8 @@ const router = createRouter({
     },
     { path: '/faecher', name: 'subjects', component: SubjectsView },
     { path: '/klassen', name: 'schoolClasses', component: SchoolClassesView },
+    { path: '/kataloge', name: 'catalogs', component: CatalogsView },
+    { path: '/kataloge/:catalogId(\\d+)', name: 'catalog', component: CatalogView },
     { path: '/konto', name: 'account', component: AccountView },
     { path: '/anmelden', name: 'login', component: LoginView, meta: { public: true } },
     // The path is part of every login link. Keep it in step with the backend.

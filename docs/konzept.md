@@ -38,9 +38,10 @@ Die Module bauen aufeinander auf: Zeitgerüst → Jahresplanung → Wochenplanun
 | Katalog | `catalog` | Ein Lehrplan in einer bestimmten Version, als Baum aus Abschnitten und Kompetenzen |
 | Kompetenz | `competency` | Eine Kompetenzerwartung aus einem Katalog oder eine selbst angelegte |
 | Abschnitt | `section` | Knoten im Katalog, der Kompetenzen bündelt (z. B. "1.5.2 Arbeiten"). Zugleich Satzgruppe fürs Zeugnis |
-| Inhalt | `content_item` | Stoff, Material oder Verfahren aus einem Lehrplan (z. B. Bohren, Massivholz). Wird nicht bewertet |
-| Themenbereich | `topic_area` | Eigene Gliederung des Jahres, z. B. nach Material |
-| Lerneinheit | `learning_unit` | Werkstück, Kurs oder Themenschwerpunkt innerhalb eines Themenbereichs |
+| Kompetenzauswahl | `competency_selection` | Die Kompetenzen, die eine Lerngruppe im Schuljahr anstrebt |
+| Themenbereich | `topic_area` | Eigene Gliederung des Jahres, z. B. nach Material. Gilt für alle Lerngruppen und Schuljahre |
+| Lerneinheit | `learning_unit` | Werkstück, Kurs oder Themenschwerpunkt einer Lerngruppe, gehört zu einem Themenbereich |
+| Stundenkontingent | `lesson_quota` | Geplante Unterrichtsstunden einer Lerneinheit |
 | Beobachtung | `observation` | Sternebewertung (1 bis 5) eines Schülers zu einer Kompetenz in einem Block |
 | Notiz | `note` | Freitext zu einem Schüler, optional an Block oder Kompetenz gebunden |
 | Zeugnisart | `report_type` | Konfigurierbare Art von Zeugnis mit Zeitraum und Zielzahl an Sätzen |
@@ -76,21 +77,21 @@ Die Spalte "Im Code" ist verbindlich. Bezeichner im Code folgen diesem Glossar. 
 | --- | --- | --- |
 | Förderschule Lernen: Berufs- und Lebensorientierung – Praxis 7–9 | gültig ab Schuljahr 2026/27 | Kompetenzen für den Start |
 | Förderschule Lernen: BLO – Praxis Technik 7–9 | gültig bis Schuljahr 2025/26 | Vorgängerfassung, nur zur Referenz |
-| Mittelschule: Technik M7, M8, M9 | LehrplanPLUS | Inhalte (Material, Verfahren) und zusätzliche Kompetenzen |
+| Mittelschule: Technik M7, M8, M9 | LehrplanPLUS | Zusätzliche Kompetenzen |
 
-Alle drei stammen aus der PDF-Sammlung von lehrplanplus.bayern.de (Abruf 23.11.2026).
+Alle drei stammen aus der PDF-Sammlung von lehrplanplus.bayern.de (Abruf 23.11.2026). Der mitgelieferte Startkatalog (3.3) ist aus dem Abruf vom 26.12.2026 erstellt.
 
 ### 3.2 Regeln
 
 - K1: Ein Katalog ist ein Baum beliebiger Tiefe. Die Lehrpläne sind mal zwei-, mal dreistufig gegliedert.
-- K2: Jeder Katalog hat eine Version mit Gültigkeitszeitraum. Eine Lerngruppe ist je Schuljahr an genau eine Version gebunden.
+- K2: Jeder Katalog nennt seine Fassung mit ihrer Gültigkeit und seine Quelle. florg zeigt beides an und prüft es nicht. Eine Lerngruppe ist an keinen Katalog gebunden: Welche Kompetenzen gelten, bestimmt allein ihre Auswahl (K5).
 - K3: Jede Kompetenz hat eine feste ID aus Katalog, Abschnitt und Position. Der Text ist kein Schlüssel, weil derselbe Wortlaut mehrfach vorkommt (z. B. "dokumentieren den Arbeitsprozess" in 1.4.3 und 1.5.3).
 - K4: Kompetenzen sind nicht an eine Jahrgangsstufe gebunden. Der Lehrplan beschreibt das Ergebnis eines dreijährigen Lernprozesses.
-- K5: Je Lerngruppe und Schuljahr wählt der Lehrer aus, welche Kompetenzen angestrebt werden. Abgewählte Kompetenzen erscheinen nirgends.
+- K5: Je Lerngruppe und damit je Schuljahr wählt der Lehrer aus, welche Kompetenzen angestrebt werden, auch aus mehreren Katalogen. Abgewählte Kompetenzen erscheinen nirgends. Abwählen lässt sich eine Kompetenz erst, wenn keine Lerneinheit der Gruppe sie mehr nutzt.
 - K6: Entwicklungsbezogene Kompetenzen (Motorik und Wahrnehmung, Denken und Lernstrategien, Kommunikation und Sprache, Emotionen und soziales Handeln) bewertet die Klassleitung. Sie sind nicht Teil des Startkatalogs und werden nicht bewertet.
 - K7: Eigene Kompetenzen und eigene Abschnitte können angelegt werden.
-- K8: Kataloge werden als Datei importiert und stehen nicht fest im Code.
-- K9: Inhalte aus dem Mittelschul-Lehrplan sind eine eigene Ebene. Themenbereiche und Lerneinheiten können auf sie verweisen. Bewertet werden nur Kompetenzen.
+- K8: Kataloge werden als Datei importiert und stehen nicht fest im Code. Vor dem Import zeigt florg eine Vorschau. Ein importierter Katalog ist unveränderlich; eine neue Fassung ist ein neuer Katalog. Löschen lässt er sich, solange nichts seine Kompetenzen nutzt.
+- K9 (später): Inhalte aus dem Mittelschul-Lehrplan wie Bohren oder Massivholz werden nicht als eigene Liste geführt. Dafür hat die Lerneinheit ein freies Beschreibungsfeld. Bewertet werden nur Kompetenzen.
 - K10: Eine Lerneinheit kann Kompetenzen aus mehreren Katalogen mischen.
 - K11 (später): Kompetenzen können als verwandt verknüpft werden, damit eine Beobachtung nicht mehrfach erfasst werden muss.
 
@@ -112,7 +113,9 @@ Alle drei stammen aus der PDF-Sammlung von lehrplanplus.bayern.de (Abruf 23.11.2
 | 5 Methodenkompetenzen | 5.1 Fachspezifische Methoden gewinnen und anwenden | 9 |
 | | 5.2 Sich über Arbeitsprozesse und Arbeitsergebnisse austauschen | 3 |
 | | 5.3 Über Arbeitsprozesse und Ergebnisse reflektieren | 2 |
-| | 5.4 Eignung für Berufsfelder einschätzen | 3 |
+| | 5.4 Eignung für Berufsfelder und individuelle berufliche Perspektiven einschätzen | 3 |
+
+Der Startkatalog liegt als Importdatei in `backend/data/catalogs/`.
 
 Nicht im Startkatalog: 1.1 und alle weiteren entwicklungsbezogenen Abschnitte, 1.4 Ernährung und Soziales, Lernbereich 2 (Berufsfelderkundung, ab Jahrgangsstufe 8), Lernbereich 3 (Projekt) und Lernbereich 4 (Berufswahlentscheidung).
 
@@ -144,13 +147,13 @@ Nicht im Startkatalog: 1.1 und alle weiteren entwicklungsbezogenen Abschnitte, 1
 
 ## 5 Modul Jahresplanung
 
-- J1: Die Hierarchie ist Themenbereich → Lerneinheit → Unterrichtsblöcke.
-- J2: Themenbereiche sind die eigene Ordnung des Lehrers, z. B. nach Material (Holz, Metall, Kunststoff, Elektro). Sie müssen nicht der Lehrplangliederung folgen.
-- J3: Eine Lerneinheit hat einen Typ (Werkstück, Kurs, Themenschwerpunkt, frei erweiterbar) und ein Stundenkontingent.
-- J4: Kompetenzen können dem Themenbereich und der Lerneinheit zugeordnet werden. Die Kompetenzliste einer Lerneinheit ist die Vereinigung aus beiden.
+- J1: Der Jahresplan einer Lerngruppe besteht aus Lerneinheiten in fester Reihenfolge. Jede gehört zu einem Themenbereich.
+- J2: Themenbereiche sind die eigene Ordnung des Lehrers, z. B. nach Material (Holz, Metall, Kunststoff, Elektro). Sie müssen nicht der Lehrplangliederung folgen. Es gibt eine gemeinsame Liste für alle Lerngruppen und Schuljahre, gepflegt wie Fächer und Klassen.
+- J3: Eine Lerneinheit hat eine Art (Werkstück, Kurs oder Themenschwerpunkt), ein Stundenkontingent und eine freie Beschreibung. Die drei Arten sind fest.
+- J4: Kompetenzen werden der Lerneinheit zugeordnet. Beim Themenbereich lassen sich Kompetenzen hinterlegen, die bei neuen Lerneinheiten vorausgewählt sind und dort einzeln abgewählt oder ergänzt werden. Es gilt allein die Liste der Lerneinheit. Spätere Änderungen am Themenbereich wirken nur auf neue Lerneinheiten.
 - J5: florg zeigt je Gruppe geplante gegen verfügbare Stunden.
-- J6: Lerneinheiten werden in Reihenfolge auf die Blöcke der Gruppe verteilt.
-- J7: Lerneinheiten sind als Vorlage speicherbar, mit Kompetenzen, Stückliste und Kriterienraster. Vorlagen lassen sich für andere Gruppen und Schuljahre wiederverwenden und als Datei austauschen.
+- J6: florg verteilt die Lerneinheiten der Reihe nach auf die nicht ausgefallenen Blöcke der Gruppe. Die Verteilung wird immer berechnet und nie gespeichert. Fällt ein Block aus oder ändert sich der Stundenplan, rücken alle folgenden Lerneinheiten von selbst nach. Feste Termine für Lerneinheiten gibt es nicht. Die Regeln stehen in `docs/datenmodell.md` (D-J1 bis D-J4).
+- J7: Lerneinheiten lassen sich mit ihren Kompetenzen aus einer anderen Lerngruppe übernehmen, auch aus einem anderen Schuljahr, und als Datei exportieren und importieren. Die Datei hält sie auch über das Löschen eines Schuljahres hinaus. Eine eigene Vorlagenverwaltung gibt es nicht. Stückliste und Kriterienraster kommen mit Stufe 6 und 7 dazu.
 - J8: florg zeigt, welche ausgewählten Kompetenzen im Jahr noch keiner Lerneinheit zugeordnet sind.
 
 ## 6 Modul Wochenplanung und Unterrichtsnachweis
@@ -159,7 +162,7 @@ Nicht im Startkatalog: 1.1 und alle weiteren entwicklungsbezogenen Abschnitte, 1
 - W2: Je Block kann ein Stundenthema und eine kurze Planungsnotiz hinterlegt werden.
 - W3: Der Unterrichtsnachweis ist aus der Planung vorausgefüllt. Im Normalfall genügt ein Tipp auf "wie geplant gehalten".
 - W4: Abweichungen werden im Nachweis editiert: anderes Thema, Ausfall, Vertretung.
-- W5: Verschiebt sich ein Block oder fällt er aus, rücken die folgenden Blöcke der Lerneinheit auf Wunsch nach.
+- W5: Verschiebt sich ein Block oder fällt er aus, rücken die folgenden Lerneinheiten von selbst nach (J6). Ab Stufe 3 bleiben gehaltene Blöcke bei der Lerneinheit, die ihr Nachweis nennt.
 - W6: Der Nachweis enthält Datum, Gruppe, Dauer, Thema, Lerneinheit, Fehlende und optional eine Bemerkung.
 - W7: Der Nachweis ist je Gruppe und Zeitraum als Liste ausgebbar.
 
@@ -265,15 +268,15 @@ Nicht im Startkatalog: 1.1 und alle weiteren entwicklungsbezogenen Abschnitte, 1
 - florg unterstützt datensparsames Arbeiten: Kürzel statt Klarnamen als Option, verschlüsselte Übertragung, eine vollständige Übersicht je Schüler (P5) und die vollständige Löschung je Schüler und je Schuljahr (P6 bis P9).
 - P5: Je Schüler zeigt eine Übersicht alle über ihn gespeicherten Daten aus allen Schuljahren, als Text kopierbar und als PDF druckbar. Sie nennt keine anderen Schüler. Freitext in Notizen kann florg darauf nicht prüfen; die Übersicht weist darauf hin. Für Gruppen genügen die Listen aus W7, S13 und N13, für ein ganzes Schuljahr die Datensicherung.
 - P6: Ein Schüler lässt sich mit allen Daten aus allen Schuljahren löschen. "Aus dem Schuljahr entfernen" ist nur für Korrekturen da: Hängen in diesem Schuljahr schon Daten am Schüler, verweigert florg das und verweist auf das vollständige Löschen. Beides beginnt mit demselben Knopf "Entfernen". Steht der Schüler in mehreren Schuljahren, wird im Modal dazwischen gewählt. Steht er nur in einem, wird er immer vollständig gelöscht.
-- P7: Ein Schuljahr lässt sich mit allem löschen, was daran hängt: unterrichtsfreie Zeiten, Lerngruppen, Stundenpläne, Unterrichtsblöcke und deren Daten. Schüler ohne weiteres Schuljahr werden mitgelöscht. Einen anderen Weg, ein Schuljahr zu löschen, gibt es nicht, auch nicht für ein leeres. Fächer, Klassen, Kataloge und Vorlagen bleiben. Eine einzelne Lerngruppe mit Stundenplan oder Blöcken lässt sich nur so löschen.
+- P7: Ein Schuljahr lässt sich mit allem löschen, was daran hängt: unterrichtsfreie Zeiten, Lerngruppen, Stundenpläne, Unterrichtsblöcke und deren Daten. Schüler ohne weiteres Schuljahr werden mitgelöscht. Einen anderen Weg, ein Schuljahr zu löschen, gibt es nicht, auch nicht für ein leeres. Fächer, Klassen, Kataloge und Themenbereiche bleiben. Eine einzelne Lerngruppe mit Stundenplan oder Blöcken lässt sich nur so löschen.
 - P8: Vor P6 und P7 zeigt florg in einem Modal, wie viel gelöscht wird, bei P7 auch, wie viele Schüler mitgelöscht werden und wie viele in anderen Schuljahren bleiben. Bei P7 wird zusätzlich der Name des Schuljahres eingetippt. Der Server prüft ihn.
 - P9: Gelöschte Daten werden in der Datenbankdatei überschrieben. Das gilt nicht für kurzlebige Hilfsdateien von SQLite, die nur gelöscht werden. In Sicherungen bleiben sie, bis diese ablaufen (P2). Wird eine ältere Sicherung zurückgespielt, muss die Löschung wiederholt werden.
 
 ### Import und Export
 
-- Kataloge, Satzsammlungen, Vorlagen für Lerneinheiten, Notenschlüssel und Kriterienraster sind als Datei austauschbar.
+- Kataloge, Satzsammlungen, Lerneinheiten, Notenschlüssel und Kriterienraster sind als Datei austauschbar.
 - Schüler eines Schuljahres lassen sich als CSV einlesen, aus einer Datei oder als eingefügter Text. Vor dem Anlegen zeigt florg eine Vorschau. Sie weist auf gleiche Namen in anderen Schuljahren und in anderen Klassen desselben Schuljahres hin, verknüpft aber nie von selbst. Die Regeln stehen in `docs/datenmodell.md` (D-I1 bis D-I8).
-- Ob die Lehrplantexte des ISB im Open-Source-Repository mitgeliefert werden dürfen, ist ungeklärt. Bis zur Klärung bleibt der Katalog eine getrennte Importdatei.
+- Lehrplantexte dürfen im Repository liegen: Laut den [Nutzungsbedingungen des ISB](https://www.lehrplanplus.bayern.de/seite/nutzungsbedingungen) (Abruf 26.12.2026) unterliegen "die Texte der Lehrpläne" "nicht dem Urheberrechtsschutz". Sie werden unverändert übernommen, und jede Datei nennt ihre Quelle. Das ist keine Rechtsauskunft.
 
 ### Bedienung
 
@@ -282,7 +285,7 @@ Nicht im Startkatalog: 1.1 und alle weiteren entwicklungsbezogenen Abschnitte, 1
 - Eine Änderung wird erst angezeigt, wenn der Server sie bestätigt hat. Das gilt überall, auch bei der Erfassung im Unterricht. Solange die Anfrage läuft, zeigt das auslösende Element einen Kreisel und ist gesperrt; der Rest der Seite bleibt bedienbar. Bei einem Fehler bleibt der alte Stand stehen, und eine Meldung erscheint. Die Oberfläche zeigt nie einen Wert vorab an, den sie später zurücknehmen müsste.
 - Die Statusleiste zeigt "Speichert …", solange eine Änderung unterwegs ist. Kreisel und Hinweis erscheinen erst nach kurzer Verzögerung, damit bei schneller Verbindung nichts flackert.
 - Listen kommen ohne Blättern aus. Jede Liste ist durch ihren Zusammenhang begrenzt, etwa auf ein Schuljahr oder eine Lerngruppe (siehe Mengengerüst), und lässt sich filtern und durchsuchen.
-- Die Kopfzeile hat zwei Zeilen. Die erste gilt allgemein: links "Schuljahre", "Fächer" und "Klassen", rechts "Konto" und "Abmelden". Die zweite gilt für das aktive Schuljahr: links dessen Auswahl, daneben die Seiten dieses Schuljahres. Gibt es noch kein Schuljahr, entfällt die zweite Zeile.
+- Die Kopfzeile hat zwei Zeilen. Die erste gilt allgemein: links "Schuljahre", "Fächer", "Klassen" und "Kataloge", rechts "Konto" und "Abmelden". Die zweite gilt für das aktive Schuljahr: links dessen Auswahl, daneben die Seiten dieses Schuljahres. Gibt es noch kein Schuljahr, entfällt die zweite Zeile.
 - Aktiv ist das Schuljahr, das zuletzt gewählt wurde. Ohne Wahl ist es das Schuljahr, in dem das heutige Datum liegt, sonst das jüngste.
 - Eine Statusleiste am unteren Bildschirmrand zeigt rechts, ob das Backend erreichbar ist.
 - Ausgaben sind als Text kopierbar und als PDF druckbar.
@@ -305,13 +308,13 @@ Nicht im Startkatalog: 1.1 und alle weiteren entwicklungsbezogenen Abschnitte, 1
 
 ## 13 Offene Punkte
 
-1. Lizenz der Lehrplantexte: Darf der Katalog mitgeliefert werden? Anfrage beim ISB nötig.
+1. (Erledigt) Lizenz der Lehrplantexte: siehe Abschnitt 11, "Import und Export".
 2. Mindestzahl an Beobachtungen je Abschnitt (S9): Ist 3 der richtige Standardwert?
 3. Verwandte Kompetenzen (K11): nötig für den Start oder später?
-4. Format der Importdateien für Kataloge und Satzsammlungen.
+4. Format der Importdatei für Satzsammlungen. Das Format der Kataloge steht in `docs/datenmodell.md` (D-K1 bis D-K6).
 5. Die 130 Satzbausteine für den Startkatalog müssen geschrieben werden.
 6. Welche Kompetenzen des Startkatalogs werden für die 7. Klasse tatsächlich ausgewählt?
-7. Datenmodell: steht in `docs/datenmodell.md`, im Detail bisher für Stufe 1.
+7. Datenmodell: steht in `docs/datenmodell.md`, im Detail für Stufe 1 und 2.
 8. Wer die Adresse des Kontos kennt, kann die Grenze aus L7 ausschöpfen, so neue Anmeldungen blockieren und Mails auslösen; bestehende Sitzungen sind nicht betroffen. Eine Adresse, die Schüler nicht kennen, erschwert das. Ob zusätzlich bekannte Geräte ein eigenes Kontingent bekommen, ist offen.
 
 ## 14 Umsetzungsreihenfolge
@@ -348,6 +351,18 @@ Stufe 1 wäre als ein einziger Pull Request zu groß zum Testen. Sie wird deshal
 | F | Schuljahreswechsel: Schüler aus einem anderen Schuljahr übernehmen, Hinweis im CSV-Import (Z9a). Spätestens vor Stufe 4 | Schüler ins nächste Schuljahr übernehmen, ohne sie neu anzulegen | erledigt |
 | G | Datensicherung: Befehl `florg backup`, Anleitung zum Sichern und Zurückspielen (P1 bis P4). Unabhängig von E und F, vor den ersten echten Schülerdaten | Sicherung erzeugen und zurückspielen | erledigt |
 | H | Vollständige Löschung je Schüler und je Schuljahr (P6 bis P9). Nach E und F | Einen Schüler und ein Schuljahr mit allen Daten löschen | erledigt |
+
+### Aufteilung von Stufe 2
+
+| Nr. | Inhalt | Was danach testbar ist | Stand |
+| --- | --- | --- | --- |
+| 2A | Kataloge: Import mit Vorschau, Ansicht als Baum, Löschen, Startkatalog | 60 Kompetenzen in 13 Abschnitten sind sichtbar | erledigt |
+| 2B | Themenbereiche und Lerneinheiten mit Stundenkontingent und Reihenfolge (J1 bis J3, J5) | Jahresplan anlegen, geplante gegen verfügbare Stunden sehen | offen |
+| 2C | Lerneinheiten auf Blöcke verteilen (J6) | Termine stehen im Jahresplan und an den Blöcken, ein Ausfall verschiebt sie | offen |
+| 2D | Kompetenzen je Lerngruppe auswählen, bei Themenbereichen hinterlegen, Lerneinheiten zuordnen (K5, K10, J4, J8) | Offene Kompetenzen werden angezeigt | offen |
+| 2E | Lerneinheiten aus einer anderen Lerngruppe übernehmen (J7) | Den Plan der 7a in die 7b kopieren | offen |
+| 2F | Eigene Abschnitte und Kompetenzen (K7) | Eine eigene Kompetenz anlegen und zuordnen | offen |
+| 2G | Lerneinheiten als Datei exportieren und importieren (J7) | Eine Lerneinheit exportieren und in einer anderen Gruppe einlesen | offen |
 
 ## 15 Arbeitsregeln für die Umsetzung
 

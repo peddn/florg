@@ -6,6 +6,7 @@
 pub mod auth;
 pub mod backup;
 pub mod calendar;
+pub mod catalog;
 pub mod cli;
 pub mod config;
 pub mod db;

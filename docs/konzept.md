@@ -240,7 +240,7 @@ Nicht im Startkatalog: 1.1 und alle weiteren entwicklungsbezogenen Abschnitte, 1
 - L10: Die Anwendung ist nur über HTTPS erreichbar. Im Betrieb übernimmt das ein vorgeschalteter Reverse-Proxy; florg selbst lauscht nur lokal. Die öffentliche Adresse steht in der Konfiguration (`FLORG_PUBLIC_URL`). Anmeldelinks werden nur aus ihr gebildet, nie aus Angaben der Anfrage.
 - L11: Die SMTP-Zugangsdaten stehen in einer Konfigurationsdatei oder in Umgebungsvariablen auf dem Server, nie in der Datenbank und nicht in der Oberfläche. Die Verbindung zum Mailserver ist verschlüsselt.
 - L11a: Sind keine SMTP-Werte gesetzt, schreibt florg die Mail mit dem Anmeldelink ins Server-Protokoll, statt sie zu verschicken. Das dient der Entwicklung und als Notweg, wenn der Mailversand ausfällt. L5 gilt unverändert: Der Link aus dem Protokoll funktioniert nur in dem Browser, der ihn angefordert hat. florg warnt beim Start, und die Anmeldeseite weist darauf hin. Unvollständige SMTP-Werte sind ein Startfehler.
-- L12: Drei Befehle auf dem Server gehören zum Betrieb: Konto anlegen oder dessen Adresse ändern, Testmail verschicken, Datenbank sichern (P1). Eine Adressänderung beendet alle Sitzungen und verwirft offene Anmeldelinks. Einen Befehl, der einen Anmeldelink ausgibt, gibt es nicht.
+- L12: Vier Befehle auf dem Server gehören zum Betrieb: Konto anlegen oder dessen Adresse ändern, Testmail verschicken, Datenbank sichern (P1), fehlgeschlagene Sicherung melden (P3b). Eine Adressänderung beendet alle Sitzungen und verwirft offene Anmeldelinks. Einen Befehl, der einen Anmeldelink ausgibt, gibt es nicht.
 - L13: Kryptografie, Zufallszahlen, Hashing, Cookies und Mailversand kommen aus etablierten Bibliotheken und werden nicht selbst geschrieben. Sitzungen liegen in der eigenen Tabelle `session`; selbst geschrieben sind dabei nur das Nachschlagen und die Ablaufprüfung.
 
 ### Entwicklung und Test
@@ -254,8 +254,9 @@ Nicht im Startkatalog: 1.1 und alle weiteren entwicklungsbezogenen Abschnitte, 1
 
 - P1: Der Befehl `florg backup` schreibt im laufenden Betrieb eine geprüfte Kopie der Datenbank in ein Verzeichnis. Er ändert die Datenbank nicht, auch nicht ihr Schema. So hält er vor einem Update den alten Stand fest. Die Kopie ist nur für ihren Besitzer lesbar.
 - P2: Der Befehl behält die letzten 30 Kopien. Die Zahl ist einstellbar. Er löscht nur Dateien, die er selbst angelegt hat.
-- P3: Zeitplan, Verschlüsselung und die Kopie auf ein zweites System übernehmen Werkzeuge des Servers, nicht florg (L13). Die README beschreibt einen Weg, auch für das Zurückspielen. Auf dem zweiten System gilt dieselbe Aufbewahrung wie in P2.
+- P3: Zeitplan, Verschlüsselung und die Kopie auf ein zweites System übernehmen Werkzeuge des Servers, nicht florg (L13). Die README beschreibt einen Weg, auch für das Zurückspielen. Auf dem zweiten System gilt dieselbe Aufbewahrung wie in P2. Übertragen wird deshalb nur die jeweils neueste Kopie, nicht das ganze Verzeichnis: Sonst enthielte jeder dort aufbewahrte Stand wieder 30 Kopien, und Gelöschtes bliebe fast doppelt so lange erhalten (P9).
 - P3a: Nach dem Zurückspielen gehört "Überall abmelden" dazu, weil mit der Kopie auch alte Sitzungen zurückkommen.
+- P3b: Schlägt die Sicherung oder die Übertragung auf das zweite System fehl, ruft der Zeitplan des Servers `florg mail backup-failed` auf. Der Befehl schickt eine Mail an die Adresse des Kontos und ändert die Datenbank nicht. Er bemerkt nicht, wenn der Zeitplan gar nicht läuft. Dafür beschreibt die README eine Kontrolle von Hand.
 - P4: Die Datensicherung ist eingerichtet und einmal zurückgespielt, bevor echte Schülerdaten in florg stehen.
 
 ### Datenschutz
@@ -345,7 +346,7 @@ Stufe 1 wäre als ein einziger Pull Request zu groß zum Testen. Sie wird deshal
 | E2 | Unterrichtsblöcke erzeugen und abgleichen, Stundenbudget | Alle Blöcke des Jahres und das Budget je Gruppe | erledigt |
 | E3 | Blöcke von Hand ändern: teilen, Ausfall, anlegen, Tag zurücksetzen | Das Budget folgt den Änderungen, ein Versehen lässt sich zurücknehmen | erledigt |
 | F | Schuljahreswechsel: Schüler aus einem anderen Schuljahr übernehmen, Hinweis im CSV-Import (Z9a). Spätestens vor Stufe 4 | Schüler ins nächste Schuljahr übernehmen, ohne sie neu anzulegen | erledigt |
-| G | Datensicherung: Befehl `florg backup`, Anleitung zum Sichern und Zurückspielen (P1 bis P4). Unabhängig von E und F, vor den ersten echten Schülerdaten | Sicherung erzeugen und zurückspielen | offen |
+| G | Datensicherung: Befehl `florg backup`, Anleitung zum Sichern und Zurückspielen (P1 bis P4). Unabhängig von E und F, vor den ersten echten Schülerdaten | Sicherung erzeugen und zurückspielen | erledigt |
 | H | Vollständige Löschung je Schüler und je Schuljahr (P6 bis P9). Nach E und F | Einen Schüler und ein Schuljahr mit allen Daten löschen | offen |
 
 ## 15 Arbeitsregeln für die Umsetzung

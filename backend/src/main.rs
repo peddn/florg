@@ -38,13 +38,32 @@ async fn run(cli: Cli) -> Result<()> {
     init_logging();
 
     let config = Config::from_env()?;
-    let db = db::connect(&config.database_url).await?;
+    let command = cli.command.unwrap_or(Command::Serve);
 
-    match cli.command.unwrap_or(Command::Serve) {
+    // These two leave the database as it is, including its schema (concept,
+    // P1), so they must not go through `db::connect`.
+    match command {
+        Command::Backup(args) => return cli::backup(&config, args).await,
+        Command::Mail(MailCommand::BackupFailed) => {
+            let db = db::open_read_only(&config.database_url).await?;
+            let mailer = Mailer::from_config(config.smtp.as_ref())?;
+            return cli::mail_backup_failed(&db, &mailer, &config.public_url).await;
+        }
+        _ => {}
+    }
+
+    let db = db::connect(&config.database_url).await?;
+    match command {
         Command::Serve => serve(config, db).await,
         Command::Account(AccountCommand::Set(args)) => cli::account_set(&db, args).await,
-        Command::Mail(MailCommand::Test) => cli::mail_test(&db, &config).await,
+        Command::Mail(MailCommand::Test) => {
+            let mailer = Mailer::from_config(config.smtp.as_ref())?;
+            cli::mail_test(&db, &mailer).await
+        }
         Command::DemoData(args) => cli::demo_data(&db, &config, args).await,
+        Command::Backup(_) | Command::Mail(MailCommand::BackupFailed) => {
+            unreachable!("handled above")
+        }
     }
 }
 

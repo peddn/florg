@@ -205,7 +205,7 @@ async fn school_year_is_deleted_with_everything_in_it() {
         .unwrap()
         .unwrap();
     let body = value!({ "name": "Regal", "topic_area_id": area.id, "kind": "workpiece",
-        "lesson_quota": 10, "description": null });
+        "lesson_quota": 10, "description": null, "competency_ids": [] });
     let uri = format!("/api/learning-groups/{group}/learning-units");
     f.send("POST", &uri, Some(body), StatusCode::CREATED).await;
     let body = value!({ "name": "Plan", "valid_from": "2028-09-12", "cycle_length": 1 });

@@ -1,7 +1,7 @@
 //! Catalogs of competencies: import from a file, view and deletion
 //! (concept, K1 to K8; data model, D-K1 to D-K6).
 
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeSet, HashMap, HashSet};
 
 use axum::{
     Json, Router,
@@ -10,15 +10,15 @@ use axum::{
     routing::{get, post},
 };
 use sea_orm::{
-    ActiveModelTrait, ColumnTrait, ConnectionTrait, EntityTrait, QueryFilter, QueryOrder, Set,
-    TransactionTrait,
+    ActiveModelTrait, ColumnTrait, ConnectionTrait, EntityTrait, PaginatorTrait, QueryFilter,
+    QueryOrder, QuerySelect, QueryTrait, Set, TransactionTrait,
 };
 use serde::{Deserialize, Serialize};
 
 use crate::{
     AppState,
     db::now,
-    entity::{catalog, competency, section},
+    entity::{catalog, competency, learning_unit_competency, section, topic_area_competency},
     error::ApiError,
 };
 
@@ -42,6 +42,7 @@ const CHUNK: usize = 500;
 pub fn routes() -> Router<AppState> {
     Router::new()
         .route("/catalogs", get(list))
+        .route("/catalogs/trees", get(list_trees))
         .route("/catalogs/import", post(import))
         .route("/catalogs/{id}", get(show).delete(remove))
 }
@@ -439,23 +440,86 @@ async fn load_tree(
     ))
 }
 
-/// Lists the catalogs by title, then version.
-async fn list(State(state): State<AppState>) -> Result<Json<Vec<CatalogSummary>>, ApiError> {
-    let mut catalogs = catalog::Entity::find().all(&state.db).await?;
+/// All catalogs with their trees, by title, then version.
+async fn load_trees(db: &impl ConnectionTrait) -> Result<Vec<CatalogTree>, ApiError> {
+    let mut catalogs = catalog::Entity::find().all(db).await?;
     catalogs.sort_by_key(|catalog| (catalog.title.to_lowercase(), catalog.version.to_lowercase()));
-    let mut summaries = Vec::new();
+    let mut trees = Vec::new();
     for catalog in catalogs {
-        let tree = load_tree(&state.db, catalog).await?;
-        summaries.push(CatalogSummary {
-            id: tree.id.unwrap_or_default(),
-            title: tree.title,
-            version: tree.version,
-            source: tree.source,
-            section_count: tree.section_count,
-            competency_count: tree.competency_count,
-        });
+        trees.push(load_tree(db, catalog).await?);
     }
-    Ok(Json(summaries))
+    Ok(trees)
+}
+
+async fn list(State(state): State<AppState>) -> Result<Json<Vec<CatalogSummary>>, ApiError> {
+    let trees = load_trees(&state.db).await?;
+    let summaries = trees.into_iter().map(|tree| CatalogSummary {
+        id: tree.id.unwrap_or_default(),
+        title: tree.title,
+        version: tree.version,
+        source: tree.source,
+        section_count: tree.section_count,
+        competency_count: tree.competency_count,
+    });
+    Ok(Json(summaries.collect()))
+}
+
+/// Lists everything there is to choose from when competencies are assigned
+/// (J4, K10).
+async fn list_trees(State(state): State<AppState>) -> Result<Json<Vec<CatalogTree>>, ApiError> {
+    Ok(Json(load_trees(&state.db).await?))
+}
+
+/// Competencies to assign, sorted and each only once. Rejects ids that do
+/// not exist.
+pub async fn checked_competencies(
+    db: &impl ConnectionTrait,
+    ids: Vec<i32>,
+) -> Result<BTreeSet<i32>, ApiError> {
+    let ids: BTreeSet<i32> = ids.into_iter().collect();
+    let found = competency::Entity::find()
+        .filter(competency::Column::Id.is_in(ids.iter().copied()))
+        .count(db)
+        .await?;
+    if found != ids.len() as u64 {
+        return Err(ApiError::invalid(
+            "Eine der Kompetenzen gibt es nicht mehr. Lade die Seite neu.",
+        ));
+    }
+    Ok(ids)
+}
+
+/// Rejects a catalog with a competency that is still assigned (D-K6).
+async fn ensure_unused(db: &impl ConnectionTrait, id: i32) -> Result<(), ApiError> {
+    let sections = section::Entity::find()
+        .select_only()
+        .column(section::Column::Id)
+        .filter(section::Column::CatalogId.eq(id))
+        .into_query();
+    let competencies = competency::Entity::find()
+        .select_only()
+        .column(competency::Column::Id)
+        .filter(competency::Column::SectionId.in_subquery(sections))
+        .into_query();
+    let in_units = learning_unit_competency::Entity::find()
+        .filter(learning_unit_competency::Column::CompetencyId.in_subquery(competencies.clone()))
+        .count(db)
+        .await?;
+    if in_units > 0 {
+        return Err(ApiError::conflict(
+            "Der Katalog wird noch von einer Lerneinheit genutzt.",
+        ));
+    }
+    let in_areas = topic_area_competency::Entity::find()
+        .filter(topic_area_competency::Column::CompetencyId.in_subquery(competencies))
+        .count(db)
+        .await?;
+    if in_areas > 0 {
+        return Err(ApiError::conflict(
+            "Der Katalog wird noch von einem Themenbereich genutzt.",
+        ));
+    }
+    Ok(())
 }
 
 async fn show(
@@ -493,13 +557,17 @@ async fn import(
     }))
 }
 
-/// Deletes a catalog with its sections and competencies.
+/// Deletes a catalog with its sections and competencies unless one of them
+/// is still assigned.
 async fn remove(
     State(state): State<AppState>,
     Path(id): Path<i32>,
 ) -> Result<StatusCode, ApiError> {
-    find(&state.db, id).await?;
-    catalog::Entity::delete_by_id(id).exec(&state.db).await?;
+    let transaction = state.db.begin().await?;
+    find(&transaction, id).await?;
+    ensure_unused(&transaction, id).await?;
+    catalog::Entity::delete_by_id(id).exec(&transaction).await?;
+    transaction.commit().await?;
     Ok(StatusCode::NO_CONTENT)
 }
 

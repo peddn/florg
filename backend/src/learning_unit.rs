@@ -1,7 +1,7 @@
 //! The annual plan of a learning group: its learning units in order
 //! (concept, J1 to J5; data model, `learning_unit`).
 
-use std::collections::HashMap;
+use std::collections::{BTreeSet, HashMap};
 
 use axum::{
     Json, Router,
@@ -18,11 +18,12 @@ use serde::{Deserialize, Serialize};
 
 use crate::{
     AppState,
+    catalog::checked_competencies,
     db::now,
     distribution::{missing_lessons, units_of_blocks},
     entity::{
         learning_unit::{self, Kind},
-        topic_area,
+        learning_unit_competency, topic_area,
     },
     error::ApiError,
     learning_group::find_group,
@@ -65,6 +66,7 @@ struct Unit {
     kind: Kind,
     lesson_quota: i32,
     description: Option<String>,
+    competency_ids: Vec<i32>,
     /// Days of the first and the last block. `None` without a block.
     first_date: Option<NaiveDate>,
     last_date: Option<NaiveDate>,
@@ -80,6 +82,7 @@ pub struct UnitInput {
     pub kind: Kind,
     pub lesson_quota: i32,
     pub description: Option<String>,
+    pub competency_ids: Vec<i32>,
 }
 
 #[derive(Clone, Copy, Deserialize)]
@@ -156,6 +159,58 @@ pub async fn planned_lessons(
     Ok(rows.into_iter().collect())
 }
 
+/// The competencies of learning units, by unit id.
+async fn competencies_of(
+    db: &impl ConnectionTrait,
+    units: &[learning_unit::Model],
+) -> Result<HashMap<i32, Vec<i32>>, ApiError> {
+    let mut competencies: HashMap<i32, Vec<i32>> = HashMap::new();
+    for row in learning_unit_competency::Entity::find()
+        .filter(
+            learning_unit_competency::Column::LearningUnitId
+                .is_in(units.iter().map(|unit| unit.id)),
+        )
+        .order_by_asc(learning_unit_competency::Column::CompetencyId)
+        .all(db)
+        .await?
+    {
+        competencies
+            .entry(row.learning_unit_id)
+            .or_default()
+            .push(row.competency_id);
+    }
+    Ok(competencies)
+}
+
+/// Replaces the competencies of a learning unit.
+async fn set_competencies(
+    db: &impl ConnectionTrait,
+    id: i32,
+    competency_ids: &BTreeSet<i32>,
+) -> Result<(), ApiError> {
+    learning_unit_competency::Entity::delete_many()
+        .filter(learning_unit_competency::Column::LearningUnitId.eq(id))
+        .exec(db)
+        .await?;
+    if competency_ids.is_empty() {
+        return Ok(());
+    }
+    let now = now();
+    let rows = competency_ids
+        .iter()
+        .map(|&competency_id| learning_unit_competency::ActiveModel {
+            learning_unit_id: Set(id),
+            competency_id: Set(competency_id),
+            created_at: Set(now),
+            updated_at: Set(now),
+            ..Default::default()
+        });
+    learning_unit_competency::Entity::insert_many(rows)
+        .exec(db)
+        .await?;
+    Ok(())
+}
+
 async fn load_plan(db: &impl ConnectionTrait, group_id: i32) -> Result<Plan, ApiError> {
     let areas: HashMap<i32, String> = topic_area::Entity::find()
         .all(db)
@@ -164,6 +219,7 @@ async fn load_plan(db: &impl ConnectionTrait, group_id: i32) -> Result<Plan, Api
         .map(|area| (area.id, area.name))
         .collect();
     let units = units_of(db, group_id).await?;
+    let mut competencies = competencies_of(db, &units).await?;
     let quotas: Vec<_> = units.iter().map(|unit| unit.lesson_quota).collect();
     let blocks = active_blocks_of(db, group_id).await?;
     let durations: Vec<_> = blocks.iter().map(|block| block.duration).collect();
@@ -188,6 +244,7 @@ async fn load_plan(db: &impl ConnectionTrait, group_id: i32) -> Result<Plan, Api
             kind: unit.kind,
             lesson_quota: unit.lesson_quota,
             description: unit.description,
+            competency_ids: competencies.remove(&unit.id).unwrap_or_default(),
             first_date: dates.first().copied(),
             last_date: dates.last().copied(),
             block_count: dates.len(),
@@ -216,12 +273,13 @@ pub async fn insert(
 ) -> Result<learning_unit::Model, ApiError> {
     find_group(db, group_id).await?;
     let input = input.validated(db).await?;
+    let competency_ids = checked_competencies(db, input.competency_ids).await?;
     let position = units_of(db, group_id)
         .await?
         .last()
         .map_or(1, |unit| unit.position + 1);
     let now = now();
-    Ok(learning_unit::ActiveModel {
+    let unit = learning_unit::ActiveModel {
         learning_group_id: Set(group_id),
         topic_area_id: Set(input.topic_area_id),
         name: Set(input.name),
@@ -234,7 +292,9 @@ pub async fn insert(
         ..Default::default()
     }
     .insert(db)
-    .await?)
+    .await?;
+    set_competencies(db, unit.id, &competency_ids).await?;
+    Ok(unit)
 }
 
 async fn show(
@@ -266,6 +326,7 @@ async fn update(
     let unit = find(&transaction, id).await?;
     let group_id = unit.learning_group_id;
     let input = input.validated(&transaction).await?;
+    let competency_ids = checked_competencies(&transaction, input.competency_ids).await?;
 
     let mut unit = unit.into_active_model();
     unit.name = Set(input.name);
@@ -275,6 +336,7 @@ async fn update(
     unit.description = Set(input.description);
     unit.updated_at = Set(now());
     unit.update(&transaction).await?;
+    set_competencies(&transaction, id, &competency_ids).await?;
     let plan = load_plan(&transaction, group_id).await?;
     transaction.commit().await?;
     Ok(Json(plan))

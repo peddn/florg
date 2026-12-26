@@ -8,6 +8,9 @@ export const useCatalogsStore = defineStore('catalogs', {
   state: () => ({
     // All catalogs without their trees. `null` until loaded.
     list: null,
+    // All catalogs with their trees, to choose competencies from. `null`
+    // until loaded.
+    trees: null,
     // The open catalog with its tree, or null.
     current: null,
   }),
@@ -16,6 +19,13 @@ export const useCatalogsStore = defineStore('catalogs', {
       const result = await api('GET', '/catalogs')
       if (result.ok) {
         this.list = result.data
+      }
+      return result
+    },
+    async loadTrees() {
+      const result = await api('GET', '/catalogs/trees')
+      if (result.ok) {
+        this.trees = result.data
       }
       return result
     },

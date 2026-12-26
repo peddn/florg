@@ -6,17 +6,20 @@ import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
 import BusyButton from '../components/BusyButton.vue'
+import CompetencyList from '../components/CompetencyList.vue'
 import ConfirmDialog from '../components/ConfirmDialog.vue'
 import LearningUnitForm from '../components/LearningUnitForm.vue'
 import ModalDialog from '../components/ModalDialog.vue'
 import { countOf, formatDayMonthRange, unitHint, unitKindLabel } from '../format'
 import { useAnnualPlanStore } from '../stores/annualPlan'
+import { useCatalogsStore } from '../stores/catalogs'
 import { useLearningGroupsStore } from '../stores/learningGroups'
 import { useTopicAreasStore } from '../stores/masterData'
 
 const store = useAnnualPlanStore()
 const groups = useLearningGroupsStore()
 const topicAreas = useTopicAreasStore()
+const catalogs = useCatalogsStore()
 const route = useRoute()
 const router = useRouter()
 
@@ -25,8 +28,8 @@ const plan = computed(() => store.plan)
 const loadError = ref(null)
 const busy = ref(false)
 const error = ref(null)
-// The open window, or null: { type: 'edit' | 'delete', unit }. `unit` is
-// null while a new one is created.
+// The open window, or null: { type, unit } with the types 'edit', 'delete' and
+// 'competencies'. `unit` is null while a new one is created.
 const dialog = ref(null)
 // The move that is on its way: { id, direction }, or null.
 const moving = ref(null)
@@ -40,12 +43,13 @@ watch(
     }
     dialog.value = null
     moveError.value = null
-    const [result, units, areas] = await Promise.all([
+    const [result, units, areas, trees] = await Promise.all([
       groups.loadCurrent(groupId),
       store.load(Number(groupId)),
       topicAreas.load(),
+      catalogs.loadTrees(),
     ])
-    loadError.value = result.message ?? units.message ?? areas.message
+    loadError.value = result.message ?? units.message ?? areas.message ?? trees.message
     // An address that names the wrong school year is corrected.
     if (result.ok && String(result.data.school_year_id) !== String(route.params.yearId)) {
       await router.replace({
@@ -120,7 +124,9 @@ function isMoving(unit, direction) {
     </RouterLink>
 
     <p v-if="loadError" class="mt-4 text-red-700" role="alert">{{ loadError }}</p>
-    <p v-else-if="!group || !plan || topicAreas.list === null" class="mt-4 text-slate-500">
+    <p v-else-if="!group || !plan || topicAreas.list === null || catalogs.trees === null"
+      class="mt-4 text-slate-500"
+    >
       Wird geladen …
     </p>
 
@@ -195,6 +201,16 @@ function isMoving(unit, direction) {
             <p v-if="unit.description" class="mt-1 text-sm break-words whitespace-pre-line text-slate-500">
               {{ unit.description }}
             </p>
+            <button
+              v-if="unit.competency_ids.length > 0"
+              type="button"
+              class="mt-1 text-sm text-teal-800 underline"
+              :aria-label="`${countOf(unit.competency_ids.length, 'Kompetenz', 'Kompetenzen')} von ${unit.name} zeigen`"
+              @click="show('competencies', unit)"
+            >
+              {{ countOf(unit.competency_ids.length, 'Kompetenz', 'Kompetenzen') }}
+            </button>
+            <p v-else class="mt-1 text-sm text-slate-500">Keine Kompetenzen</p>
           </div>
           <span class="pt-0.5 font-medium whitespace-nowrap tabular-nums">
             {{ countOf(unit.lesson_quota, 'Stunde', 'Stunden') }}
@@ -243,16 +259,37 @@ function isMoving(unit, direction) {
       <ModalDialog
         :open="dialog?.type === 'edit'"
         :title="dialog?.unit ? 'Lerneinheit ändern' : 'Neue Lerneinheit'"
+        wide
+        keep-open
         @update:open="setOpen"
       >
         <LearningUnitForm
           :unit="dialog?.unit"
           :topic-areas="topicAreas.list"
+          :catalogs="catalogs.trees"
           :busy="busy"
           :error="error"
           @submit="save"
           @cancel="setOpen(false)"
         />
+      </ModalDialog>
+
+      <ModalDialog
+        :open="dialog?.type === 'competencies'"
+        :title="`Kompetenzen von „${dialog?.unit?.name}“`"
+        wide
+        @update:open="setOpen"
+      >
+        <CompetencyList :catalogs="catalogs.trees" :ids="dialog?.unit?.competency_ids ?? []" />
+        <div class="mt-4 flex justify-end">
+          <button
+            type="button"
+            class="rounded-lg px-4 py-2 font-medium text-slate-600 hover:bg-slate-100"
+            @click="setOpen(false)"
+          >
+            Schließen
+          </button>
+        </div>
       </ModalDialog>
 
       <ConfirmDialog

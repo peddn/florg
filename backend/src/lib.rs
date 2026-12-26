@@ -20,6 +20,7 @@ pub mod learning_unit;
 pub mod lesson_block;
 pub mod mail;
 pub mod migration;
+pub mod own_competency;
 pub mod routes;
 pub mod school_class;
 pub mod school_year;

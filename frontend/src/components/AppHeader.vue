@@ -19,7 +19,7 @@ const generalLinks = [
   { name: 'subjects', label: 'Fächer', below: [] },
   { name: 'schoolClasses', label: 'Klassen', below: [] },
   { name: 'topicAreas', label: 'Themenbereiche', below: [] },
-  { name: 'catalogs', label: 'Kataloge', below: ['catalog'] },
+  { name: 'catalogs', label: 'Kataloge', below: ['catalog', 'ownCompetencies'] },
 ]
 
 // Second row: pages of the active school year. Their routes carry its id

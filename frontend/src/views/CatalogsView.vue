@@ -4,9 +4,12 @@ import { onMounted, ref } from 'vue'
 import CatalogImport from '../components/CatalogImport.vue'
 import ConfirmDialog from '../components/ConfirmDialog.vue'
 import ModalDialog from '../components/ModalDialog.vue'
+import { countOf } from '../format'
 import { useCatalogsStore } from '../stores/catalogs'
+import { useOwnCompetenciesStore } from '../stores/ownCompetencies'
 
 const store = useCatalogsStore()
+const own = useOwnCompetenciesStore()
 
 const loadError = ref(null)
 const busy = ref(false)
@@ -15,8 +18,8 @@ const error = ref(null)
 const dialog = ref(null)
 
 onMounted(async () => {
-  const result = await store.load()
-  loadError.value = result.message
+  const [catalogs, ownResult] = await Promise.all([store.load(), own.load()])
+  loadError.value = catalogs.message ?? ownResult.message
 })
 
 function showDelete(catalog) {
@@ -55,14 +58,12 @@ async function remove() {
         Katalog importieren
       </button>
     </div>
-    <p class="mt-1 text-slate-600">Lehrpläne mit ihren Kompetenzen.</p>
+    <p class="mt-1 text-slate-600">Lehrpläne mit ihren Kompetenzen und deine eigenen Kompetenzen.</p>
 
     <p v-if="loadError" class="mt-4 text-red-700" role="alert">{{ loadError }}</p>
-    <p v-else-if="store.list === null" class="mt-4 text-slate-500">Wird geladen …</p>
-    <p v-else-if="store.list.length === 0" class="mt-4 text-slate-600">
-      Es gibt noch keinen Katalog.
-    </p>
+    <p v-else-if="store.list === null || own.sections === null" class="mt-4 text-slate-500">Wird geladen …</p>
     <ul v-else class="mt-4 grid gap-3">
+      <li v-if="store.list.length === 0" class="text-slate-600">Es gibt noch keinen Katalog.</li>
       <li
         v-for="catalog in store.list"
         :key="catalog.id"
@@ -90,6 +91,17 @@ async function remove() {
             Löschen
           </button>
         </div>
+      </li>
+      <li class="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+        <RouterLink
+          :to="{ name: 'ownCompetencies' }"
+          class="font-semibold text-teal-800 underline"
+        >
+          Eigene Kompetenzen
+        </RouterLink>
+        <p class="text-sm text-slate-600">
+          selbst angelegt · {{ countOf(own.count, 'Kompetenz', 'Kompetenzen') }}
+        </p>
       </li>
     </ul>
 

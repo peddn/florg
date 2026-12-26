@@ -387,6 +387,12 @@ Die feste ID einer Kompetenz (K3) besteht aus `catalog.key`, `section.number` un
 - D-K5: Ein importierter Katalog lässt sich nicht ändern, auch nicht durch einen zweiten Import (K8).
 - D-K6: Ein Katalog lässt sich nur löschen, solange keine seiner Kompetenzen in einem Themenbereich oder einer Lerneinheit steht.
 
+### Regeln zu eigenen Kompetenzen
+
+- D-K7: Eigene Abschnitte und Kompetenzen (K7) liegen in denselben Tabellen, in genau einem Katalog mit dem festen `key` "own". Er entsteht mit dem ersten eigenen Abschnitt. Eine Datei mit diesem `key` wird nicht importiert. Nur dieser Katalog lässt sich ändern.
+- D-K8: Eigene Abschnitte haben keine Unterabschnitte. florg nummeriert sie fortlaufend als "E1", "E2" und so weiter. Die Nummer bleibt beim Umbenennen und beim Löschen anderer Abschnitte gleich. Der Titel ist eindeutig ohne Rücksicht auf Groß- und Kleinschreibung.
+- D-K9: Eine eigene Kompetenz lässt sich nur löschen, solange kein Themenbereich und keine Lerneinheit sie nutzt. Ein Abschnitt wird mit seinen Kompetenzen gelöscht, wenn das für alle gilt.
+
 ### topic_area
 
 | Feld | Typ | Pflicht | Bedeutung |
@@ -433,6 +439,5 @@ Zwei Tabellen mit je zwei Fremdschlüsseln. Jedes Paar gibt es höchstens einmal
 
 ### Noch festzulegen
 
-- Vor 2F: wie eigene Abschnitte und Kompetenzen (K7) gespeichert und von importierten Katalogen unterschieden werden.
 - Vor 2G: das Dateiformat für Lerneinheiten.
 - Vor Stufe 3: ob ein Stundenthema (W2) mitrückt, wenn seine Lerneinheit nachrückt.

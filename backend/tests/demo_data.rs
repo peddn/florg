@@ -19,8 +19,8 @@ const EXPECTED: Counts = Counts {
     subjects: 4,
     school_classes: 8,
     // The starter catalog.
-    catalogs: 1,
-    competencies: 60,
+    catalogs: 2,
+    competencies: 63,
     students: 140,
     learning_groups: 8,
     // The 138 students with a class are in one group each. One of them has

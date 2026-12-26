@@ -11,7 +11,7 @@ use axum::{
 };
 use sea_orm::{
     ActiveModelTrait, ColumnTrait, ConnectionTrait, EntityTrait, PaginatorTrait, QueryFilter,
-    QueryOrder, QuerySelect, QueryTrait, Set, TransactionTrait,
+    QueryOrder, QuerySelect, QueryTrait, Set, TransactionTrait, sea_query::IntoCondition,
 };
 use serde::{Deserialize, Serialize};
 
@@ -26,6 +26,9 @@ use crate::{
 /// any other file.
 pub const STARTER_CATALOG: &str = include_str!("../data/catalogs/blo-praxis-7-9-technik.json");
 
+/// Key of the catalog that holds the own competencies (D-K7).
+pub const OWN_KEY: &str = "own";
+
 const FORMAT: &str = "florg-catalog";
 const FORMAT_VERSION: u32 = 1;
 
@@ -33,7 +36,7 @@ const FORMAT_VERSION: u32 = 1;
 const MAX_BYTES: usize = 1_000_000;
 const MAX_NUMBER_LENGTH: usize = 20;
 const MAX_TITLE_LENGTH: usize = 300;
-const MAX_TEXT_LENGTH: usize = 2000;
+pub const MAX_TEXT_LENGTH: usize = 2000;
 
 /// Rows per statement. Databases limit the number of values in one.
 const CHUNK: usize = 500;
@@ -84,7 +87,7 @@ struct CatalogSummary {
 
 /// A catalog with its whole tree.
 #[derive(Serialize)]
-struct CatalogTree {
+pub struct CatalogTree {
     /// `None` in the preview of an import.
     id: Option<i32>,
     title: String,
@@ -96,7 +99,9 @@ struct CatalogTree {
 }
 
 #[derive(Serialize)]
-struct SectionNode {
+pub struct SectionNode {
+    /// `None` in the preview of an import.
+    id: Option<i32>,
     number: String,
     title: String,
     sections: Vec<SectionNode>,
@@ -128,7 +133,7 @@ struct ImportResult {
 }
 
 impl CatalogTree {
-    fn new(
+    pub fn new(
         id: Option<i32>,
         title: String,
         version: String,
@@ -160,6 +165,7 @@ fn count(sections: &[SectionNode]) -> (usize, usize) {
 impl From<SectionInput> for SectionNode {
     fn from(section: SectionInput) -> Self {
         Self {
+            id: None,
             number: section.number,
             title: section.title,
             sections: section.sections.into_iter().map(Into::into).collect(),
@@ -235,6 +241,11 @@ impl CatalogFile {
     fn errors(&self) -> Vec<String> {
         let mut errors = Vec::new();
         check_text(&mut errors, "Die Kennung (key)", &self.key, 100);
+        if self.key == OWN_KEY {
+            errors.push(format!(
+                "Die Kennung „{OWN_KEY}“ ist für eigene Kompetenzen reserviert."
+            ));
+        }
         check_text(&mut errors, "Der Titel", &self.title, MAX_TITLE_LENGTH);
         check_text(&mut errors, "Die Fassung", &self.version, MAX_TITLE_LENGTH);
         check_text(&mut errors, "Die Quelle", &self.source, MAX_TEXT_LENGTH);
@@ -376,8 +387,11 @@ pub async fn import_valid(db: &impl ConnectionTrait, json: &str) -> Result<i32, 
     insert(db, &file).await
 }
 
+/// Finds an imported catalog. The own competencies have endpoints of their
+/// own.
 async fn find(db: &impl ConnectionTrait, id: i32) -> Result<catalog::Model, ApiError> {
     catalog::Entity::find_by_id(id)
+        .filter(catalog::Column::Key.ne(OWN_KEY))
         .one(db)
         .await?
         .ok_or(ApiError::NOT_FOUND)
@@ -396,13 +410,14 @@ fn build(
         .map(|section| SectionNode {
             sections: build(Some(section.id), sections, competencies),
             competencies: competencies.remove(&section.id).unwrap_or_default(),
+            id: Some(section.id),
             number: section.number,
             title: section.title,
         })
         .collect()
 }
 
-async fn load_tree(
+pub async fn load_tree(
     db: &impl ConnectionTrait,
     catalog: catalog::Model,
 ) -> Result<CatalogTree, ApiError> {
@@ -440,10 +455,21 @@ async fn load_tree(
     ))
 }
 
-/// All catalogs with their trees, by title, then version.
-async fn load_trees(db: &impl ConnectionTrait) -> Result<Vec<CatalogTree>, ApiError> {
+/// All catalogs with their trees, by title, then version. The own
+/// competencies come last.
+async fn load_trees(
+    db: &impl ConnectionTrait,
+    with_own: bool,
+) -> Result<Vec<CatalogTree>, ApiError> {
     let mut catalogs = catalog::Entity::find().all(db).await?;
-    catalogs.sort_by_key(|catalog| (catalog.title.to_lowercase(), catalog.version.to_lowercase()));
+    catalogs.retain(|catalog| with_own || catalog.key != OWN_KEY);
+    catalogs.sort_by_key(|catalog| {
+        (
+            catalog.key == OWN_KEY,
+            catalog.title.to_lowercase(),
+            catalog.version.to_lowercase(),
+        )
+    });
     let mut trees = Vec::new();
     for catalog in catalogs {
         trees.push(load_tree(db, catalog).await?);
@@ -451,8 +477,9 @@ async fn load_trees(db: &impl ConnectionTrait) -> Result<Vec<CatalogTree>, ApiEr
     Ok(trees)
 }
 
+/// Lists the imported catalogs.
 async fn list(State(state): State<AppState>) -> Result<Json<Vec<CatalogSummary>>, ApiError> {
-    let trees = load_trees(&state.db).await?;
+    let trees = load_trees(&state.db, false).await?;
     let summaries = trees.into_iter().map(|tree| CatalogSummary {
         id: tree.id.unwrap_or_default(),
         title: tree.title,
@@ -467,7 +494,7 @@ async fn list(State(state): State<AppState>) -> Result<Json<Vec<CatalogSummary>>
 /// Lists everything there is to choose from when competencies are assigned
 /// (J4, K10).
 async fn list_trees(State(state): State<AppState>) -> Result<Json<Vec<CatalogTree>>, ApiError> {
-    Ok(Json(load_trees(&state.db).await?))
+    Ok(Json(load_trees(&state.db, true).await?))
 }
 
 /// Competencies to assign, sorted and each only once. Rejects ids that do
@@ -489,17 +516,16 @@ pub async fn checked_competencies(
     Ok(ids)
 }
 
-/// Rejects a catalog with a competency that is still assigned (D-K6).
-async fn ensure_unused(db: &impl ConnectionTrait, id: i32) -> Result<(), ApiError> {
-    let sections = section::Entity::find()
-        .select_only()
-        .column(section::Column::Id)
-        .filter(section::Column::CatalogId.eq(id))
-        .into_query();
+/// Rejects a deletion while one of the competencies in question is still
+/// assigned (D-K6, D-K9).
+pub async fn ensure_unused(
+    db: &impl ConnectionTrait,
+    competencies: impl IntoCondition,
+) -> Result<(), ApiError> {
     let competencies = competency::Entity::find()
         .select_only()
         .column(competency::Column::Id)
-        .filter(competency::Column::SectionId.in_subquery(sections))
+        .filter(competencies)
         .into_query();
     let in_units = learning_unit_competency::Entity::find()
         .filter(learning_unit_competency::Column::CompetencyId.in_subquery(competencies.clone()))
@@ -507,7 +533,7 @@ async fn ensure_unused(db: &impl ConnectionTrait, id: i32) -> Result<(), ApiErro
         .await?;
     if in_units > 0 {
         return Err(ApiError::conflict(
-            "Der Katalog wird noch von einer Lerneinheit genutzt.",
+            "Löschen ist nicht möglich: Mindestens eine Lerneinheit nutzt das noch.",
         ));
     }
     let in_areas = topic_area_competency::Entity::find()
@@ -516,7 +542,7 @@ async fn ensure_unused(db: &impl ConnectionTrait, id: i32) -> Result<(), ApiErro
         .await?;
     if in_areas > 0 {
         return Err(ApiError::conflict(
-            "Der Katalog wird noch von einem Themenbereich genutzt.",
+            "Löschen ist nicht möglich: Mindestens ein Themenbereich nutzt das noch.",
         ));
     }
     Ok(())
@@ -565,7 +591,13 @@ async fn remove(
 ) -> Result<StatusCode, ApiError> {
     let transaction = state.db.begin().await?;
     find(&transaction, id).await?;
-    ensure_unused(&transaction, id).await?;
+    let sections = section::Entity::find()
+        .select_only()
+        .column(section::Column::Id)
+        .filter(section::Column::CatalogId.eq(id))
+        .into_query();
+    let below = competency::Column::SectionId.in_subquery(sections);
+    ensure_unused(&transaction, below).await?;
     catalog::Entity::delete_by_id(id).exec(&transaction).await?;
     transaction.commit().await?;
     Ok(StatusCode::NO_CONTENT)

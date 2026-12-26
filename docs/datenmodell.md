@@ -386,6 +386,7 @@ Die feste ID einer Kompetenz (K3) besteht aus `catalog.key`, `section.number` un
 - D-K4: Eine Datei ist höchstens 1 MB groß.
 - D-K5: Ein importierter Katalog lässt sich nicht ändern, auch nicht durch einen zweiten Import (K8).
 - D-K6: Ein Katalog lässt sich nur löschen, solange keine seiner Kompetenzen in einem Themenbereich oder einer Lerneinheit steht.
+- D-K10: Mitgelieferte Lehrpläne (K8) sind in das Programm eingebaute Dateien im selben Format. Sie durchlaufen dieselbe Vorschau und dieselben Prüfungen. `key`, Abschnittsnummern und Reihenfolge einer mitgelieferten Datei ändern sich nie; eine neue Fassung bekommt einen neuen `key`.
 
 ### Regeln zu eigenen Kompetenzen
 

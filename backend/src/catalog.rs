@@ -26,6 +26,9 @@ use crate::{
 /// any other file.
 pub const STARTER_CATALOG: &str = include_str!("../data/catalogs/blo-praxis-7-9-technik.json");
 
+/// Curricula that come with florg and are offered for import (K8).
+const INCLUDED_CATALOGS: [&str; 1] = [STARTER_CATALOG];
+
 /// Key of the catalog that holds the own competencies (D-K7).
 pub const OWN_KEY: &str = "own";
 
@@ -46,6 +49,7 @@ pub fn routes() -> Router<AppState> {
     Router::new()
         .route("/catalogs", get(list))
         .route("/catalogs/trees", get(list_trees))
+        .route("/catalogs/included", get(list_included))
         .route("/catalogs/import", post(import))
         .route("/catalogs/{id}", get(show).delete(remove))
 }
@@ -83,6 +87,17 @@ struct CatalogSummary {
     /// Sections that contain competencies.
     section_count: usize,
     competency_count: usize,
+}
+
+/// A curriculum that comes with florg.
+#[derive(Serialize)]
+struct IncludedCatalog {
+    title: String,
+    version: String,
+    /// Whether the catalog exists already.
+    imported: bool,
+    /// The content of the file, to be imported like any other.
+    json: &'static str,
 }
 
 /// A catalog with its whole tree.
@@ -489,6 +504,29 @@ async fn list(State(state): State<AppState>) -> Result<Json<Vec<CatalogSummary>>
         competency_count: tree.competency_count,
     });
     Ok(Json(summaries.collect()))
+}
+
+/// Lists the curricula that come with florg.
+async fn list_included(
+    State(state): State<AppState>,
+) -> Result<Json<Vec<IncludedCatalog>>, ApiError> {
+    let keys: HashSet<String> = catalog::Entity::find()
+        .all(&state.db)
+        .await?
+        .into_iter()
+        .map(|catalog| catalog.key)
+        .collect();
+    let mut included = Vec::new();
+    for json in INCLUDED_CATALOGS {
+        let file = parse(json)?;
+        included.push(IncludedCatalog {
+            imported: keys.contains(&file.key),
+            title: file.title,
+            version: file.version,
+            json,
+        });
+    }
+    Ok(Json(included))
 }
 
 /// Lists everything there is to choose from when competencies are assigned

@@ -13,12 +13,22 @@ export const useCatalogsStore = defineStore('catalogs', {
     trees: null,
     // The open catalog with its tree, or null.
     current: null,
+    // Curricula that come with florg: [{ title, version, imported, json }].
+    // `null` until loaded.
+    included: null,
   }),
   actions: {
     async load() {
       const result = await api('GET', '/catalogs')
       if (result.ok) {
         this.list = result.data
+      }
+      return result
+    },
+    async loadIncluded() {
+      const result = await api('GET', '/catalogs/included')
+      if (result.ok) {
+        this.included = result.data
       }
       return result
     },

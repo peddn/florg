@@ -1,5 +1,5 @@
 <script setup>
-import { ref } from 'vue'
+import { onMounted, ref } from 'vue'
 
 import { useCatalogsStore } from '../stores/catalogs'
 import BusyButton from './BusyButton.vue'
@@ -9,16 +9,32 @@ const emit = defineEmits(['imported', 'cancel'])
 
 const store = useCatalogsStore()
 
+// The content of the chosen file or curriculum.
 const text = ref('')
+// Whether the text comes from the file input.
+const fromFile = ref(false)
 // The answer of the backend to a dry run, or null while choosing a file.
 const preview = ref(null)
 const busy = ref(false)
 const error = ref(null)
+const loadError = ref(null)
+
+onMounted(async () => {
+  const result = await store.loadIncluded()
+  loadError.value = result.message
+})
 
 async function fileChosen(event) {
   const file = event.target.files[0]
   error.value = null
   text.value = file ? await file.text() : ''
+  fromFile.value = Boolean(text.value)
+}
+
+function previewIncluded(catalog) {
+  text.value = catalog.json
+  fromFile.value = false
+  return send(true)
 }
 
 async function send(dryRun) {
@@ -38,14 +54,46 @@ async function send(dryRun) {
 function back() {
   preview.value = null
   text.value = ''
+  fromFile.value = false
   error.value = null
 }
 </script>
 
 <template>
   <div v-if="!preview" class="grid gap-3">
+    <section>
+      <h3 class="text-sm font-medium text-slate-700">Mitgelieferte Lehrpläne</h3>
+      <p v-if="loadError" class="mt-1 text-sm text-red-700" role="alert">{{ loadError }}</p>
+      <p v-else-if="store.included === null" class="mt-1 text-sm text-slate-500">
+        Wird geladen …
+      </p>
+      <ul v-else class="mt-1 divide-y divide-slate-200 rounded-lg border border-slate-200">
+        <li
+          v-for="catalog in store.included"
+          :key="catalog.title + catalog.version"
+          class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-3 py-2"
+        >
+          <div class="min-w-0 basis-60 grow">
+            <p>{{ catalog.title }}</p>
+            <p class="text-sm text-slate-600">{{ catalog.version }}</p>
+          </div>
+          <span v-if="catalog.imported" class="ml-auto text-sm text-slate-600">
+            schon importiert
+          </span>
+          <BusyButton
+            v-else
+            class="ml-auto rounded-lg border border-slate-300 px-3 py-1 text-sm font-medium hover:bg-slate-100"
+            :busy="busy && text === catalog.json"
+            :aria-label="`Vorschau von ${catalog.title}`"
+            @click="previewIncluded(catalog)"
+          >
+            Vorschau
+          </BusyButton>
+        </li>
+      </ul>
+    </section>
     <label class="block text-sm font-medium text-slate-700">
-      Katalogdatei (JSON)
+      Oder eigene Katalogdatei (JSON)
       <input
         type="file"
         accept=".json,application/json"
@@ -53,10 +101,6 @@ function back() {
         @change="fileChosen"
       />
     </label>
-    <p class="text-sm text-slate-600">
-      Der Startkatalog für Technik liegt im Projekt unter
-      <code class="break-all">backend/data/catalogs/blo-praxis-7-9-technik.json</code>.
-    </p>
     <p v-if="error" class="text-sm text-red-700" role="alert">{{ error }}</p>
     <div class="mt-2 flex justify-end gap-2">
       <button
@@ -68,11 +112,11 @@ function back() {
       </button>
       <BusyButton
         class="rounded-lg bg-teal-700 px-4 py-2 font-medium text-white hover:bg-teal-800"
-        :busy="busy"
-        :disabled="!text"
+        :busy="busy && fromFile"
+        :disabled="!fromFile"
         @click="send(true)"
       >
-        Vorschau
+        Vorschau der Datei
       </BusyButton>
     </div>
   </div>

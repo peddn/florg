@@ -15,6 +15,7 @@ pub mod demo_data;
 pub mod entity;
 pub mod error;
 pub mod learning_group;
+pub mod learning_unit;
 pub mod lesson_block;
 pub mod mail;
 pub mod migration;
@@ -25,6 +26,7 @@ pub mod student;
 pub mod student_import;
 pub mod subject;
 pub mod timetable;
+pub mod topic_area;
 pub mod validate;
 
 use sea_orm::DatabaseConnection;

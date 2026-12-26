@@ -1,0 +1,219 @@
+//! Topic areas and the annual plan of a learning group against the HTTP
+//! API.
+
+mod common;
+
+use axum::http::StatusCode;
+use common::{Browser, TestApp, json};
+use serde_json::{Value, json as value};
+
+struct Fixture {
+    app: TestApp,
+    browser: Browser,
+    year: Value,
+    group: Value,
+    wood: Value,
+}
+
+impl Fixture {
+    /// One learning group with a single lesson on Mondays.
+    async fn new() -> Self {
+        let app = TestApp::with_account().await;
+        let browser = app.sign_in().await;
+        let mut f = Self {
+            app,
+            browser,
+            year: Value::Null,
+            group: Value::Null,
+            wood: Value::Null,
+        };
+        let created = StatusCode::CREATED;
+        let body =
+            value!({ "name": "2026/27", "start_date": "2026-09-15", "end_date": "2027-07-30" });
+        f.year = f.send("POST", "/api/school-years", body, created).await["id"].clone();
+        let body = value!({ "name": "Technik", "short_name": "Te" });
+        let subject = f.send("POST", "/api/subjects", body, created).await["id"].clone();
+        let uri = format!("/api/school-years/{}/learning-groups", f.year);
+        let body = value!({ "name": "7a Technik", "subject_id": subject });
+        f.group = f.send("POST", &uri, body, created).await["id"].clone();
+        let body = value!({ "name": " Holz " });
+        f.wood = f.send("POST", "/api/topic-areas", body, created).await["id"].clone();
+        f
+    }
+
+    /// Sends a request, checks the status and returns the answer, if any.
+    async fn send(&mut self, method: &str, uri: &str, body: Value, status: StatusCode) -> Value {
+        let response = self
+            .app
+            .send(&mut self.browser, method, uri, Some(body))
+            .await;
+        assert_eq!(response.status(), status, "{method} {uri}");
+        if status == StatusCode::NO_CONTENT {
+            return Value::Null;
+        }
+        json(response).await
+    }
+
+    fn unit(&self, name: &str, lesson_quota: i32) -> Value {
+        value!({
+            "name": name, "topic_area_id": self.wood, "kind": "workpiece",
+            "lesson_quota": lesson_quota, "description": "  ",
+        })
+    }
+
+    fn plan_uri(&self) -> String {
+        format!("/api/learning-groups/{}/learning-units", self.group)
+    }
+
+    async fn add(&mut self, name: &str, lesson_quota: i32) -> Value {
+        let body = self.unit(name, lesson_quota);
+        let plan = self
+            .send("POST", &self.plan_uri(), body, StatusCode::CREATED)
+            .await;
+        plan["units"].as_array().unwrap().last().unwrap()["id"].clone()
+    }
+
+    async fn shift(&mut self, id: &Value, direction: &str) -> Vec<String> {
+        let uri = format!("/api/learning-units/{id}/move");
+        let body = value!({ "direction": direction });
+        names(&self.send("POST", &uri, body, StatusCode::OK).await)
+    }
+}
+
+fn names(plan: &Value) -> Vec<String> {
+    plan["units"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|unit| unit["name"].as_str().unwrap().to_owned())
+        .collect()
+}
+
+#[tokio::test]
+async fn plan_endpoints_need_a_session() {
+    let app = TestApp::with_account().await;
+    let mut browser = Browser::default();
+    for (method, uri) in [
+        ("GET", "/api/topic-areas"),
+        ("POST", "/api/topic-areas"),
+        ("PUT", "/api/topic-areas/1"),
+        ("DELETE", "/api/topic-areas/1"),
+        ("GET", "/api/learning-groups/1/learning-units"),
+        ("POST", "/api/learning-groups/1/learning-units"),
+        ("PUT", "/api/learning-units/1"),
+        ("DELETE", "/api/learning-units/1"),
+        ("POST", "/api/learning-units/1/move"),
+    ] {
+        let response = app.send(&mut browser, method, uri, None).await;
+        assert_eq!(
+            response.status(),
+            StatusCode::UNAUTHORIZED,
+            "{method} {uri}"
+        );
+    }
+}
+
+#[tokio::test]
+async fn topic_areas_are_unique_and_kept_while_in_use() {
+    let mut f = Fixture::new().await;
+    let conflict = StatusCode::CONFLICT;
+    f.send(
+        "POST",
+        "/api/topic-areas",
+        value!({ "name": "HOLZ" }),
+        conflict,
+    )
+    .await;
+    let invalid = StatusCode::UNPROCESSABLE_ENTITY;
+    f.send("POST", "/api/topic-areas", value!({ "name": " " }), invalid)
+        .await;
+    let uri = format!("/api/topic-areas/{}", f.wood);
+    let renamed = f
+        .send("PUT", &uri, value!({ "name": "holz" }), StatusCode::OK)
+        .await;
+    assert_eq!(renamed["name"], "holz");
+
+    let unit = f.add("Schlüsselbrett", 20).await;
+    f.send("DELETE", &uri, Value::Null, conflict).await;
+    let unit_uri = format!("/api/learning-units/{unit}");
+    f.send("DELETE", &unit_uri, Value::Null, StatusCode::OK)
+        .await;
+    f.send("DELETE", &uri, Value::Null, StatusCode::NO_CONTENT)
+        .await;
+    f.send("DELETE", &uri, Value::Null, StatusCode::NOT_FOUND)
+        .await;
+}
+
+#[tokio::test]
+async fn units_keep_their_order_and_count_lessons() {
+    let mut f = Fixture::new().await;
+    let a = f.add("A", 10).await;
+    let b = f.add("B", 5).await;
+    let c = f.add("C", 1).await;
+
+    assert_eq!(f.shift(&c, "up").await, ["A", "C", "B"]);
+    assert_eq!(f.shift(&a, "down").await, ["C", "A", "B"]);
+    // Nothing happens at either end.
+    assert_eq!(f.shift(&c, "up").await, ["C", "A", "B"]);
+    assert_eq!(f.shift(&b, "down").await, ["C", "A", "B"]);
+
+    // A gap left by a deleted unit does not disturb the order.
+    let uri = format!("/api/learning-units/{a}");
+    let plan = f.send("DELETE", &uri, Value::Null, StatusCode::OK).await;
+    assert_eq!(names(&plan), ["C", "B"]);
+    assert_eq!(f.shift(&b, "up").await, ["B", "C"]);
+    f.add("D", 2).await;
+
+    let uri = format!("/api/learning-units/{b}");
+    let mut body = f.unit("B neu", 7);
+    body["kind"] = value!("course");
+    body["description"] = value!(" Bohren ");
+    let plan = f.send("PUT", &uri, body, StatusCode::OK).await;
+    assert_eq!(names(&plan), ["B neu", "C", "D"]);
+    assert_eq!(plan["units"][0]["kind"], "course");
+    assert_eq!(plan["units"][0]["description"], "Bohren");
+    assert_eq!(plan["units"][0]["topic_area_name"], "Holz");
+    assert_eq!(plan["units"][1]["description"], Value::Null);
+    assert_eq!(plan["planned_lessons"], 10);
+    assert_eq!(plan["lesson_budget"], 0);
+
+    let uri = format!("/api/school-years/{}/learning-groups", f.year);
+    let groups = f.send("GET", &uri, Value::Null, StatusCode::OK).await;
+    assert_eq!(groups[0]["planned_lessons"], 10);
+
+    // The plan goes with its learning group.
+    let uri = format!("/api/learning-groups/{}", f.group);
+    f.send("DELETE", &uri, Value::Null, StatusCode::NO_CONTENT)
+        .await;
+    let uri = format!("/api/learning-units/{c}");
+    f.send("DELETE", &uri, Value::Null, StatusCode::NOT_FOUND)
+        .await;
+}
+
+#[tokio::test]
+async fn invalid_units_are_refused() {
+    let mut f = Fixture::new().await;
+    let invalid = StatusCode::UNPROCESSABLE_ENTITY;
+    let uri = f.plan_uri();
+    for (field, wrong) in [
+        ("name", value!(" ")),
+        ("lesson_quota", value!(0)),
+        ("lesson_quota", value!(501)),
+        ("topic_area_id", value!(9999)),
+        ("description", value!("x".repeat(2001))),
+    ] {
+        let mut body = f.unit("Regal", 10);
+        body[field] = wrong;
+        f.send("POST", &uri, body, invalid).await;
+    }
+    // An unknown kind is refused before the handler, without a JSON answer.
+    let mut body = f.unit("Regal", 10);
+    body["kind"] = value!("project");
+    let response = f.app.send(&mut f.browser, "POST", &uri, Some(body)).await;
+    assert_eq!(response.status(), invalid);
+    let body = f.unit("Regal", 10);
+    let missing = "/api/learning-groups/9999/learning-units";
+    f.send("POST", missing, body, StatusCode::NOT_FOUND).await;
+    let plan = f.send("GET", &uri, Value::Null, StatusCode::OK).await;
+    assert_eq!(plan["units"], value!([]));
+}

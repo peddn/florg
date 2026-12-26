@@ -23,8 +23,8 @@ use serde::{Deserialize, Serialize};
 use crate::{
     AppState,
     entity::{
-        enrollment, group_membership, learning_group, lesson_block, school_free_period,
-        school_year, student, timetable, timetable_entry,
+        enrollment, group_membership, learning_group, learning_unit, lesson_block,
+        school_free_period, school_year, student, timetable, timetable_entry,
     },
     error::ApiError,
     school_year::find_year,
@@ -56,6 +56,7 @@ struct YearExtent {
     /// Students who stay because they are in another school year, too.
     students_kept: usize,
     learning_groups: usize,
+    learning_units: u64,
     timetables: u64,
     lesson_blocks: u64,
     free_periods: u64,
@@ -126,7 +127,8 @@ async fn students_of(
 }
 
 /// Deletes a school year with everything that belongs to it, including the
-/// students who are in no other school year. Subjects and classes stay.
+/// students who are in no other school year. Subjects, classes, catalogs and
+/// topic areas stay.
 async fn delete_year(db: &impl ConnectionTrait, year_id: i32) -> Result<(), ApiError> {
     let group_ids = group_ids_of(db, year_id).await?;
     let (only_here, _) = students_of(db, year_id).await?;
@@ -138,6 +140,10 @@ async fn delete_year(db: &impl ConnectionTrait, year_id: i32) -> Result<(), ApiE
         .map(|timetable| timetable.id)
         .collect();
 
+    learning_unit::Entity::delete_many()
+        .filter(learning_unit::Column::LearningGroupId.is_in(group_ids.iter().copied()))
+        .exec(db)
+        .await?;
     lesson_block::Entity::delete_many()
         .filter(lesson_block::Column::LearningGroupId.is_in(group_ids.iter().copied()))
         .exec(db)
@@ -230,6 +236,10 @@ async fn year_extent(
         students_deleted: only_here.len(),
         students_kept: elsewhere.len(),
         learning_groups: group_ids.len(),
+        learning_units: learning_unit::Entity::find()
+            .filter(learning_unit::Column::LearningGroupId.is_in(group_ids.iter().copied()))
+            .count(db)
+            .await?,
         timetables: timetable::Entity::find()
             .filter(timetable::Column::SchoolYearId.eq(id))
             .count(db)

@@ -158,7 +158,7 @@ Ferien, Feiertage und andere unterrichtsfreie Tage. Ein einzelner Tag hat gleich
 
 Eine unterrichtsfreie Zeit liegt vollständig im Schuljahr, und ihr erster Tag liegt nicht nach dem letzten. Unterrichtsfreie Zeiten dürfen sich überschneiden, etwa ein Feiertag in den Ferien.
 
-Ein Schuljahr wird immer vollständig gelöscht, mit allem, was daran hängt (D9): unterrichtsfreie Zeiten, Lerngruppen mit Mitgliedschaften und Blöcken, Stundenpläne mit Einträgen und Schuljahreseinträge. Schüler ohne weiteren Schuljahreseintrag werden mitgelöscht.
+Ein Schuljahr wird immer vollständig gelöscht, mit allem, was daran hängt (D9): unterrichtsfreie Zeiten, Lerngruppen mit Mitgliedschaften, Lerneinheiten und Blöcken, Stundenpläne mit Einträgen und Schuljahreseinträge. Schüler ohne weiteren Schuljahreseintrag werden mitgelöscht.
 
 ### subject
 
@@ -221,7 +221,7 @@ Regeln zum Schuljahreswechsel (Z9a):
 | `subject_id` | Fremdschlüssel | ja | Fach |
 | `name` | Text | ja | z. B. "7a/b Technik Gruppe 1", eindeutig je Schuljahr |
 
-Der Name ist je Schuljahr eindeutig, ohne Rücksicht auf Groß- und Kleinschreibung. Listen sortieren Lerngruppen wie Klassen: nach der Zahl am Anfang, dann nach dem Rest. Wird eine Lerngruppe gelöscht, werden ihre Mitgliedschaften mitgelöscht. Sobald Stundenpläne oder Unterrichtsblöcke an ihr hängen, lässt sie sich nicht mehr einzeln löschen, sondern nur mit ihrem Schuljahr (D9).
+Der Name ist je Schuljahr eindeutig, ohne Rücksicht auf Groß- und Kleinschreibung. Listen sortieren Lerngruppen wie Klassen: nach der Zahl am Anfang, dann nach dem Rest. Wird eine Lerngruppe gelöscht, werden ihre Mitgliedschaften und Lerneinheiten mitgelöscht. Sobald Stundenpläne oder Unterrichtsblöcke an ihr hängen, lässt sie sich nicht mehr einzeln löschen, sondern nur mit ihrem Schuljahr (D9).
 
 ### group_membership
 
@@ -408,7 +408,9 @@ Ein Themenbereich gehört zu keinem Schuljahr. Er lässt sich nicht löschen, so
 | `kind` | Text | ja | `workpiece`, `course` oder `focus_topic` (J3) |
 | `lesson_quota` | Ganzzahl | ja | Stundenkontingent, mindestens 1 |
 | `description` | Text | nein | Freie Beschreibung, auch für Inhalte (K9) |
-| `position` | Ganzzahl | ja | Reihenfolge im Jahresplan der Lerngruppe |
+| `position` | Ganzzahl | ja | Reihenfolge im Jahresplan der Lerngruppe. Lücken sind erlaubt |
+
+Eine neue Lerneinheit steht am Ende. Verschoben wird sie um einen Platz nach oben oder unten.
 
 Mit ihrem Schuljahr werden auch die Lerneinheiten gelöscht (D9).
 

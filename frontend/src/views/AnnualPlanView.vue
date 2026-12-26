@@ -1,0 +1,258 @@
+<script setup>
+// The annual plan of a learning group: its learning units in order, and
+// planned against available lessons (concept, J1 to J5).
+import { computed, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+
+import BusyButton from '../components/BusyButton.vue'
+import ConfirmDialog from '../components/ConfirmDialog.vue'
+import LearningUnitForm from '../components/LearningUnitForm.vue'
+import ModalDialog from '../components/ModalDialog.vue'
+import { countOf, unitKindLabel } from '../format'
+import { useAnnualPlanStore } from '../stores/annualPlan'
+import { useLearningGroupsStore } from '../stores/learningGroups'
+import { useTopicAreasStore } from '../stores/masterData'
+
+const store = useAnnualPlanStore()
+const groups = useLearningGroupsStore()
+const topicAreas = useTopicAreasStore()
+const route = useRoute()
+const router = useRouter()
+
+const group = computed(() => groups.current)
+const plan = computed(() => store.plan)
+const loadError = ref(null)
+const busy = ref(false)
+const error = ref(null)
+// The open window, or null: { type: 'edit' | 'delete', unit }. `unit` is
+// null while a new one is created.
+const dialog = ref(null)
+// The move that is on its way: { id, direction }, or null.
+const moving = ref(null)
+const moveError = ref(null)
+
+watch(
+  () => route.params.groupId,
+  async (groupId) => {
+    if (!groupId) {
+      return
+    }
+    dialog.value = null
+    moveError.value = null
+    const [result, units, areas] = await Promise.all([
+      groups.loadCurrent(groupId),
+      store.load(Number(groupId)),
+      topicAreas.load(),
+    ])
+    loadError.value = result.message ?? units.message ?? areas.message
+    // An address that names the wrong school year is corrected.
+    if (result.ok && String(result.data.school_year_id) !== String(route.params.yearId)) {
+      await router.replace({
+        name: 'annualPlan',
+        params: { yearId: result.data.school_year_id, groupId },
+      })
+    }
+  },
+  { immediate: true },
+)
+
+// Lessons that are still free. Negative if too many are planned.
+const free = computed(() => plan.value.lesson_budget - plan.value.planned_lessons)
+const share = computed(() => {
+  const { lesson_budget: budget, planned_lessons: planned } = plan.value
+  return budget > 0 ? Math.min(100, (planned / budget) * 100) : planned > 0 ? 100 : 0
+})
+
+function show(type, unit = null) {
+  error.value = null
+  dialog.value = { type, unit }
+}
+
+function setOpen(open) {
+  if (!open) {
+    dialog.value = null
+  }
+}
+
+// Runs a change and closes the window if it worked.
+async function run(request) {
+  busy.value = true
+  error.value = null
+  const result = await request
+  busy.value = false
+  if (result.ok) {
+    dialog.value = null
+  } else {
+    error.value = result.message
+  }
+}
+
+function save(input) {
+  const unit = dialog.value.unit
+  return run(unit ? store.update(unit.id, input) : store.create(input))
+}
+
+function remove() {
+  return run(store.remove(dialog.value.unit.id))
+}
+
+async function move(unit, direction) {
+  moving.value = { id: unit.id, direction }
+  moveError.value = null
+  const result = await store.move(unit.id, direction)
+  moving.value = null
+  moveError.value = result.message
+}
+
+function isMoving(unit, direction) {
+  return moving.value?.id === unit.id && moving.value.direction === direction
+}
+</script>
+
+<template>
+  <main class="mx-auto max-w-6xl p-4">
+    <RouterLink
+      :to="{ name: 'learningGroup', params: route.params }"
+      class="text-sm text-teal-800 underline"
+    >
+      Zur Lerngruppe
+    </RouterLink>
+
+    <p v-if="loadError" class="mt-4 text-red-700" role="alert">{{ loadError }}</p>
+    <p v-else-if="!group || !plan || topicAreas.list === null" class="mt-4 text-slate-500">
+      Wird geladen …
+    </p>
+
+    <template v-else>
+      <div class="mt-3 flex flex-wrap items-center justify-between gap-3">
+        <h1 class="text-2xl font-semibold">Jahresplan {{ group.name }}</h1>
+        <button
+          type="button"
+          class="rounded-lg bg-teal-700 px-4 py-2 font-medium text-white hover:bg-teal-800"
+          @click="show('edit')"
+        >
+          Lerneinheit anlegen
+        </button>
+      </div>
+
+      <section class="mt-4 rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+        <p data-testid="plan-balance">
+          <span class="font-semibold">{{ plan.planned_lessons }} von {{ plan.lesson_budget }} Stunden</span>
+          verplant<template v-if="free > 0">, {{ free }} noch frei</template>
+        </p>
+        <div class="mt-2 h-2 overflow-hidden rounded-full bg-slate-200" aria-hidden="true">
+          <div
+            class="h-full rounded-full"
+            :class="free < 0 ? 'bg-amber-500' : 'bg-teal-600'"
+            :style="{ width: `${share}%` }"
+          />
+        </div>
+        <p v-if="free < 0" class="mt-2 text-sm font-medium text-amber-800" role="status">
+          {{ countOf(-free, 'Stunde', 'Stunden') }} zu viel verplant.
+        </p>
+        <p v-if="plan.lesson_budget === 0" class="mt-2 text-sm text-slate-600">
+          Verfügbare Stunden entstehen, sobald die Lerngruppe im
+          <RouterLink
+            :to="{ name: 'timetable', params: { yearId: route.params.yearId } }"
+            class="text-teal-800 underline"
+            >Stundenplan</RouterLink
+          >
+          steht.
+        </p>
+      </section>
+
+      <p v-if="moveError" class="mt-4 text-red-700" role="alert">{{ moveError }}</p>
+      <p v-if="plan.units.length === 0" class="mt-4 text-slate-600">
+        Es gibt noch keine Lerneinheiten.
+      </p>
+      <ol
+        v-else
+        class="mt-4 divide-y divide-slate-200 rounded-xl border border-slate-200 bg-white shadow-sm"
+      >
+        <li
+          v-for="(unit, index) in plan.units"
+          :key="unit.id"
+          class="flex flex-wrap items-start gap-x-4 gap-y-2 px-4 py-3"
+          data-testid="learning-unit"
+        >
+          <span class="w-6 pt-0.5 text-right text-slate-500 tabular-nums">{{ index + 1 }}.</span>
+          <div class="min-w-0 flex-1">
+            <p class="font-medium">{{ unit.name }}</p>
+            <p class="text-sm text-slate-600">
+              {{ unit.topic_area_name }} · {{ unitKindLabel(unit.kind) }}
+            </p>
+            <p v-if="unit.description" class="mt-1 text-sm break-words whitespace-pre-line text-slate-500">
+              {{ unit.description }}
+            </p>
+          </div>
+          <span class="pt-0.5 font-medium whitespace-nowrap tabular-nums">
+            {{ countOf(unit.lesson_quota, 'Stunde', 'Stunden') }}
+          </span>
+          <div class="flex w-full justify-end gap-1 sm:w-auto">
+            <BusyButton
+              class="rounded-lg border border-slate-300 px-2.5 py-1 text-sm hover:bg-slate-100"
+              :aria-label="`${unit.name} nach oben`"
+              title="Nach oben"
+              :busy="isMoving(unit, 'up')"
+              :disabled="index === 0"
+              @click="move(unit, 'up')"
+            >
+              ↑
+            </BusyButton>
+            <BusyButton
+              class="rounded-lg border border-slate-300 px-2.5 py-1 text-sm hover:bg-slate-100"
+              :aria-label="`${unit.name} nach unten`"
+              title="Nach unten"
+              :busy="isMoving(unit, 'down')"
+              :disabled="index === plan.units.length - 1"
+              @click="move(unit, 'down')"
+            >
+              ↓
+            </BusyButton>
+            <button
+              type="button"
+              class="rounded-lg px-2 py-1 text-sm font-medium text-teal-800 hover:bg-teal-50"
+              :aria-label="`${unit.name} ändern`"
+              @click="show('edit', unit)"
+            >
+              Ändern
+            </button>
+            <button
+              type="button"
+              class="rounded-lg px-2 py-1 text-sm font-medium text-red-700 hover:bg-red-50"
+              :aria-label="`${unit.name} löschen`"
+              @click="show('delete', unit)"
+            >
+              Löschen
+            </button>
+          </div>
+        </li>
+      </ol>
+
+      <ModalDialog
+        :open="dialog?.type === 'edit'"
+        :title="dialog?.unit ? 'Lerneinheit ändern' : 'Neue Lerneinheit'"
+        @update:open="setOpen"
+      >
+        <LearningUnitForm
+          :unit="dialog?.unit"
+          :topic-areas="topicAreas.list"
+          :busy="busy"
+          :error="error"
+          @submit="save"
+          @cancel="setOpen(false)"
+        />
+      </ModalDialog>
+
+      <ConfirmDialog
+        :open="dialog?.type === 'delete'"
+        title="Lerneinheit löschen?"
+        :message="`„${dialog?.unit?.name}“ wird aus dem Jahresplan gelöscht.`"
+        :busy="busy"
+        :error="error"
+        @confirm="remove"
+        @update:open="setOpen"
+      />
+    </template>
+  </main>
+</template>

@@ -18,6 +18,7 @@ use serde::{Deserialize, Serialize};
 use crate::{
     AppState,
     db::now,
+    deletion::delete_student,
     entity::{
         enrollment, school_class, school_year,
         student::{self, FormOfAddress},
@@ -398,9 +399,7 @@ async fn remove(
         .count(&transaction)
         .await?;
     if remaining == 0 {
-        student::Entity::delete_by_id(student_id)
-            .exec(&transaction)
-            .await?;
+        delete_student(&transaction, student_id).await?;
     }
     transaction.commit().await?;
     Ok(StatusCode::NO_CONTENT)

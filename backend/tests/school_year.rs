@@ -340,7 +340,16 @@ async fn deleting_a_school_year_deletes_its_free_periods() {
     let uri = format!("/api/school-years/{}", year["id"]);
     let period_uri = format!("/api/free-periods/{}", year["free_periods"][0]["id"]);
 
+    // The name has to be typed, even for an empty school year (P8).
     let response = session.request("DELETE", &uri, None).await;
+    assert!(response.status().is_client_error());
+    let wrong = Some(value!({ "name": "2027/28" }));
+    let response = session.request("DELETE", &uri, wrong).await;
+    assert_error(response, StatusCode::UNPROCESSABLE_ENTITY, "invalid").await;
+    session.get(&uri).await;
+
+    let name = Some(value!({ "name": " 2026/27 " }));
+    let response = session.request("DELETE", &uri, name).await;
     assert_eq!(response.status(), StatusCode::NO_CONTENT);
 
     let response = session.request("GET", &uri, None).await;

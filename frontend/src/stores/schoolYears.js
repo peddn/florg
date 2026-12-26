@@ -89,8 +89,14 @@ export const useSchoolYearsStore = defineStore('schoolYears', {
       }
       return result
     },
-    async remove(id) {
-      const result = await api('DELETE', `/school-years/${id}`)
+    // What the deletion of a school year covers.
+    deletionExtent(id) {
+      return api('GET', `/school-years/${id}/deletion`)
+    },
+    // Deletes a school year with everything in it. The backend checks the
+    // typed name.
+    async remove(id, name) {
+      const result = await api('DELETE', `/school-years/${id}`, { name })
       if (result.ok) {
         await this.loadList()
       }

@@ -18,9 +18,8 @@ use crate::{
     AppState, calendar,
     db::now,
     entity::{
-        enrollment, learning_group,
         school_free_period::{self, Kind},
-        school_year, timetable,
+        school_year,
     },
     error::ApiError,
     learning_group::any_period_outside,
@@ -32,12 +31,13 @@ use crate::{
 /// Longest school year in days. Guards against typos in the year.
 const MAX_SCHOOL_YEAR_DAYS: i64 = 400;
 
-/// Routes of this module. All of them need a session.
+/// Routes of this module. All of them need a session. Deleting a school
+/// year is in `deletion`.
 pub fn routes() -> Router<AppState> {
     Router::new()
         .route("/school-years", get(list).post(create))
         .route("/school-years/templates", get(templates))
-        .route("/school-years/{id}", get(detail).put(update).delete(remove))
+        .route("/school-years/{id}", get(detail).put(update))
         .route("/school-years/{id}/free-periods", post(create_period))
         .route(
             "/free-periods/{id}",
@@ -364,59 +364,6 @@ async fn update(
         data: detail,
         block_changes,
     }))
-}
-
-/// Deletes a school year together with its free periods, unless students,
-/// learning groups or timetables still belong to it.
-async fn remove(
-    State(state): State<AppState>,
-    Path(id): Path<i32>,
-) -> Result<StatusCode, ApiError> {
-    let transaction = state.db.begin().await?;
-    find_year(&transaction, id).await?;
-    let students = enrollment::Entity::find()
-        .filter(enrollment::Column::SchoolYearId.eq(id))
-        .count(&transaction)
-        .await?;
-    if students > 0 {
-        return Err(ApiError::conflict(
-            "Das Schuljahr hat noch Schüler. Entferne sie zuerst.",
-        ));
-    }
-    let groups = learning_group::Entity::find()
-        .filter(learning_group::Column::SchoolYearId.eq(id))
-        .count(&transaction)
-        .await?;
-    if groups > 0 {
-        return Err(ApiError::conflict(
-            "Das Schuljahr hat noch Lerngruppen. Lösche sie zuerst.",
-        ));
-    }
-    let timetables = timetable::Entity::find()
-        .filter(timetable::Column::SchoolYearId.eq(id))
-        .count(&transaction)
-        .await?;
-    if timetables > 0 {
-        return Err(ApiError::conflict(
-            "Das Schuljahr hat noch Stundenpläne. Lösche sie zuerst.",
-        ));
-    }
-    delete_periods_of(&transaction, id).await?;
-    school_year::Entity::delete_by_id(id)
-        .exec(&transaction)
-        .await?;
-    transaction.commit().await?;
-    Ok(StatusCode::NO_CONTENT)
-}
-
-// Deleted explicitly instead of relying on the cascade of the foreign key,
-// so the result does not depend on a database setting.
-async fn delete_periods_of(db: &impl ConnectionTrait, school_year_id: i32) -> Result<(), ApiError> {
-    school_free_period::Entity::delete_many()
-        .filter(school_free_period::Column::SchoolYearId.eq(school_year_id))
-        .exec(db)
-        .await?;
-    Ok(())
 }
 
 /// Adds a free period to a school year.

@@ -306,7 +306,7 @@ async fn a_copy_is_independent_of_its_source() {
 }
 
 #[tokio::test]
-async fn groups_and_school_years_in_use_are_kept() {
+async fn groups_in_use_are_kept() {
     let mut fixture = Fixture::new().await;
     let (first, second) = (fixture.first, fixture.second);
     let table = fixture.timetable(weekly("2026-09-15")).await;
@@ -326,12 +326,6 @@ async fn groups_and_school_years_in_use_are_kept() {
     fixture
         .done("DELETE", &format!("/api/learning-groups/{second}"), None)
         .await;
-
-    let year_uri = format!("/api/school-years/{}", fixture.year);
-    let message = fixture.refused("DELETE", &year_uri, None).await;
-    assert!(message.contains("Stundenpläne"), "{message}");
-    fixture.done("DELETE", &table, None).await;
-    fixture.done("DELETE", &year_uri, None).await;
 }
 
 #[tokio::test]

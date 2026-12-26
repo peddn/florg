@@ -5,28 +5,22 @@ use std::path::Path;
 use anyhow::{Context, Result};
 use chrono::{DateTime, SubsecRound, Utc};
 use sea_orm::sqlx::sqlite::SqliteConnectOptions;
-use sea_orm::{
-    ConnectOptions, ConnectionTrait, Database, DatabaseConnection, DbBackend, Statement,
-};
+use sea_orm::{ConnectOptions, Database, DatabaseConnection};
 use sea_orm_migration::MigratorTrait;
 
 use crate::migration::Migrator;
 
 /// Opens the database, enables foreign keys and applies pending migrations.
 pub async fn connect(database_url: &str) -> Result<DatabaseConnection> {
-    let db = Database::connect(database_url)
+    // Both settings belong to a connection, so they are options for every
+    // connection of the pool. SQLite does not enforce foreign keys unless
+    // asked to (data model, D2), and without `secure_delete` deleted data
+    // stays readable in the file (concept, P9).
+    let mut options = ConnectOptions::new(database_url);
+    options.map_sqlx_sqlite_opts(|sqlite| sqlite.foreign_keys(true).pragma("secure_delete", "ON"));
+    let db = Database::connect(options)
         .await
         .with_context(|| format!("could not open database {database_url}"))?;
-
-    // SQLite does not enforce foreign keys unless asked to (data model, D2).
-    if db.get_database_backend() == DbBackend::Sqlite {
-        db.execute_raw(Statement::from_string(
-            DbBackend::Sqlite,
-            "PRAGMA foreign_keys = ON",
-        ))
-        .await
-        .context("could not enable foreign keys")?;
-    }
 
     Migrator::up(&db, None)
         .await

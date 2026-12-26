@@ -1,6 +1,6 @@
 # florg – Datenmodell
 
-Stand: 25.12.2026
+Stand: 26.12.2026
 
 Dieses Dokument leitet das Datenmodell aus `docs/konzept.md` ab. Teil 1 zeigt alle Objekte grob über alle sieben Stufen. Teil 2 legt Tabellen und Felder nur für Stufe 1 fest. Die Details der späteren Stufen entstehen jeweils vor deren Umsetzung.
 
@@ -16,7 +16,7 @@ Bezeichner folgen dem Glossar in `docs/konzept.md`, Abschnitt 2.
 - D6: Aufzählungswerte (z. B. Status) werden als englischer Text gespeichert und im Code als Enum geführt.
 - D7: Schemaänderungen laufen ausschließlich über Migrationen.
 - D8: Es gibt genau ein Konto je Instanz. Tabellen tragen deshalb keinen Besitzer.
-- D9: Vollständig gelöscht wird nur je Schüler und je Schuljahr (`docs/konzept.md`, P6 und P7). Die Löschsperren in Teil 2 gelten für das einfache Löschen, nicht für diese beiden Wege. Jede Tabelle mit Schülerdaten außer `student` selbst hat deshalb einen eindeutigen Bezug zu Schüler und Schuljahr, direkt oder über einen Block oder eine Lerngruppe. Das ist vor Stufe 4 für Notizen ohne Block und vor Stufe 5 für Zeugnistexte festzulegen.
+- D9: Vollständig gelöscht wird nur je Schüler und je Schuljahr (`docs/konzept.md`, P6 und P7). Die Löschsperren in Teil 2 gelten nicht für diese beiden Wege. Jede Tabelle mit Schülerdaten außer `student` selbst hat deshalb einen eindeutigen Bezug zu Schüler und Schuljahr, direkt oder über einen Block oder eine Lerngruppe. Das ist vor Stufe 4 für Notizen ohne Block und vor Stufe 5 für Zeugnistexte festzulegen.
 - D10: Der Befehl `florg backup` (`docs/konzept.md`, P1) nutzt eine Funktion von SQLite. Bei einem Wechsel zu PostgreSQL ersetzt ihn `pg_dump`.
 
 ## Teil 1: Gesamtmodell (grob)
@@ -158,7 +158,7 @@ Ferien, Feiertage und andere unterrichtsfreie Tage. Ein einzelner Tag hat gleich
 
 Eine unterrichtsfreie Zeit liegt vollständig im Schuljahr, und ihr erster Tag liegt nicht nach dem letzten. Unterrichtsfreie Zeiten dürfen sich überschneiden, etwa ein Feiertag in den Ferien.
 
-Wird ein Schuljahr gelöscht, werden seine unterrichtsfreien Zeiten mitgelöscht. Sobald Schuljahreseinträge, Lerngruppen oder Stundenpläne an einem Schuljahr hängen, lässt es sich nicht mehr einfach löschen, sondern nur vollständig mit allem, was daran hängt (D9).
+Ein Schuljahr wird immer vollständig gelöscht, mit allem, was daran hängt (D9): unterrichtsfreie Zeiten, Lerngruppen mit Mitgliedschaften und Blöcken, Stundenpläne mit Einträgen und Schuljahreseinträge. Schüler ohne weiteren Schuljahreseintrag werden mitgelöscht.
 
 ### subject
 

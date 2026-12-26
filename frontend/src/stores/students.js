@@ -31,8 +31,17 @@ export const useStudentsStore = defineStore('students', {
         api('PUT', `/school-years/${this.yearId}/students/${id}`, input),
       )
     },
+    // Removes a student from this school year only.
     remove(id) {
       return this.changeAndReload(api('DELETE', `/school-years/${this.yearId}/students/${id}`))
+    },
+    // What the complete deletion of a student covers.
+    deletionExtent(id) {
+      return api('GET', `/students/${id}/deletion`)
+    },
+    // Deletes a student with all data from all school years.
+    removeCompletely(id) {
+      return this.changeAndReload(api('DELETE', `/students/${id}`))
     },
     // Loads the students of another school year without showing them.
     listOf(yearId) {

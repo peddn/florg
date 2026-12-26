@@ -18,10 +18,11 @@ use sea_orm::{
 
 use crate::{
     calendar::{self, SchoolYearTemplate},
+    catalog::{STARTER_CATALOG, import_valid},
     entity::{
-        enrollment, group_membership, learning_group, lesson_block, school_class,
-        school_free_period, school_year, student, student::FormOfAddress, subject, timetable,
-        timetable_entry,
+        catalog, competency, enrollment, group_membership, learning_group, lesson_block,
+        school_class, school_free_period, school_year, student, student::FormOfAddress, subject,
+        timetable, timetable_entry,
     },
     learning_group::{add_period, insert as insert_group, insert_members, set_period},
     lesson_block::{cancel_block, insert_manual, reconcile, split_block},
@@ -237,6 +238,8 @@ pub struct Counts {
     pub free_periods: u64,
     pub subjects: u64,
     pub school_classes: u64,
+    pub catalogs: u64,
+    pub competencies: u64,
     pub students: u64,
     pub learning_groups: u64,
     pub group_memberships: u64,
@@ -255,13 +258,16 @@ impl std::fmt::Display for Counts {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         write!(
             f,
-            "{} Schuljahre, {} unterrichtsfreie Zeiten, {} Fächer, {} Klassen, {} Schüler, \
+            "{} Schuljahre, {} unterrichtsfreie Zeiten, {} Fächer, {} Klassen, \
+             {} Kataloge mit {} Kompetenzen, {} Schüler, \
              {} Lerngruppen mit {} Mitgliedschaften, {} Stundenpläne mit {} Einträgen, \
              {} Unterrichtsblöcke",
             self.school_years,
             self.free_periods,
             self.subjects,
             self.school_classes,
+            self.catalogs,
+            self.competencies,
             self.students,
             self.learning_groups,
             self.group_memberships,
@@ -288,6 +294,8 @@ async fn count(db: &impl ConnectionTrait) -> Result<Counts> {
         free_periods: school_free_period::Entity::find().count(db).await?,
         subjects: subject::Entity::find().count(db).await?,
         school_classes: school_class::Entity::find().count(db).await?,
+        catalogs: catalog::Entity::find().count(db).await?,
+        competencies: competency::Entity::find().count(db).await?,
         students: student::Entity::find().count(db).await?,
         learning_groups: learning_group::Entity::find().count(db).await?,
         group_memberships: group_membership::Entity::find().count(db).await?,
@@ -311,6 +319,8 @@ async fn clear(db: &impl ConnectionTrait) -> Result<()> {
     school_year::Entity::delete_many().exec(db).await?;
     school_class::Entity::delete_many().exec(db).await?;
     subject::Entity::delete_many().exec(db).await?;
+    // Sections and competencies go with their catalog.
+    catalog::Entity::delete_many().exec(db).await?;
     Ok(())
 }
 
@@ -368,6 +378,8 @@ async fn fill(db: &impl ConnectionTrait, today: NaiveDate) -> Result<String> {
         let subject = insert_subject(db, name, short_name).await?;
         subject_ids.insert(short_name, subject.id);
     }
+
+    import_valid(db, STARTER_CATALOG).await?;
 
     // Students of each class in the order they were created.
     let mut students_of: HashMap<&str, Vec<i32>> = HashMap::new();

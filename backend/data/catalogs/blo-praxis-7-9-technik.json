@@ -1,0 +1,178 @@
+{
+  "format": "florg-catalog",
+  "format_version": 1,
+  "key": "by-fs-lernen-blo-praxis-7-9-2026",
+  "title": "Berufs- und Lebensorientierung – Praxis 7–9 (Förderschwerpunkt Lernen), Auszug Technik",
+  "version": "gültig ab Schuljahr 2026/27",
+  "source": "Staatsinstitut für Schulqualität und Bildungsforschung (ISB), LehrplanPLUS, https://www.lehrplanplus.bayern.de, PDF-Sammlung vom 26.12.2026. Texte unverändert, Auszug ohne die Lernbereiche 2 bis 4 und die Abschnitte 1.1 und 1.4.",
+  "sections": [
+    {
+      "number": "1",
+      "title": "Stark fürs Leben (ab Jgst. 7)",
+      "sections": [
+        {
+          "number": "1.2",
+          "title": "Verantwortungsvoll arbeiten",
+          "sections": [
+            {
+              "number": "1.2.1",
+              "title": "Gesund leben, sicher arbeiten",
+              "competencies": [
+                "erfassen, abgeleitet von ihrem Freizeitverhalten, die Wechselwirkungen zwischen regelmäßigen sportlichen Aktivitäten, gesunder Ernährung und seelischem sowie körperlichem Wohlbefinden.",
+                "erkennen Stresssituationen und wenden geeignete Handlungsstrategien zu deren Bewältigung an.",
+                "führen Handlungsschritte eines Arbeitsablaufes unter ergonomischen Aspekten aus.",
+                "benennen Regeln und Sicherheitsmaßnahmen am Arbeitsplatz und wenden diese zur eigenen und fremden Gesunderhaltung an.",
+                "erkennen potenzielle Gefahrenquellen und treffen Maßnahmen zu ihrer Vermeidung.",
+                "halten gesetzlich geregelte Pausen ein und wenden Möglichkeiten der effektiven Nutzung an."
+              ]
+            },
+            {
+              "number": "1.2.2",
+              "title": "Zusammen arbeiten",
+              "competencies": [
+                "überprüfen den Mehrwert der Zusammenarbeit im Team.",
+                "planen allein und im Team ein Vorhaben oder ein Projekt und führen dieses durch. Sie beachten dabei Zuständigkeiten und die eigene Verantwortlichkeit.",
+                "nutzen einfache Techniken des Konfliktmanagements, um mögliche Probleme im Team zu lösen.",
+                "reflektieren und beurteilen die eigene Leistung und die der Mitschülerinnen und Mitschüler, um die Zusammenarbeit und das Arbeitsergebnis zu verbessern.",
+                "berücksichtigen Besonderheiten im Umgang und in der Kommunikation mit spezifischen Personengruppen im schulischen und außerschulischen Kontext."
+              ]
+            },
+            {
+              "number": "1.2.3",
+              "title": "Nachhaltig agieren",
+              "competencies": [
+                "vergleichen, bewerten und berücksichtigen bei der Planung von Vorhaben die sozialen, ökologischen und ökonomischen Faktoren.",
+                "nutzen Arbeitsmaterialien ressourcenschonend.",
+                "arbeiten ökonomisch, nachhaltig und effizient mit den ausgewählten Werkzeugen, Maschinen und Geräten.",
+                "entsorgen Abfälle sachgerecht und berücksichtigen dabei die lokalen Gegebenheiten."
+              ]
+            }
+          ]
+        },
+        {
+          "number": "1.3",
+          "title": "Fachspezifisch arbeiten",
+          "sections": [
+            {
+              "number": "1.3.1",
+              "title": "Skizzieren und zeichnen",
+              "competencies": [
+                "unterscheiden und zeichnen wesentliche Linienarten und -stärken.",
+                "erstellen Skizzen zur Vorbereitung und Klärung von Details.",
+                "entnehmen Informationen aus Skizzen und/oder (technischen) Zeichnungen und nutzen diese in Verbindung mit einem Vorhaben.",
+                "zeichnen in einfachen Maßstäben."
+              ]
+            },
+            {
+              "number": "1.3.2",
+              "title": "Ein Vorhaben umsetzen",
+              "competencies": [
+                "gliedern ein Vorhaben in Einzelschritte, unter Berücksichtigung von Arbeitsmaterialien, Arbeitsgeräten, Zeit und Kosten.",
+                "setzen die Planung schrittweise und dem Verwendungszweck entsprechend um.",
+                "setzen Gestaltungsaufgaben im Rahmen bestimmter Vorgaben und unter Verwendung von Form, Farbe und Oberflächenstruktur um.",
+                "benennen Arbeitsgeräte und Maschinen, wählen diese aus und setzen sie aufgaben- und materialorientiert ein.",
+                "pflegen und säubern Arbeitsgeräte und Maschinen.",
+                "reflektieren kriteriengeleitet sowohl den Einsatz von Arbeitsgeräten und Maschinen als auch Arbeitsabläufe und -ergebnisse."
+              ]
+            },
+            {
+              "number": "1.3.3",
+              "title": "Mit Medien arbeiten",
+              "competencies": [
+                "erstellen Skizzen und Zeichnungen computergestützt.",
+                "erstellen und bearbeiten Dokumente und Dateien, gestalten diese und wenden grundlegende Formatierungen an.",
+                "verarbeiten Dateien unterschiedlicher Formate.",
+                "nutzen die Druckfunktion gezielt.",
+                "gestalten Präsentationen kriterienbezogen und unter Einbeziehung von Vorlagen und ggf. Animationen.",
+                "holen Informationen und Materialien gezielt zur weiteren Verarbeitung ein."
+              ]
+            }
+          ]
+        },
+        {
+          "number": "1.5",
+          "title": "Technik vertiefen",
+          "sections": [
+            {
+              "number": "1.5.1",
+              "title": "Planen",
+              "competencies": [
+                "nutzen und vervollständigen Planungsunterlagen.",
+                "entnehmen Informationen aus eigenen und vorgegebenen technischen Zeichnungen und Plänen und nutzen diese in Verbindung mit Werkaufgaben.",
+                "skizzieren und zeichnen flache Werkstücke ohne und mit Formveränderungen unter Einhaltung der Zeichenschrittfolge.",
+                "bemaßen flache Werkstücke und wenden dabei einfache Regeln der Bemaßung an.",
+                "konstruieren Ansichten und Raumbilder ohne und mit geraden Veränderungen unter Einsatz der Zeichenplatte oder eines CAD-Programms."
+              ]
+            },
+            {
+              "number": "1.5.2",
+              "title": "Arbeiten",
+              "competencies": [
+                "führen ausgewählte Fertigungsverfahren mit unterschiedlichen Materialien aus, um einfache Werkstücke herzustellen.",
+                "nutzen Arbeitsgeräte und Maschinen auch mit erhöhtem Sicherheitsaufwand zunehmend selbständig.",
+                "kontrollieren das Werkstück während des Fertigungsprozesses anhand festgelegter Kriterien, erkennen Schwierigkeiten sowie Probleme und entwickeln Lösungsmöglichkeiten."
+              ]
+            },
+            {
+              "number": "1.5.3",
+              "title": "Dokumentieren, Präsentieren und Reflektieren",
+              "competencies": [
+                "dokumentieren den Arbeitsprozess.",
+                "erkennen und begründen Abweichungen zwischen Planung und fertigem Produkt.",
+                "bewerten eigene und fremde Werkstücke anhand festgelegter Kriterien.",
+                "stellen Teilaspekte des Arbeitsprozesses vor."
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "number": "5",
+      "title": "Methodenkompetenzen",
+      "sections": [
+        {
+          "number": "5.1",
+          "title": "Fachspezifische Methoden gewinnen und anwenden",
+          "competencies": [
+            "wenden die Gestaltung von Arbeitsplätzen und Arbeitsprozessen an.",
+            "beobachten und führen Arbeitsabläufe genau und zielgerichtet aus, z. B. beim Einsatz von Werkzeugen und Geräten und bei der Lebensmittelverarbeitung.",
+            "wenden die Handlungsschritte für Erprobungen mit Werkzeugen, Geräten, Materialien und Lebensmitteln an.",
+            "lesen und nutzen Arbeitsanleitungen, Skizzen und Handzeichnungen oder Rezepte als Unterstützung bei der Umsetzung der Anwendungsaufgabe.",
+            "nutzen die Fehleranalyse als Methode zum Erkennen der richtigen Arbeitsweise.",
+            "wenden Ordnungsprinzipien und Sicherheitsbestimmungen an.",
+            "arbeiten ökonomisch.",
+            "beachten ökologische Aspekte.",
+            "wenden Inhalte aus anderen Fächern in neuen Zusammenhängen an und vertiefen diese."
+          ]
+        },
+        {
+          "number": "5.2",
+          "title": "Sich über Arbeitsprozesse und Arbeitsergebnisse austauschen",
+          "competencies": [
+            "tauschen sich über Arbeitsprozesse und Arbeitsergebnisse adäquat aus, indem sie Fachbegriffe sicher verwenden, z. B. Bezeichnungen für die verschiedenen Materialien, Werkzeuge, Geräte, Arbeitstechniken und Arbeitsschritte.",
+            "kommunizieren, indem sie Beobachtungen und Gedanken über Arbeitsergebnisse verständlich, zusammenhängend und wertschätzend äußern.",
+            "nutzen Techniken für eine wirkungsvolle Präsentation von Arbeitsergebnissen."
+          ]
+        },
+        {
+          "number": "5.3",
+          "title": "Über Arbeitsprozesse und Ergebnisse reflektieren",
+          "competencies": [
+            "setzen sich kritisch mit den Ergebnissen ihrer Arbeit auseinander.",
+            "hinterfragen die Handlungsschritte und Arbeitsprozesse einer praktischen Aufgabe."
+          ]
+        },
+        {
+          "number": "5.4",
+          "title": "Eignung für Berufsfelder und individuelle berufliche Perspektiven einschätzen",
+          "competencies": [
+            "setzen sich kritisch mit den Ergebnissen ihrer Arbeit auseinander.",
+            "hinterfragen eigene Interessen und Fähigkeiten in Bezug zu den Anforderungen der Berufsfelder kritisch.",
+            "entwickeln realistische Berufsziele."
+          ]
+        }
+      ]
+    }
+  ]
+}

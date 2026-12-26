@@ -2,7 +2,7 @@
 
 Stand: 26.12.2026
 
-Dieses Dokument leitet das Datenmodell aus `docs/konzept.md` ab. Teil 1 zeigt alle Objekte grob über alle sieben Stufen. Teil 2 legt Tabellen und Felder nur für Stufe 1 fest. Die Details der späteren Stufen entstehen jeweils vor deren Umsetzung.
+Dieses Dokument leitet das Datenmodell aus `docs/konzept.md` ab. Teil 1 zeigt alle Objekte grob über alle sieben Stufen. Teil 2 legt Tabellen und Felder für Stufe 1 fest, Teil 3 für Stufe 2. Die Details der späteren Stufen entstehen jeweils vor deren Umsetzung.
 
 Bezeichner folgen dem Glossar in `docs/konzept.md`, Abschnitt 2.
 
@@ -41,11 +41,11 @@ erDiagram
     catalog ||--o{ section : gliedert
     section ||--o{ section : enthaelt
     section ||--o{ competency : buendelt
-    catalog ||--o{ content_item : nennt
-    learning_group ||--o{ topic_area : plant
-    topic_area ||--o{ learning_unit : enthaelt
+    learning_group ||--o{ learning_unit : plant
+    topic_area ||--o{ learning_unit : gliedert
+    learning_group }o--o{ competency : waehlt_aus
+    topic_area }o--o{ competency : schlaegt_vor
     learning_unit }o--o{ competency : zielt_auf
-    learning_unit ||--o{ lesson_block : belegt
 
     lesson_block ||--o| lesson_record : dokumentiert
     lesson_block ||--o{ absence : verzeichnet
@@ -75,7 +75,7 @@ erDiagram
 | Stufe | Objekte | Dockt an |
 | --- | --- | --- |
 | 1 Zeitgerüst | `account`, `login_token`, `session`, `school_year`, `school_free_period`, `subject`, `school_class`, `student`, `enrollment`, `learning_group`, `group_membership`, `timetable`, `timetable_entry`, `lesson_block` | – |
-| 2 Jahresplanung | `catalog`, `section`, `competency`, `content_item`, `topic_area`, `learning_unit` sowie die Zuordnungen von Kompetenzen zu Lerngruppe, Themenbereich und Lerneinheit | `learning_group`, `lesson_block` |
+| 2 Jahresplanung | `catalog`, `section`, `competency`, `topic_area`, `learning_unit` sowie die Zuordnungen von Kompetenzen zu Lerngruppe, Themenbereich und Lerneinheit | `learning_group`, `lesson_block` |
 | 3 Unterrichtsnachweis | `lesson_record`, `absence` | `lesson_block`, `student` |
 | 4 Beobachtung | `observation`, `note` | `lesson_block`, `student`, `competency` |
 | 5 Zeugnisbemerkungen | `report_type`, `phrase`, `report_text` | `section`, `student`, `learning_group` |
@@ -85,9 +85,9 @@ erDiagram
 ### Andockpunkte, die Stufe 1 schon berücksichtigt
 
 - `lesson_block` ist der Anker für Nachweis, Anwesenheit und Beobachtung (Regeln B1, W3). Deshalb bekommt jeder Block eine stabile `id` und wird nie einzeln gelöscht, sobald Daten an ihm hängen (Regel D-B4 unten). Er verschwindet dann nur mit seinem ganzen Schuljahr (D9).
-- `learning_group` trägt später die Katalogversion (K2), die Kompetenzauswahl (K5), die Themenbereiche und die Leistungsnachweise.
+- `learning_group` trägt später die Kompetenzauswahl (K5), die Lerneinheiten und die Leistungsnachweise.
 - `student` ist unabhängig vom Schuljahr, damit Beobachtungen über Jahre weiterlaufen (Z9, B10). Die Zugehörigkeit zu Klasse und Lerngruppe ist je Schuljahr eigens gespeichert.
-- `lesson_block.learning_unit_id` kommt in Stufe 2 als neues, optionales Feld dazu. Stufe 1 braucht es nicht.
+- Welche Lerneinheit an einem Block dran ist, wird berechnet und nicht am Block gespeichert (J6, D-J1). `lesson_block` bekommt dafür kein Feld.
 
 ## Teil 2: Stufe 1 im Detail
 
@@ -331,7 +331,7 @@ Je Lerngruppe, Datum und erster Stunde gibt es höchstens einen Block.
 
 ## Bewusst weggelassen in Stufe 1
 
-- **Klasse je Schuljahr als eigenes Objekt und Jahrgangsstufe.** Die Klasse ist eine Bezeichnung (Z8a). Der Lehrplan hängt an der Lerngruppe (K2). Braucht eine Klasse später Angaben je Schuljahr, kommt eine Tabelle mit Schuljahr und Klasse dazu, ohne bestehende Daten zu ändern.
+- **Klasse je Schuljahr als eigenes Objekt und Jahrgangsstufe.** Die Klasse ist eine Bezeichnung (Z8a). Welche Kompetenzen gelten, hängt an der Lerngruppe (K5). Braucht eine Klasse später Angaben je Schuljahr, kommt eine Tabelle mit Schuljahr und Klasse dazu, ohne bestehende Daten zu ändern.
 - **Geschlecht.** Gespeichert wird die Anrede (Z8b).
 - **Schule als eigenes Objekt.** Eine Instanz bildet eine Schule ab. Wer an mehreren Schulen unterrichtet, betreibt mehrere Instanzen.
 - **Gerätebezeichnung an der Sitzung.** "Überall abmelden" genügt.
@@ -341,6 +341,96 @@ Je Lerngruppe, Datum und erster Stunde gibt es höchstens einen Block.
 - **Passwörter.** Es gibt keine, also auch kein Zurücksetzen.
 - **SMTP-Zugangsdaten.** Sie stehen in der Konfiguration auf dem Server und nicht in der Datenbank.
 
-## Offene Punkte zu Stufe 1
+## Teil 3: Stufe 2 im Detail
 
-1. Zählt eine zugeordnete Lerneinheit als "Daten" im Sinne von D-B3? Das wird vor Stufe 2 festgelegt.
+### catalog
+
+Ein importierter Lehrplan in einer bestimmten Fassung.
+
+| Feld | Typ | Pflicht | Bedeutung |
+| --- | --- | --- | --- |
+| `id` | Ganzzahl | ja | Primärschlüssel |
+| `key` | Text | ja | Feste Kennung aus der Datei, eindeutig. Teil der ID jeder Kompetenz (K3) |
+| `title` | Text | ja | z. B. "Berufs- und Lebensorientierung – Praxis 7–9" |
+| `version` | Text | ja | Fassung mit Gültigkeit, z. B. "gültig ab Schuljahr 2026/27" |
+| `source` | Text | ja | Quellenangabe |
+
+### section
+
+Ein Abschnitt im Katalog. Abschnitte bilden einen Baum beliebiger Tiefe (K1).
+
+| Feld | Typ | Pflicht | Bedeutung |
+| --- | --- | --- | --- |
+| `id` | Ganzzahl | ja | Primärschlüssel |
+| `catalog_id` | Fremdschlüssel | ja | Katalog |
+| `parent_id` | Fremdschlüssel | nein | Übergeordneter Abschnitt; leer bei der obersten Ebene |
+| `number` | Text | ja | z. B. "1.5.2", eindeutig je Katalog |
+| `title` | Text | ja | z. B. "Arbeiten" |
+| `position` | Ganzzahl | ja | Reihenfolge unter demselben übergeordneten Abschnitt, ab 1 |
+
+### competency
+
+| Feld | Typ | Pflicht | Bedeutung |
+| --- | --- | --- | --- |
+| `id` | Ganzzahl | ja | Primärschlüssel |
+| `section_id` | Fremdschlüssel | ja | Abschnitt |
+| `position` | Ganzzahl | ja | Reihenfolge im Abschnitt, ab 1, eindeutig je Abschnitt |
+| `text` | Text | ja | Kompetenzerwartung im Wortlaut des Lehrplans |
+
+Die feste ID einer Kompetenz (K3) besteht aus `catalog.key`, `section.number` und `competency.position`. Sie dient dem Austausch als Datei. Der Text ist nicht eindeutig.
+
+### Regeln zum Import von Katalogen
+
+- D-K1: Eine Datei enthält genau einen Katalog als JSON: `format` ("florg-catalog"), `format_version` (1), `key`, `title`, `version`, `source` und `sections`. Ein Abschnitt hat `number`, `title` und optional `sections` und `competencies`. Kompetenzen sind Texte. Ihre Reihenfolge ergibt die Position. Unbekannte Felder sind ein Fehler.
+- D-K2: Vor dem Import zeigt florg eine Vorschau mit dem Baum und allen Fehlern. Hat die Datei einen Fehler, wird nichts angelegt.
+- D-K3: Ein Fehler ist: ein leerer oder zu langer Text, eine doppelte Abschnittsnummer, ein Abschnitt ohne Unterabschnitte und Kompetenzen, oder ein Katalog, dessen `key` es schon gibt.
+- D-K4: Eine Datei ist höchstens 1 MB groß.
+- D-K5: Ein importierter Katalog lässt sich nicht ändern, auch nicht durch einen zweiten Import (K8).
+- D-K6: Ein Katalog lässt sich nur löschen, solange keine seiner Kompetenzen in einer Auswahl, einem Themenbereich oder einer Lerneinheit steht.
+
+### topic_area
+
+| Feld | Typ | Pflicht | Bedeutung |
+| --- | --- | --- | --- |
+| `id` | Ganzzahl | ja | Primärschlüssel |
+| `name` | Text | ja | z. B. "Holz", eindeutig ohne Rücksicht auf Groß- und Kleinschreibung |
+
+Ein Themenbereich gehört zu keinem Schuljahr. Er lässt sich nicht löschen, solange eine Lerneinheit ihn nutzt.
+
+### learning_unit
+
+| Feld | Typ | Pflicht | Bedeutung |
+| --- | --- | --- | --- |
+| `id` | Ganzzahl | ja | Primärschlüssel |
+| `learning_group_id` | Fremdschlüssel | ja | Lerngruppe |
+| `topic_area_id` | Fremdschlüssel | ja | Themenbereich |
+| `name` | Text | ja | z. B. "Schlüsselbrett" |
+| `kind` | Text | ja | `workpiece`, `course` oder `focus_topic` (J3) |
+| `lesson_quota` | Ganzzahl | ja | Stundenkontingent, mindestens 1 |
+| `description` | Text | nein | Freie Beschreibung, auch für Inhalte (K9) |
+| `position` | Ganzzahl | ja | Reihenfolge im Jahresplan der Lerngruppe |
+
+Mit ihrem Schuljahr werden auch die Lerneinheiten gelöscht (D9).
+
+### Zuordnungen von Kompetenzen
+
+Drei Tabellen mit je zwei Fremdschlüsseln. Jedes Paar gibt es höchstens einmal.
+
+| Tabelle | Verbindet Kompetenz mit | Bedeutung |
+| --- | --- | --- |
+| `competency_selection` | `learning_group` | Kompetenzauswahl der Lerngruppe (K5) |
+| `topic_area_competency` | `topic_area` | Vorauswahl für neue Lerneinheiten (J4) |
+| `learning_unit_competency` | `learning_unit` | Kompetenzen der Lerneinheit (J4) |
+
+### Regeln zur Verteilung der Lerneinheiten
+
+- D-J1: Die Verteilung auf Blöcke wird bei jeder Abfrage berechnet und nicht gespeichert (J6). Eine Lerneinheit zählt deshalb nicht als "Daten" im Sinne von D-B3 und schützt keinen Block vor dem Abgleich.
+- D-J2: Die Stunden aller nicht ausgefallenen Blöcke einer Lerngruppe werden nach Datum und Stunde fortlaufend gezählt, ebenso die Kontingente der Lerneinheiten in ihrer Reihenfolge. Ein Block gehört zu der Lerneinheit, in deren Kontingent seine erste Stunde fällt. So verschieben sich Rundungen nicht von Lerneinheit zu Lerneinheit.
+- D-J3: Bekommt eine Lerneinheit keinen Block, zeigt florg einen Hinweis: Entweder reichen die Stunden des Schuljahres nicht, oder ihr Kontingent liegt ganz innerhalb eines Blocks.
+- D-J4: Blöcke nach der letzten Lerneinheit sind unverplant.
+
+### Noch festzulegen
+
+- Vor 2F: wie eigene Abschnitte und Kompetenzen (K7) gespeichert und von importierten Katalogen unterschieden werden.
+- Vor 2G: das Dateiformat für Lerneinheiten.
+- Vor Stufe 3: ob ein Stundenthema (W2) mitrückt, wenn seine Lerneinheit nachrückt.

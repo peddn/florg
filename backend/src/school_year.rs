@@ -152,7 +152,8 @@ pub async fn find_year(db: &impl ConnectionTrait, id: i32) -> Result<school_year
         .ok_or(ApiError::NOT_FOUND)
 }
 
-async fn find_periods(
+/// The school-free periods of a school year, by first day.
+pub async fn find_periods(
     db: &impl ConnectionTrait,
     school_year_id: i32,
 ) -> Result<Vec<school_free_period::Model>, ApiError> {

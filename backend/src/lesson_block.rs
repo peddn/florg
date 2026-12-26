@@ -21,7 +21,7 @@ use crate::{
     db::now,
     distribution::units_of_blocks,
     entity::{
-        learning_group,
+        learning_group, learning_unit,
         lesson_block::{self, Origin, Status},
         school_year, timetable, timetable_entry,
     },
@@ -89,7 +89,7 @@ struct Block {
     learning_unit: Option<BlockUnit>,
 }
 
-#[derive(Clone, Serialize)]
+#[derive(Serialize)]
 struct BlockUnit {
     id: i32,
     name: String,
@@ -416,10 +416,10 @@ pub async fn active_blocks_of(
 
 /// The learning unit of each block, by block id (D-J1). Blocks without one
 /// are missing.
-async fn block_units(
+pub async fn block_units(
     db: &impl ConnectionTrait,
     group_id: i32,
-) -> Result<HashMap<i32, BlockUnit>, ApiError> {
+) -> Result<HashMap<i32, learning_unit::Model>, ApiError> {
     let units = units_of(db, group_id).await?;
     let blocks = active_blocks_of(db, group_id).await?;
     let quotas: Vec<_> = units.iter().map(|unit| unit.lesson_quota).collect();
@@ -427,11 +427,21 @@ async fn block_units(
     Ok(blocks
         .iter()
         .zip(units_of_blocks(&quotas, &durations))
-        .filter_map(|(block, unit)| {
-            let unit = &units[unit?];
-            let (id, name) = (unit.id, unit.name.clone());
-            Some((block.id, BlockUnit { id, name }))
-        })
+        .filter_map(|(block, unit)| Some((block.id, units[unit?].clone())))
+        .collect())
+}
+
+/// Week of the A/B cycle for each of these days, `None` without a cycle.
+pub async fn cycle_weeks(
+    db: &impl ConnectionTrait,
+    year: &school_year::Model,
+    days: &[NaiveDate],
+) -> Result<Vec<Option<i32>>, ApiError> {
+    let timetables = timetables_of(db, year.id).await?;
+    let school_weeks = school_weeks_of(db, year).await?;
+    Ok(days
+        .iter()
+        .map(|&day| cycle_week_on(timetable_on(&timetables, day)?, &school_weeks, day))
         .collect())
 }
 
@@ -638,7 +648,10 @@ async fn load_list(db: &impl ConnectionTrait, group_id: i32) -> Result<BlockList
             cycle_week: timetable_on(&source.timetables, block.date)
                 .and_then(|table| cycle_week_on(table, &source.school_weeks, block.date)),
             hints: hints.remove(&block.id).unwrap_or_default(),
-            learning_unit: units.remove(&block.id),
+            learning_unit: units.remove(&block.id).map(|unit| BlockUnit {
+                id: unit.id,
+                name: unit.name,
+            }),
         })
         .collect();
     Ok(BlockList {

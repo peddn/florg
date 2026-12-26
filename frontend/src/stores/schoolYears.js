@@ -26,6 +26,14 @@ export const useSchoolYearsStore = defineStore('schoolYears', {
   getters: {
     // The active school year, or null if there is none yet.
     active: (state) => (state.list ?? []).find((year) => year.id === state.activeId) ?? null,
+    // The school year that contains today, else the next one, else the
+    // latest. Null if there is none yet.
+    running: (state) => {
+      const day = today()
+      // The list starts with the latest one.
+      const notOver = (state.list ?? []).filter((year) => year.end_date >= day)
+      return notOver[notOver.length - 1] ?? state.list?.[0] ?? null
+    },
   },
   actions: {
     async loadList() {

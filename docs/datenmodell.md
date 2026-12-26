@@ -2,7 +2,7 @@
 
 Stand: 26.12.2026
 
-Dieses Dokument leitet das Datenmodell aus `docs/konzept.md` ab. Teil 1 zeigt alle Objekte grob über alle sieben Stufen. Teil 2 legt Tabellen und Felder für Stufe 1 fest, Teil 3 für Stufe 2. Die Details der späteren Stufen entstehen jeweils vor deren Umsetzung.
+Dieses Dokument leitet das Datenmodell aus `docs/konzept.md` ab. Teil 1 zeigt alle Objekte grob über alle sieben Stufen. Teil 2 legt Tabellen und Felder für Stufe 1 fest, Teil 3 für Stufe 2, Teil 4 für Stufe 3. Die Details der späteren Stufen entstehen jeweils vor deren Umsetzung.
 
 Bezeichner folgen dem Glossar in `docs/konzept.md`, Abschnitt 2.
 
@@ -49,6 +49,7 @@ erDiagram
     learning_unit }o--o{ competency : zielt_auf
 
     lesson_block ||--o| lesson_record : dokumentiert
+    learning_unit ||--o{ lesson_record : gehalten_in
     lesson_block ||--o{ absence : verzeichnet
     lesson_block ||--o{ observation : liefert
     student ||--o{ observation : erhaelt
@@ -77,7 +78,7 @@ erDiagram
 | --- | --- | --- |
 | 1 Zeitgerüst | `account`, `login_token`, `session`, `school_year`, `school_free_period`, `subject`, `school_class`, `student`, `enrollment`, `learning_group`, `group_membership`, `timetable`, `timetable_entry`, `lesson_block` | – |
 | 2 Jahresplanung | `catalog`, `section`, `competency`, `topic_area`, `technique`, `learning_unit` sowie die Zuordnungen von Kompetenzen und Arbeitstechniken zu Themenbereich und Lerneinheit | `learning_group`, `lesson_block` |
-| 3 Unterrichtsnachweis | `lesson_record`, `absence` | `lesson_block`, `student` |
+| 3 Unterrichtsnachweis | `lesson_record`, `lesson_record_technique`, `absence` | `lesson_block`, `student` |
 | 4 Beobachtung | `observation`, `note` | `lesson_block`, `student`, `competency` |
 | 5 Zeugnisbemerkungen | `report_type`, `phrase`, `report_text` | `section`, `student`, `learning_group` |
 | 6 Noten | `assessment_type`, `assessment`, `grading_scale`, `rubric` mit Kriterien, `assessment_result` mit Kriterienpunkten, Zeugnisnote | `learning_group`, `learning_unit`, `student`, `report_type` |
@@ -459,6 +460,45 @@ Vier Tabellen mit je zwei Fremdschlüsseln. Jedes Paar gibt es höchstens einmal
 - D-J8: Beim Import erkennt florg Themenbereiche, Arbeitstechniken und eigene Abschnitte am Namen ohne Rücksicht auf Groß- und Kleinschreibung, eigene Kompetenzen am genauen Text in ihrem Abschnitt. Was fehlt, wird angelegt, ein Themenbereich ohne hinterlegte Kompetenzen. Eine Kompetenz eines Lehrplans wird nur zugeordnet, wenn feste ID und Text übereinstimmen, sonst entfällt sie.
 - D-J9: Vor dem Import zeigt florg eine Vorschau. Verletzt eine Lerneinheit der Datei eine Regel, wird nichts importiert. Die gewählten Lerneinheiten kommen in der Reihenfolge der Datei ans Ende. Gleiche Namen sind erlaubt; florg weist darauf hin.
 
-### Noch festzulegen
+## Teil 4: Stufe 3 im Detail
 
-- Vor Stufe 3: `lesson_record` und `absence` im Detail.
+Die Tabellen entstehen mit 3B und 3C (`docs/konzept.md`, Abschnitt 14).
+
+### lesson_record
+
+Der Nachweis eines gehaltenen Blocks (W3 bis W6).
+
+| Feld | Typ | Pflicht | Bedeutung |
+| --- | --- | --- | --- |
+| `id` | Ganzzahl | ja | Primärschlüssel |
+| `lesson_block_id` | Fremdschlüssel | ja | Block, eindeutig: höchstens ein Nachweis je Block |
+| `learning_unit_id` | Fremdschlüssel | nein | Gehaltene Lerneinheit derselben Lerngruppe. Leer bedeutet: "Ohne Lerneinheit" |
+| `remark` | Text | nein | Bemerkung |
+
+Datum, Gruppe und Dauer stehen am Block. Die Arbeitstechniken, die dran waren, stehen in `lesson_record_technique` mit je einem Fremdschlüssel auf `lesson_record` und `technique`. Jedes Paar gibt es höchstens einmal.
+
+### absence
+
+Ein Schüler, der in einem Block gefehlt hat (W6a).
+
+| Feld | Typ | Pflicht | Bedeutung |
+| --- | --- | --- | --- |
+| `id` | Ganzzahl | ja | Primärschlüssel |
+| `lesson_block_id` | Fremdschlüssel | ja | Block |
+| `student_id` | Fremdschlüssel | ja | Schüler, der an diesem Tag Mitglied der Lerngruppe ist |
+
+Je Block und Schüler gibt es höchstens eine Fehlzeit. Fehlzeiten gibt es nur zu Blöcken mit Nachweis; sie werden mit ihm entfernt. Ein Block mit Nachweis ohne Fehlzeiten bedeutet: Alle waren da.
+
+### Regeln zur Wochenansicht
+
+- D-N1: Eine Woche zeigt Montag bis Freitag mit allen Blöcken des Schuljahres. Sie wird bei jeder Abfrage berechnet und nicht gespeichert. Geblättert wird über alle Kalenderwochen des Schuljahres, auch über Ferienwochen.
+- D-N2: Zuerst öffnet sich die Woche des heutigen Tages. Ist er kein Schultag (D-F6), ist es die Woche des nächsten Schultags, nach dem letzten Schultag die letzte Schulwoche.
+
+### Regeln zum Unterrichtsnachweis
+
+- D-N3: Gehalten ist ein Block, wenn er einen Nachweis hat. Der Wert `held` von `lesson_block.status` wird nirgends gesetzt und entfällt mit 3B, damit derselbe Sachverhalt nicht doppelt gespeichert ist. Was in Teil 2 für `held` gilt, gilt dann für Blöcke mit Nachweis.
+- D-N4: Einen Nachweis bekommen nur Blöcke, die nicht ausgefallen sind und nicht in der Zukunft liegen.
+- D-N5: Verteilt wird der Reihe nach über alle nicht ausgefallenen Blöcke (ergänzt D-J2). Ein Block ohne Nachweis, auch ein vergangener, gehört zur ersten Lerneinheit, von der noch Stunden übrig sind, und verbraucht deren Stunden. Ein Block mit Nachweis verbraucht Stunden der Lerneinheit im Nachweis, auch wenn sie später im Plan steht.
+- D-N6: Hat die Lerneinheit weniger Stunden übrig, als der Block dauert, verbraucht der Rest die folgenden Lerneinheiten. So ändert "wie geplant gehalten" nie die Verteilung. Hat sie gar keine Stunden mehr übrig, verbraucht ein Block mit Nachweis nichts: Die Lerneinheit dauert länger, und alles Weitere rückt nach hinten.
+- D-N7: Ein Nachweis ohne Lerneinheit verbraucht nichts. Seine Stunden zählen nicht zum Stundenbudget (ergänzt D-B6).
+- D-N8: "Lerneinheit ist fertig" setzt `lesson_quota` so, dass nach diesem Block keine Stunden der Lerneinheit mehr übrig sind.

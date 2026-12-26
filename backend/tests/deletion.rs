@@ -39,7 +39,7 @@ macro_rules! rows {
 impl Fixture {
     async fn new() -> Self {
         let app = TestApp::with_account().await;
-        let today = NaiveDate::from_ymd_opt(2026, 11, 26).unwrap();
+        let today = NaiveDate::from_ymd_opt(2027, 11, 26).unwrap();
         demo_data::run(&app.db, false, false, today).await.unwrap();
         let year = school_year::Entity::find()
             .one(&app.db)

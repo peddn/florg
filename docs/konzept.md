@@ -1,6 +1,6 @@
 # florg – Konzept und Regelwerk
 
-Stand: 26.12.2026
+Stand: 27.12.2026
 
 florg ("Fachlehrer Organizer") unterstützt bayerische Fachlehrer bei Jahresplanung, Wochenplanung, Unterrichtsnachweis, Schülerbeobachtung, kompetenzorientierten Zeugnisbemerkungen, Noten und Materialkosten. Dieses Dokument hält Konzept und Regeln fest. Code entsteht erst, wenn das Regelwerk steht.
 
@@ -11,7 +11,7 @@ Der Hauptnutzen ist Zeitersparnis: Der Unterrichtsnachweis entsteht aus der Plan
 | Thema | Entscheidung |
 | --- | --- |
 | Zielgruppe | Fachlehrer an Förderschule, Mittelschule und Realschule; generischer Ansatz, nicht auf ein Fach festgelegt |
-| Start | Förderschwerpunkt Lernen, Technik in Jahrgangsstufe 7 |
+| Start | Förderschwerpunkt Lernen, Technik in Jahrgangsstufe 7. Danach BLO-Praxis und Mittelschule, jeweils Technik und Soziales |
 | Lizenz | Open Source |
 | Betrieb | Eine Instanz pro Lehrer und Schule auf einem privat gemieteten Server; ein Konto, keine Rollen. Wer an mehreren Schulen unterrichtet, betreibt mehrere Instanzen |
 | Anmeldung | Nur per Link an die hinterlegte E-Mail-Adresse, kein Passwort |
@@ -46,8 +46,10 @@ Die Module bauen aufeinander auf: Zeitgerüst → Jahresplanung → Wochenplanun
 | Bewertung | `rating` | Alle Beobachtungen eines Blocks zusammen. Sie wird als Ganzes gespeichert und entfernt |
 | Fokus-Kompetenz | `focus_competency` | Eine der höchstens 3 Kompetenzen, die in einem Block bewertet werden |
 | Notiz | `note` | Freitext zu einem Schüler mit Datum, optional an einen Block gebunden |
+| Halbjahr | `term` | Hälfte eines Schuljahres. Gespeichert wird nur das Ende des ersten (`first_term_end`) |
 | Zeugnisart | `report_type` | Konfigurierbare Art von Zeugnis mit Zeitraum und Zielzahl an Sätzen |
-| Satzbaustein | `phrase` | Satz zu einem Abschnitt in einer Stufe für eine Zeugnisart |
+| Satzbaustein | `phrase` | Satz zu einem Abschnitt in einer Stufe für eine Zeugnisart. In der Oberfläche: Zeugnissatz |
+| Platzhalter | `placeholder` | Stelle in einem Satzbaustein, die florg nach Vorname und Anrede ausfüllt |
 | Leistungsnachweis | `assessment` | Benotete Leistung eines frei definierbaren Typs |
 | Rohmaterial | `material` | Material mit Einheit und Preis pro Einheit |
 | Stückliste | `bill_of_materials` | Materialmengen je Schüler für ein Werkstück |
@@ -95,7 +97,7 @@ Alle drei stammen aus der PDF-Sammlung von lehrplanplus.bayern.de (Abruf 23.11.2
 - K5: Eine eigene Kompetenzauswahl je Lerngruppe gibt es nicht. Beim Zuordnen stehen immer alle Kompetenzen aller Kataloge zur Wahl. Eine Stichwortsuche grenzt die Liste ein; sie durchsucht den Text der Kompetenz sowie Nummern und Überschriften ihrer Abschnitte.
 - K6: Entwicklungsbezogene Kompetenzen (Motorik und Wahrnehmung, Denken und Lernstrategien, Kommunikation und Sprache, Emotionen und soziales Handeln) bewertet die Klassleitung. Sie sind nicht Teil des Startkatalogs und werden nicht bewertet.
 - K7: Eigene Kompetenzen legt der Lehrer in eigenen Abschnitten an. Sie stehen getrennt von den Lehrplänen unter "Eigene Kompetenzen" und lassen sich überall wie andere Kompetenzen zuordnen. Ein geänderter Text gilt überall, wo die Kompetenz zugeordnet ist. In Abschnitte eines Lehrplans lassen sich keine eigenen Kompetenzen einfügen, damit der amtliche Wortlaut erkennbar bleibt.
-- K8: Kataloge werden als Datei importiert. florg liefert amtliche Lehrpläne mit, damit alle Lehrer dieselbe Fassung mit denselben IDs (K3) nutzen. Der Lehrer wählt aus, welche davon er importiert; von selbst legt florg keinen an. Eigene Katalogdateien lassen sich ebenso importieren. Vor dem Import zeigt florg eine Vorschau. Ein importierter Katalog ist unveränderlich; eine neue Fassung ist ein neuer Katalog. Löschen lässt er sich, solange nichts seine Kompetenzen nutzt, auch keine Bewertung.
+- K8: Kataloge werden als Datei importiert. florg liefert amtliche Lehrpläne mit, damit alle Lehrer dieselbe Fassung mit denselben IDs (K3) nutzen. Der Lehrer wählt aus, welche davon er importiert; von selbst legt florg keinen an. Eigene Katalogdateien lassen sich ebenso importieren. Vor dem Import zeigt florg eine Vorschau. Ein importierter Katalog ist unveränderlich; eine neue Fassung ist ein neuer Katalog. Löschen lässt er sich, solange nichts seine Kompetenzen nutzt, auch keine Bewertung. Seine Satzbausteine werden mitgelöscht, und die Rückfrage nennt ihre Zahl.
 - K9: Verfahren wie Bohren oder Sägen sind keine Kompetenzen, sondern Arbeitstechniken (J9). Material wie Massivholz steht in der Beschreibung der Lerneinheit. Bewertet werden nur Kompetenzen.
 - K10: Eine Lerneinheit kann Kompetenzen aus mehreren Katalogen mischen.
 - K11 (später): Kompetenzen können als verwandt verknüpft werden, damit eine Beobachtung nicht mehrfach erfasst werden muss.
@@ -134,6 +136,7 @@ Nicht im Startkatalog: 1.1 und alle weiteren entwicklungsbezogenen Abschnitte, 1
 
 - Z1: Ein Schuljahr hat Beginn, Ende, Ferien und Feiertage. Daraus ergeben sich die Schultage.
 - Z1a: Feiertage werden berechnet. Ferien kommen aus einer mitgelieferten Datendatei auf Grundlage der amtlichen Ferienordnung (derzeit bis Schuljahr 2029/30). Beim Anlegen eines Schuljahres füllt florg beides vor, alles bleibt von Hand änderbar.
+- Z1b: Das Schuljahr hat ein Datum für das Ende des ersten Halbjahres. Vorbelegt ist der Freitag der zweiten vollen Unterrichtswoche im Februar, der übliche Tag der Zwischenzeugnisse. Es ist änderbar und gilt für Zeugnisse (S3) und Noten (N12).
 - Z2: Ein Stundenplan gilt für ein Schuljahr und enthält alle Lerngruppen. Er ordnet Wochentag und Stunde einer Lerngruppe zu; das Fach ergibt sich aus der Lerngruppe. Er gilt ab seinem Beginn, bis der nächste Stundenplan beginnt oder das Schuljahr endet. Ein neuer Stundenplan kann als Kopie eines vorhandenen beginnen.
 - Z2a: Ein Stundenplan kann im Wechsel von A- und B-Woche laufen. Gezählt werden nur Schulwochen, also Wochen mit mindestens einem Schultag. Auch eine Woche mit nur ein oder zwei Schultagen zählt.
 - Z3: Aus Schultagen und Stundenplan erzeugt florg alle Unterrichtsblöcke des Schuljahres.
@@ -204,20 +207,23 @@ Nicht im Startkatalog: 1.1 und alle weiteren entwicklungsbezogenen Abschnitte, 1
 
 ## 8 Modul Zeugnisbemerkungen
 
-- S1: Satzbausteine hängen am Abschnitt, nicht an der einzelnen Kompetenz. Für den Startkatalog sind das 13 Satzgruppen.
+- S1: Satzbausteine hängen am Abschnitt, nicht an der einzelnen Kompetenz. Für den Startkatalog sind das 13 Satzgruppen. Auch eigene Abschnitte (K7) können Sätze haben. Sätze sind nie Pflicht: Ein Lehrplan ohne Sätze lässt sich überall sonst nutzen, und fehlt beim Zeugnis ein Satz, zeigt florg das an.
 - S2: Je Abschnitt gibt es 5 Stufen, deckungsgleich mit den Sternen.
-- S3: Zeugnisarten sind konfigurierbar. Vorbelegt sind Zwischenzeugnis und Jahreszeugnis. Jede hat Namen, Beobachtungszeitraum und Zielzahl an Sätzen (vorerst beide 5 bis 6).
+- S3: Zeugnisarten sind konfigurierbar. Vorbelegt sind Zwischenzeugnis und Jahreszeugnis. Jede hat Namen, Zeitraum, Zielzahl an Sätzen (vorbelegt 6) und Mindestzahl an Bewertungen (S9). Der Zeitraum ist das erste Halbjahr (Z1b) oder das ganze Schuljahr. Wird eine Zeugnisart gelöscht, werden ihre Sätze mitgelöscht, und die Rückfrage nennt ihre Zahl.
 - S4: Jede Zeugnisart hat eigene Texte je Abschnitt und Stufe. florg wandelt keine Zeitformen automatisch um, weil die Unterschiede schulspezifisch sind.
 - S5: Die Sätze einer Zeugnisart lassen sich in eine andere kopieren und dort anpassen.
 - S6: Umfang für den Start: 13 Abschnitte × 5 Stufen × 2 Zeugnisarten = 130 Sätze.
-- S7: Platzhalter sind Vorname, Pronomen (er/sie) und Possessivform (sein/ihr). Der erste Satz des Textes nennt den Vornamen, die folgenden nutzen das Pronomen. Bei Anrede "nur Vorname" wird immer der Vorname gesetzt.
-- S8: Die Stufe eines Abschnitts ist der gerundete Durchschnitt der Sterne aller Beobachtungen zu seinen Kompetenzen im Zeitraum. Alle Beobachtungen zählen gleich, jüngere werden nicht stärker gewichtet.
-- S9: Ein Abschnitt wird nur vorgeschlagen, wenn im Zeitraum mindestens 3 Beobachtungen vorliegen (einstellbar).
+- S7: Ein Satzbaustein enthält zwei Arten von Platzhaltern:
+  - `{Name}` steht für den Schüler. Beim ersten Mal im Zeugnistext wird daraus der Vorname, danach "er" oder "sie", am Satzanfang großgeschrieben. Bei Anrede "nur Vorname" wird immer der Vorname gesetzt.
+  - `{seinen/ihren}` nennt die Formen für "er" und "sie" ausgeschrieben, weil sie sich je nach Satz ändern. Das geht mit jedem Wort, z. B. `{ihm/ihr}` oder `{ein Schüler/eine Schülerin}`. Eine dritte Form gilt für "nur Vorname", z. B. `{seinen/ihren/den}`. Fehlt sie, bleibt die Stelle als `[seinen/ihren]` stehen, und der Lehrer ergänzt sie im fertigen Text.
+- S7a: Beim Schreiben eines Satzes zeigt florg, wie er für "er", "sie" und "nur Vorname" aussieht. Sätze mit unbekannten oder unvollständigen Platzhaltern werden nicht gespeichert.
+- S8: Die Stufe eines Abschnitts ist der gerundete Durchschnitt der Sterne aller Beobachtungen zu seinen Kompetenzen im Zeitraum. Alle Beobachtungen zählen gleich, jüngere werden nicht stärker gewichtet. Weil unauffällig 3 Sterne bedeutet (B6), ändert sich die Stufe nur, wenn oft etwas anderes beobachtet wurde. Das ist gewollt: Den Gesamteindruck ergänzt der Lehrer beim Schreiben (S10). Neben der Stufe steht, woraus sie entsteht, z. B. "12-mal bewertet, 2-mal 5 Sterne".
+- S9: Ein Abschnitt wird nur vorgeschlagen, wenn im Zeitraum mindestens 3 Beobachtungen vorliegen (je Zeugnisart einstellbar). Ein nie bewerteter Abschnitt gilt nicht als unauffällig; der Lehrer kann ihn von Hand aufnehmen.
 - S10: florg schlägt so viele Abschnitte vor, wie die Zielzahl verlangt, beginnend mit den meisten Beobachtungen. Der Lehrer kann Abschnitte tauschen und Stufen überschreiben.
 - S11: Die Reihenfolge der Sätze folgt der Katalogreihenfolge und ist änderbar.
 - S12: Das Ergebnis ist ein editierbarer Fließtext. Die Notizen zum Schüler stehen beim Bearbeiten daneben.
 - S13: Der fertige Text wird je Schüler, Fach und Zeugnisart gespeichert und als Text kopierbar oder als Liste je Gruppe ausgegeben. florg erzeugt nicht das amtliche Zeugnisformular.
-- S14: Satzsammlungen lassen sich als Datei exportieren und importieren.
+- S14: Satzsammlungen lassen sich als Datei exportieren und importieren. Lehrplan und Satzsammlung sind getrennte Dateien, weil der Lehrplan amtlich und unveränderlich ist, die Sätze aber je Schule verschieden sind. Sätze eines Lehrplans erkennt florg an Lehrplan und Abschnittsnummer, Sätze eigener Abschnitte am Titel. Sie setzen ihren Lehrplan voraus. Liefert florg zu einem Lehrplan Sätze mit, werden sie auf Wunsch gleich mit ihm importiert. Vorhandene Sätze überschreibt ein Import nie ungefragt.
 - S15 (optional): Für einzelne Kompetenzen kann ein eigener Satz hinterlegt werden, der bei 1 oder 5 Sternen vorgeschlagen wird.
 
 ## 9 Modul Noten
@@ -233,7 +239,7 @@ Nicht im Startkatalog: 1.1 und alle weiteren entwicklungsbezogenen Abschnitte, 1
 - N9: Die Zeugnisnote setzt immer der Lehrer. Der Schnitt ist ein Vorschlag und wird nie automatisch übernommen.
 - N10: Fehlende erhalten "nicht teilgenommen". Das zählt nicht in den Schnitt und kann nachgetragen werden.
 - N11: Sterne fließen nicht in Noten ein. Sie werden bei der Notenfindung daneben angezeigt.
-- N12: Der Zeitraum hängt an der Zeugnisart. Vorbelegung: Zwischenzeugnis bis zum Halbjahr, Jahreszeugnis über das ganze Schuljahr.
+- N12: Der Zeitraum hängt an der Zeugnisart (S3). Vorbelegung: Zwischenzeugnis bis zum Ende des ersten Halbjahres (Z1b), Jahreszeugnis über das ganze Schuljahr.
 - N13: Ausgaben sind die Notenliste je Gruppe und die Leistungsübersicht je Schüler mit Nachweisen, Schnitt, Sterneverlauf je Abschnitt und Notizen. Die Leistungsübersicht ist Teil der Schülerübersicht (P5) und keine eigene Seite daneben.
 
 ## 10 Modul Kosten
@@ -290,7 +296,7 @@ Nicht im Startkatalog: 1.1 und alle weiteren entwicklungsbezogenen Abschnitte, 1
 - Die Daten liegen auf einem vom Lehrer privat gemieteten Server. Ob das für Schülerdaten zulässig ist, klärt jeder Nutzer mit Schulleitung oder Datenschutzbeauftragtem. Dieses Dokument trifft dazu keine rechtliche Aussage.
 - florg unterstützt datensparsames Arbeiten: Kürzel statt Klarnamen als Option, verschlüsselte Übertragung, eine vollständige Übersicht je Schüler (P5) und die vollständige Löschung je Schüler und je Schuljahr (P6 bis P9).
 - P5: Je Schüler zeigt eine Übersicht alle über ihn gespeicherten Daten aus allen Schuljahren, als Text kopierbar und als PDF druckbar. Sie nennt keine anderen Schüler. Freitext in Notizen kann florg darauf nicht prüfen; die Übersicht weist darauf hin. Für Gruppen genügen die Listen aus W7, S13 und N13, für ein ganzes Schuljahr die Datensicherung.
-- P5a: Die Übersicht ist nach Schuljahren gegliedert, das neueste zuerst. Je Schuljahr stehen darin Klasse, Lerngruppen mit Zeitraum, Fehlzeiten mit Datum, die Sterne und die Notizen. Zu den Sternen nennt sie je Abschnitt, wie oft bewertet wurde und wie oft es wie viele Sterne waren. Einen Durchschnitt nennt sie nicht, weil die Rechenregel (S8) offen ist.
+- P5a: Die Übersicht ist nach Schuljahren gegliedert, das neueste zuerst. Je Schuljahr stehen darin Klasse, Lerngruppen mit Zeitraum, Fehlzeiten mit Datum, die Sterne und die Notizen. Zu den Sternen nennt sie je Abschnitt, wie oft bewertet wurde und wie oft es wie viele Sterne waren. Einen Durchschnitt nennt sie nicht, weil erst der Zeitraum einer Zeugnisart (S3) festlegt, welche Sterne zählen.
 - P5b: Die einzelnen Beobachtungen mit Datum und die Notizen sind anfangs ausgeblendet und lassen sich getrennt einblenden. Gedruckt und kopiert wird, was zu sehen ist: die kurze Fassung etwa fürs Elterngespräch, die vollständige für eine Datenauskunft. Wie viele Notizen es gibt, steht nur am Schalter und nicht im Ausdruck.
 - P5c: In der Übersicht lassen sich diese Daten nicht bearbeiten. Das Datum führt zum Block in der Wochenansicht. Ausnahme sind die Notizen: Sie lassen sich hier schreiben, ändern und löschen, weil es für sie ohne Block keinen anderen Ort gibt.
 - P6: Ein Schüler lässt sich mit allen Daten aus allen Schuljahren löschen. "Aus dem Schuljahr entfernen" ist nur für Korrekturen da: Hängen in diesem Schuljahr schon Daten am Schüler, verweigert florg das und verweist auf das vollständige Löschen. Beides beginnt mit demselben Knopf "Entfernen". Steht der Schüler in mehreren Schuljahren, wird im Modal dazwischen gewählt. Steht er nur in einem, wird er immer vollständig gelöscht.
@@ -311,7 +317,7 @@ Nicht im Startkatalog: 1.1 und alle weiteren entwicklungsbezogenen Abschnitte, 1
 - Eine Änderung wird erst angezeigt, wenn der Server sie bestätigt hat. Das gilt überall, auch bei der Erfassung im Unterricht. Solange die Anfrage läuft, zeigt das auslösende Element einen Kreisel und ist gesperrt; der Rest der Seite bleibt bedienbar. Bei einem Fehler bleibt der alte Stand stehen, und eine Meldung erscheint. Die Oberfläche zeigt nie einen Wert vorab an, den sie später zurücknehmen müsste.
 - Die Statusleiste zeigt "Speichert …", solange eine Änderung unterwegs ist. Kreisel und Hinweis erscheinen erst nach kurzer Verzögerung, damit bei schneller Verbindung nichts flackert.
 - Listen kommen ohne Blättern aus. Jede Liste ist durch ihren Zusammenhang begrenzt, etwa auf ein Schuljahr oder eine Lerngruppe (siehe Mengengerüst), und lässt sich filtern und durchsuchen.
-- Die Kopfzeile hat zwei Zeilen. Die erste gilt allgemein: links "Schuljahre", "Fächer", "Klassen", "Themenbereiche", "Arbeitstechniken" und "Kataloge", rechts "Konto" und "Abmelden". Die zweite gilt für das aktive Schuljahr: links dessen Auswahl, daneben die Seiten dieses Schuljahres. Gibt es noch kein Schuljahr, entfällt die zweite Zeile.
+- Die Kopfzeile hat zwei Zeilen. Die erste gilt allgemein: links "Schuljahre", "Fächer", "Klassen", "Themenbereiche", "Arbeitstechniken", "Kataloge" und "Zeugnissätze", rechts "Konto" und "Abmelden". Die zweite gilt für das aktive Schuljahr: links dessen Auswahl, daneben die Seiten dieses Schuljahres. Gibt es noch kein Schuljahr, entfällt die zweite Zeile.
 - Aktiv ist das Schuljahr, das zuletzt gewählt wurde. Ohne Wahl ist es das Schuljahr, in dem das heutige Datum liegt, sonst das jüngste. Die Startseite wählt immer das laufende (W1a).
 - Eine Statusleiste am unteren Bildschirmrand zeigt rechts, ob das Backend erreichbar ist.
 - Ausgaben sind als Text kopierbar und als PDF druckbar.
@@ -335,14 +341,15 @@ Nicht im Startkatalog: 1.1 und alle weiteren entwicklungsbezogenen Abschnitte, 1
 ## 13 Offene Punkte
 
 1. (Erledigt) Lizenz der Lehrplantexte: siehe Abschnitt 11, "Import und Export".
-2. Mindestzahl an Beobachtungen je Abschnitt (S9): Ist 3 der richtige Standardwert?
+2. (Erledigt) Mindestzahl an Beobachtungen je Abschnitt: 3, je Zeugnisart einstellbar (S9).
 3. Verwandte Kompetenzen (K11): nötig für den Start oder später?
 4. Format der Importdatei für Satzsammlungen. Das Format der Kataloge steht in `docs/datenmodell.md` (D-K1 bis D-K6).
-5. Die 130 Satzbausteine für den Startkatalog müssen geschrieben werden.
+5. Die 130 Satzbausteine für den Startkatalog: Claude entwirft zuerst die 65 fürs Jahreszeugnis, der Auftraggeber korrigiert sie. Danach entstehen daraus die 65 fürs Zwischenzeugnis.
 6. Welche Kompetenzen des Startkatalogs werden für die 7. Klasse tatsächlich ausgewählt?
-7. Datenmodell: steht in `docs/datenmodell.md`, im Detail für Stufe 1 bis 3 und für die Sternebewertung aus Stufe 4.
+7. Datenmodell: steht in `docs/datenmodell.md`, im Detail für Stufe 1 bis 4 und für die Satzbausteine aus Stufe 5.
 8. Wer die Adresse des Kontos kennt, kann die Grenze aus L7 ausschöpfen, so neue Anmeldungen blockieren und Mails auslösen; bestehende Sitzungen sind nicht betroffen. Eine Adresse, die Schüler nicht kennen, erschwert das. Ob zusätzlich bekannte Geräte ein eigenes Kontingent bekommen, ist offen.
-9. Stufe eines Abschnitts (S8): Weil unauffällige Schüler immer 3 Sterne bekommen (B6), zieht der Durchschnitt fast alle auf Stufe 3. Beispiel: 12 Beobachtungen, davon zweimal 5 Sterne und sonst 3, ergeben 3,3. Die Rechenregel ist vor Stufe 5 zu klären. Die gespeicherten Sterne reichen für jede Lösung.
+9. (Erledigt) Stufe eines Abschnitts: Es bleibt beim einfachen Durchschnitt, siehe S8.
+10. Welche weiteren Lehrpläne florg mitliefert (BLO-Praxis Lernbereiche 2 bis 4, Soziales, Mittelschule), wird nach Stufe 5 geklärt. Jeder kommt als eigene Datei, damit vorhandene Kataloge unverändert bleiben.
 
 ## 14 Umsetzungsreihenfolge
 
@@ -409,6 +416,15 @@ Stufe 1 wäre als ein einziger Pull Request zu groß zum Testen. Sie wird deshal
 | 4A | Sternebewertung (B1 bis B7, B9) | Einen Block mit Nachweis bewerten und die Bewertung ändern | erledigt |
 | 4B | Schülerübersicht (P5 bis P5c) | Alles zu einem Schüler sehen, drucken und kopieren | erledigt |
 | 4C | Notizen (B8 bis B8c) | Eine Notiz im Block, beim Bewerten und in der Übersicht schreiben | erledigt |
+
+### Aufteilung von Stufe 5
+
+| Nr. | Inhalt | Was danach testbar ist | Stand |
+| --- | --- | --- | --- |
+| 5A | Zeugnisarten und Satzbausteine, Ende des ersten Halbjahres (S1 bis S4, S7, Z1b) | Sätze je Abschnitt und Stufe schreiben, mit Vorschau je Anrede | erledigt |
+| 5B | Satzsammlung als Datei, Kopieren zwischen Zeugnisarten, mitgelieferte Sätze fürs Jahreszeugnis (S5, S14) | Einen Lehrplan mit seinen Sätzen importieren | offen |
+| 5C | Zeugnistexte je Schüler (S8 bis S12), in Schülerübersicht und Löschung | Einen Text vorschlagen lassen, bearbeiten und speichern | offen |
+| 5D | Ausgabe je Lerngruppe (S13), mitgelieferte Sätze fürs Zwischenzeugnis | Alle Texte einer Gruppe drucken und kopieren | offen |
 
 ## 15 Arbeitsregeln für die Umsetzung
 

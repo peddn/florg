@@ -1,5 +1,5 @@
 <script setup>
-import { onMounted, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 
 import CatalogImport from '../components/CatalogImport.vue'
 import ConfirmDialog from '../components/ConfirmDialog.vue'
@@ -32,6 +32,14 @@ function setOpen(open) {
     dialog.value = null
   }
 }
+
+// Phrases go with the catalog, so their number is named.
+const deleteMessage = computed(() => {
+  const { title, phrase_count: phrases } = dialog.value?.catalog ?? {}
+  return phrases
+    ? `„${title}“ wird mit allen Kompetenzen und ${countOf(phrases, 'Zeugnissatz', 'Zeugnissätzen')} gelöscht.`
+    : `„${title}“ wird mit allen Kompetenzen gelöscht.`
+})
 
 async function remove() {
   busy.value = true
@@ -118,7 +126,7 @@ async function remove() {
     <ConfirmDialog
       :open="dialog?.type === 'delete'"
       title="Katalog löschen?"
-      :message="`„${dialog?.catalog?.title}“ wird mit allen Kompetenzen gelöscht.`"
+      :message="deleteMessage"
       :busy="busy"
       :error="error"
       @confirm="remove"

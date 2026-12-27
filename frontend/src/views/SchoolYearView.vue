@@ -8,7 +8,7 @@ import FreePeriodForm from '../components/FreePeriodForm.vue'
 import ModalDialog from '../components/ModalDialog.vue'
 import NoticeMessage from '../components/NoticeMessage.vue'
 import SchoolYearForm from '../components/SchoolYearForm.vue'
-import { blockChangesText, formatRange, kindLabel } from '../format'
+import { blockChangesText, formatDate, formatRange, kindLabel } from '../format'
 import { useSchoolYearsStore } from '../stores/schoolYears'
 
 const store = useSchoolYearsStore()
@@ -131,6 +131,9 @@ function removePeriod() {
       <section class="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
         <h1 class="text-2xl font-semibold">Schuljahr {{ year.name }}</h1>
         <p class="mt-1 text-slate-600">{{ formatRange(year.start_date, year.end_date) }}</p>
+        <p class="mt-1 text-slate-600" data-testid="first-term-end">
+          Erstes Halbjahr bis {{ formatDate(year.first_term_end) }}
+        </p>
         <p class="mt-2 text-lg" data-testid="school-days">
           <span class="font-semibold">{{ year.school_days }}</span> Schultage
         </p>

@@ -165,6 +165,24 @@ pub fn school_days(
         })
 }
 
+/// Suggests the last day of the first term (concept, Z1b): the Friday of the
+/// second week in February with five school days, when Bavarian schools hand
+/// out their reports. Without such a week it is the middle of the period.
+pub fn suggested_first_term_end(start: NaiveDate, end: NaiveDate) -> NaiveDate {
+    let free: Vec<_> = school_holidays_within(start, end)
+        .into_iter()
+        .map(|holiday| (holiday.start_date, holiday.end_date))
+        .collect();
+    school_days(start, end, &free)
+        .filter(|day| day.month() == 2 && day.weekday() == Weekday::Fri)
+        .filter(|friday| {
+            let monday = monday_of(*friday);
+            monday.month() == 2 && count_school_days(monday.max(start), *friday, &free) == 5
+        })
+        .nth(1)
+        .unwrap_or(start + (end - start) / 2)
+}
+
 /// Returns the Monday of the calendar week of a day.
 pub fn monday_of(day: NaiveDate) -> NaiveDate {
     day - Duration::days(day.weekday().num_days_from_monday().into())
@@ -355,6 +373,20 @@ mod tests {
             .map(|h| (h.name.as_str(), h.start_date, h.end_date))
             .collect();
         assert_eq!(actual, published);
+    }
+
+    #[test]
+    fn first_term_ends_with_the_second_full_school_week_of_february() {
+        // The week from 8 February 2027 is a holiday and does not count.
+        let end = suggested_first_term_end(date(2026, 9, 15), date(2027, 7, 30));
+        assert_eq!(end, date(2027, 2, 19));
+        // Beyond the holiday data every week counts. 1 February 2036 is a
+        // Friday, so the first full week starts on the 4th.
+        let end = suggested_first_term_end(date(2035, 9, 11), date(2036, 7, 25));
+        assert_eq!(end, date(2036, 2, 15));
+        // Without a February it is the middle.
+        let end = suggested_first_term_end(date(2026, 9, 1), date(2026, 9, 11));
+        assert_eq!(end, date(2026, 9, 6));
     }
 
     #[test]

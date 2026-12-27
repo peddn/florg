@@ -44,6 +44,7 @@ const details = computed(() => {
     absences,
     observations,
     notes,
+    report_texts: reportTexts,
   } = extent.value
   return [
     `${years.length === 1 ? 'Eintrag im Schuljahr' : 'Einträge in den Schuljahren'} ${years.join(', ')}`,
@@ -51,6 +52,7 @@ const details = computed(() => {
     countOf(absences, 'Fehlzeit', 'Fehlzeiten'),
     countOf(observations, 'Beobachtung mit Sternen', 'Beobachtungen mit Sternen'),
     countOf(notes, 'Notiz', 'Notizen'),
+    countOf(reportTexts, 'Zeugnistext', 'Zeugnistexte'),
   ]
 })
 

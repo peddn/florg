@@ -10,8 +10,9 @@ use florg::{
     demo_data,
     entity::{
         absence, catalog, enrollment, group_membership, learning_group, learning_unit,
-        lesson_block, lesson_record, note, observation, school_class, school_free_period,
-        school_year, student, subject, technique, timetable, timetable_entry, topic_area,
+        lesson_block, lesson_record, note, observation, report_text, school_class,
+        school_free_period, school_year, student, subject, technique, timetable, timetable_entry,
+        topic_area,
     },
 };
 use sea_orm::{ColumnTrait, EntityTrait, PaginatorTrait, QueryFilter};
@@ -163,7 +164,7 @@ async fn student_is_deleted_from_all_school_years() {
     assert_eq!(
         extent,
         value!({ "school_years": ["2028/29", "2027/28"], "learning_groups": 2, "absences": 0,
-            "observations": 0, "notes": 0 })
+            "observations": 0, "notes": 0, "report_texts": 0 })
     );
 
     f.send("DELETE", &uri, None, StatusCode::NO_CONTENT).await;
@@ -201,6 +202,24 @@ async fn absences_and_observations_go_with_their_student() {
     assert_eq!(rows!(f, observation), ALL - observations);
     // The records themselves stay.
     assert_eq!(rows!(f, lesson_record), 100);
+}
+
+#[tokio::test]
+async fn report_texts_go_with_their_student() {
+    let mut f = Fixture::new().await;
+    let text = report_text::Entity::find().one(&f.app.db).await.unwrap();
+    let entry = enrollment::Entity::find_by_id(text.unwrap().enrollment_id)
+        .one(&f.app.db)
+        .await
+        .unwrap()
+        .unwrap();
+    let uri = format!("/api/students/{}", entry.student_id);
+    let extent = f
+        .send("GET", &format!("{uri}/deletion"), None, StatusCode::OK)
+        .await;
+    assert_eq!(extent["report_texts"], 1);
+    f.send("DELETE", &uri, None, StatusCode::NO_CONTENT).await;
+    assert_eq!(rows!(f, report_text), 1);
 }
 
 #[tokio::test]
@@ -263,6 +282,7 @@ async fn school_year_is_deleted_with_everything_in_it() {
             "absences": 33,
             "observations": ALL,
             "notes": NOTES,
+            "report_texts": 2,
             "free_periods": 18,
         })
     );

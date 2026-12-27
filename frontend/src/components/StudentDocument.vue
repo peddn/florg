@@ -10,7 +10,14 @@ import {
   periodRange,
   today,
 } from '../format'
-import { absencesText, classText, membershipText, noteStars, starsText } from '../overviewText'
+import {
+  absencesText,
+  classText,
+  membershipText,
+  noteStars,
+  reportTextTitle,
+  starsText,
+} from '../overviewText'
 
 defineProps({
   // The overview as the backend answers it.
@@ -130,6 +137,18 @@ const labelClass = 'mt-4 break-after-avoid font-bold'
             </ul>
           </div>
         </template>
+      </div>
+
+      <h3 :class="labelClass">Zeugnistexte</h3>
+      <p v-if="year.report_texts.length === 0" class="text-slate-600">Keine Zeugnistexte.</p>
+      <div
+        v-for="row in year.report_texts"
+        :key="reportTextTitle(row)"
+        class="break-inside-avoid border-b border-slate-200 py-2 last:border-0"
+        data-testid="overview-report-text"
+      >
+        <h4 class="font-medium wrap-anywhere">{{ reportTextTitle(row) }}</h4>
+        <p class="whitespace-pre-line wrap-anywhere">{{ row.text }}</p>
       </div>
 
       <template v-if="notes">

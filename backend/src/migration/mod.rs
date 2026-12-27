@@ -23,6 +23,7 @@ mod m20261226_000014_create_absence;
 mod m20261226_000015_create_observation;
 mod m20261227_000016_create_note;
 mod m20261227_000017_create_phrase_tables;
+mod m20261227_000018_create_report_text;
 
 pub struct Migrator;
 
@@ -47,6 +48,7 @@ impl MigratorTrait for Migrator {
             Box::new(m20261226_000015_create_observation::Migration),
             Box::new(m20261227_000016_create_note::Migration),
             Box::new(m20261227_000017_create_phrase_tables::Migration),
+            Box::new(m20261227_000018_create_report_text::Migration),
         ]
     }
 }

@@ -29,6 +29,7 @@ pub mod phrase;
 pub mod phrase_file;
 pub mod placeholder;
 pub mod record_list;
+pub mod report_text;
 pub mod report_type;
 pub mod routes;
 pub mod school_class;

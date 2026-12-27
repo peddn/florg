@@ -19,7 +19,7 @@ use crate::{
     AppState,
     db::now,
     entity::{
-        phrase,
+        phrase, report_text,
         report_type::{self, Period},
     },
     error::ApiError,
@@ -216,14 +216,26 @@ async fn update(
     Ok(Json(ReportType::new(row, phrase_count)))
 }
 
-/// Deletes a report type with its phrases.
+/// Deletes a report type with its phrases unless a student has a report
+/// text of this type (S3).
 async fn remove(
     State(state): State<AppState>,
     Path(id): Path<i32>,
 ) -> Result<StatusCode, ApiError> {
-    find(&state.db, id).await?;
-    report_type::Entity::delete_by_id(id)
-        .exec(&state.db)
+    let transaction = state.db.begin().await?;
+    find(&transaction, id).await?;
+    let texts = report_text::Entity::find()
+        .filter(report_text::Column::ReportTypeId.eq(id))
+        .count(&transaction)
         .await?;
+    if texts > 0 {
+        return Err(ApiError::conflict(
+            "Zu dieser Zeugnisart gibt es gespeicherte Zeugnistexte. Sie lässt sich deshalb nicht löschen.",
+        ));
+    }
+    report_type::Entity::delete_by_id(id)
+        .exec(&transaction)
+        .await?;
+    transaction.commit().await?;
     Ok(StatusCode::NO_CONTENT)
 }

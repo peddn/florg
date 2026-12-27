@@ -40,20 +40,29 @@ export function absencesText(absences) {
 // "12-mal bewertet: 2-mal 5 Sterne, 1-mal 2 Sterne, sonst 3 Sterne". Counts
 // only, no average (P5a).
 export function starsText(section) {
-  const all = section.competencies.flatMap(({ observations }) =>
-    observations.map((observation) => observation.stars),
-  )
-  const parts = [5, 4, 2, 1]
-    .map((stars) => [stars, all.filter((value) => value === stars).length])
-    .filter(([, count]) => count > 0)
-    .map(([stars, count]) => `${count}-mal ${countOf(stars, 'Stern', 'Sterne')}`)
-  if (parts.length === 0) {
-    return `${all.length}-mal bewertet: immer ${USUAL_STARS} Sterne`
+  const counts = [0, 0, 0, 0, 0]
+  for (const { stars } of section.competencies.flatMap(({ observations }) => observations)) {
+    counts[stars - 1] += 1
   }
-  if (all.includes(USUAL_STARS)) {
+  return starCountsText(counts)
+}
+
+// The same from the counts of 1 star, 2 stars and so on.
+export function starCountsText(counts) {
+  const total = counts.reduce((sum, count) => sum + count, 0)
+  if (total === 0) {
+    return 'nie bewertet'
+  }
+  const parts = [5, 4, 2, 1]
+    .filter((stars) => counts[stars - 1] > 0)
+    .map((stars) => `${counts[stars - 1]}-mal ${countOf(stars, 'Stern', 'Sterne')}`)
+  if (parts.length === 0) {
+    return `${total}-mal bewertet: immer ${USUAL_STARS} Sterne`
+  }
+  if (counts[USUAL_STARS - 1] > 0) {
     parts.push(`sonst ${USUAL_STARS} Sterne`)
   }
-  return `${all.length}-mal bewertet: ${parts.join(', ')}`
+  return `${total}-mal bewertet: ${parts.join(', ')}`
 }
 
 // What stars other than 3 a student got in the block of a note (B8c):
@@ -72,6 +81,11 @@ export function noteStars(year, note) {
         ),
     ),
   )
+}
+
+// "Technik, Jahreszeugnis"
+export function reportTextTitle(row) {
+  return `${row.subject_name}, ${row.report_type_name}`
 }
 
 function noteLines(year) {
@@ -117,6 +131,11 @@ function yearLines(year, { details, notes }) {
     ...(year.sections.length
       ? year.sections.flatMap((section) => sectionLines(section, details))
       : ['Keine Bewertungen.']),
+    '',
+    'Zeugnistexte',
+    ...(year.report_texts.length
+      ? year.report_texts.flatMap((row) => [`${reportTextTitle(row)}:`, row.text])
+      : ['Keine Zeugnistexte.']),
     ...(notes
       ? ['', 'Notizen', ...(year.notes.length ? noteLines(year) : ['Keine Notizen.'])]
       : []),

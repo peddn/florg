@@ -2,8 +2,9 @@
 // Writes the report text of one student: choose sections and levels, let
 // florg put the sentences together, edit and save (concept S8 to S12a).
 // Rendered anew for every student, so it starts fresh.
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 
+import { useCopy } from '../clipboard'
 import { countOf, formatDate, fullName } from '../format'
 import { starCountsText } from '../overviewText'
 import { useReportTextsStore } from '../stores/reportTexts'
@@ -50,6 +51,11 @@ store.loadDraft(props.student.id).then((result) => {
     savedText.value = text.value
     showSections.value = !text.value
   }
+})
+
+const { copied, copy } = useCopy()
+watch(text, () => {
+  copied.value = null
 })
 
 const dirty = computed(() => text.value.trim() !== savedText.value)
@@ -271,17 +277,35 @@ const primaryClass = 'rounded-lg bg-teal-700 px-4 py-2 font-medium text-white ho
       </section>
 
       <section class="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-        <label class="block font-semibold">
-          Zeugnistext
-          <textarea
-            v-model="text"
-            rows="8"
-            maxlength="5000"
-            lang="de"
-            spellcheck="true"
-            class="mt-2 block w-full rounded-lg border border-slate-300 px-3 py-2 text-base font-normal"
-          ></textarea>
-        </label>
+        <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
+          <label for="report-text" class="font-semibold">Zeugnistext</label>
+          <span
+            v-if="copied"
+            class="ml-auto text-sm font-medium"
+            :class="copied.ok ? 'text-teal-800' : 'text-red-700'"
+            role="status"
+          >
+            {{ copied.text }}
+          </span>
+          <button
+            v-if="text.trim()"
+            type="button"
+            class="rounded-lg px-2 py-1 text-sm font-medium text-teal-800 hover:bg-teal-50"
+            :class="{ 'ml-auto': !copied }"
+            @click="copy(text.trim())"
+          >
+            Text kopieren
+          </button>
+        </div>
+        <textarea
+          id="report-text"
+          v-model="text"
+          rows="8"
+          maxlength="5000"
+          lang="de"
+          spellcheck="true"
+          class="mt-2 block w-full rounded-lg border border-slate-300 px-3 py-2 text-base"
+        ></textarea>
         <p v-if="hasGaps" class="mt-2 text-sm text-amber-900">
           Ersetze noch die Stellen in eckigen Klammern. Dafür fehlt in den Zeugnissätzen eine Form
           für die Anrede „nur Vorname“.

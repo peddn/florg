@@ -34,7 +34,7 @@ const student = computed(
   () => students.value.find(({ id }) => id === Number(route.query.schueler)) ?? students.value[0],
 )
 const nextStudent = computed(() => students.value[students.value.indexOf(student.value) + 1])
-const savedCount = computed(() => students.value.filter(({ saved }) => saved).length)
+const savedCount = computed(() => students.value.filter(({ text }) => text).length)
 
 phrases.loadTypes().then((result) => {
   error.value = result.message
@@ -136,10 +136,17 @@ onBeforeRouteLeave(confirmLeaving)
             @change="choose($event, type.id, Number($event.target.value))"
           >
             <option v-for="entry in students" :key="entry.id" :value="entry.id">
-              {{ fullName(entry) }} ({{ entry.saved ? 'gespeichert' : 'offen' }})
+              {{ fullName(entry) }} ({{ entry.text ? 'gespeichert' : 'offen' }})
             </option>
           </select>
         </label>
+        <RouterLink
+          v-if="savedCount"
+          :to="{ name: 'reportTextList', params: route.params, query: { art: type.id } }"
+          class="ml-auto rounded-lg border border-slate-300 bg-white px-4 py-2 font-medium hover:bg-slate-100"
+        >
+          Alle Texte ausgeben
+        </RouterLink>
       </div>
       <p class="mt-2 text-sm text-slate-600">
         Zeitraum: {{ reportPeriodLabel(type.period) }}
@@ -172,9 +179,9 @@ onBeforeRouteLeave(confirmLeaving)
                 </span>
                 <span
                   class="text-xs font-normal"
-                  :class="entry.saved ? 'text-teal-800' : 'text-slate-500'"
+                  :class="entry.text ? 'text-teal-800' : 'text-slate-500'"
                 >
-                  {{ entry.saved ? 'gespeichert' : 'offen' }}
+                  {{ entry.text ? 'gespeichert' : 'offen' }}
                 </span>
               </RouterLink>
             </li>

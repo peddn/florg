@@ -47,11 +47,13 @@ pub fn routes() -> Router<AppState> {
         .route(&format!("{STUDENT}/compose"), post(compose))
 }
 
-/// The students of a learning group and who has a text already.
+/// The students of a learning group with their saved texts.
 #[derive(Serialize)]
 struct TextList {
     learning_group_name: String,
     subject_name: String,
+    school_year_name: String,
+    report_type_name: String,
     /// In display order.
     students: Vec<ListedStudent>,
 }
@@ -62,7 +64,8 @@ struct ListedStudent {
     student: StudentRow,
     /// Last day in the group, if the student left it.
     left_on: Option<NaiveDate>,
-    saved: bool,
+    /// The saved text, if any.
+    text: Option<String>,
 }
 
 /// Everything the page needs to write one text.
@@ -442,7 +445,7 @@ async fn list(
         .one(db)
         .await?
         .ok_or(ApiError::NOT_FOUND)?;
-    let saved: HashSet<i32> = report_text::Entity::find()
+    let mut texts: HashMap<i32, String> = report_text::Entity::find()
         .find_also_related(enrollment::Entity)
         .filter(enrollment::Column::SchoolYearId.eq(year.id))
         .filter(report_text::Column::SubjectId.eq(subject.id))
@@ -450,7 +453,7 @@ async fn list(
         .all(db)
         .await?
         .into_iter()
-        .filter_map(|(_, entry)| Some(entry?.student_id))
+        .filter_map(|(row, entry)| Some((entry?.student_id, row.text)))
         .collect();
     let (_, end) = period_of(&year, report_type.period);
     let mut periods: HashMap<i32, Vec<group_membership::Model>> = HashMap::new();
@@ -466,18 +469,18 @@ async fn list(
         .into_iter()
         .filter_map(|student| {
             let rows = periods.get(&student.id)?;
-            let saved = saved.contains(&student.id);
+            let text = texts.remove(&student.id);
             // Who joins later has nothing to report yet.
             let in_period = rows
                 .iter()
                 .any(|row| row.joined_on.is_none_or(|date| date <= end));
-            if !saved && !in_period {
+            if text.is_none() && !in_period {
                 return None;
             }
             let last = rows.iter().max_by_key(|row| row.joined_on)?;
             Some(ListedStudent {
                 left_on: last.left_on,
-                saved,
+                text,
                 student,
             })
         })
@@ -485,6 +488,8 @@ async fn list(
     Ok(Json(TextList {
         learning_group_name: group.name,
         subject_name: subject.name,
+        school_year_name: year.name,
+        report_type_name: report_type.name,
         students,
     }))
 }

@@ -562,7 +562,7 @@ Eine Notiz zu einem Schüler (B8).
 
 ## Teil 6: Stufe 5 im Detail
 
-Zeugnisarten und Satzbausteine (5A), ihr Austausch als Datei (5B) und Zeugnistexte (5C).
+Zeugnisarten und Satzbausteine (5A), ihr Austausch als Datei (5B) und Zeugnistexte (5C, 5D).
 
 ### report_type
 
@@ -625,3 +625,4 @@ Der fertige Zeugnistext eines Schülers (S7b, S12).
 - D-Z15: Der Vorschlag (S8 bis S11) wird bei jeder Abfrage berechnet und nicht gespeichert. Gezählt werden die Beobachtungen aus allen Lerngruppen des Fachs im Schuljahr, deren Block im Zeitraum der Zeugnisart liegt. Der Durchschnitt wird kaufmännisch gerundet, 3,5 ergibt also 4.
 - D-Z16: Haben mehr Abschnitte gleich viele Beobachtungen, als noch vorgeschlagen werden, kommt der frühere in der Katalogreihenfolge zuerst.
 - D-Z17: Beim Schreiben stehen die Notizen des Schuljahres bis zum Ende des Zeitraums daneben.
+- D-Z18: Die Ausgabe je Lerngruppe (S13) wird bei jeder Abfrage aus den gespeicherten Texten gebildet und nicht gespeichert. Sie enthält die Texte des Fachs der Lerngruppe.

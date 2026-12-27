@@ -14,6 +14,7 @@ import LoginView from '../views/LoginView.vue'
 import OwnCompetenciesView from '../views/OwnCompetenciesView.vue'
 import PhrasesView from '../views/PhrasesView.vue'
 import RatingView from '../views/RatingView.vue'
+import ReportTextListView from '../views/ReportTextListView.vue'
 import ReportTextsView from '../views/ReportTextsView.vue'
 import SchoolClassesView from '../views/SchoolClassesView.vue'
 import SchoolYearsView from '../views/SchoolYearsView.vue'
@@ -80,6 +81,12 @@ const router = createRouter({
       path: '/schuljahre/:yearId(\\d+)/lerngruppen/:groupId(\\d+)/zeugnistexte',
       name: 'reportTexts',
       component: ReportTextsView,
+    },
+    {
+      // Needs the report type as `art`, too.
+      path: '/schuljahre/:yearId(\\d+)/lerngruppen/:groupId(\\d+)/zeugnistexte/ausgabe',
+      name: 'reportTextList',
+      component: ReportTextListView,
     },
     {
       // Without a date the week of today or of the next school day opens.

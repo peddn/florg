@@ -1,25 +1,15 @@
 <script setup>
 // Copies or prints the document of a page. Printing also saves as PDF.
-import { ref } from 'vue'
+import { useCopy } from '../clipboard'
 
-const props = defineProps({
+defineProps({
   // Returns the document as text.
   text: { type: Function, required: true },
   // Until the document is loaded.
   disabled: { type: Boolean, default: false },
 })
 
-// What happened to the last attempt to copy, or null.
-const copied = ref(null)
-
-async function copy() {
-  try {
-    await navigator.clipboard.writeText(props.text())
-    copied.value = { ok: true, text: 'Kopiert.' }
-  } catch {
-    copied.value = { ok: false, text: 'Der Browser hat das Kopieren nicht erlaubt.' }
-  }
-}
+const { copied, copy } = useCopy()
 
 function print() {
   window.print()
@@ -32,7 +22,7 @@ function print() {
       type="button"
       class="rounded-lg border border-slate-300 bg-white px-4 py-2 font-medium hover:bg-slate-100 disabled:opacity-60"
       :disabled="disabled"
-      @click="copy"
+      @click="copy(text())"
     >
       Kopieren
     </button>

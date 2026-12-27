@@ -498,6 +498,8 @@ pub async fn load_trees(
 #[derive(Clone, Serialize)]
 pub struct ListedCompetency {
     pub id: i32,
+    #[serde(skip)]
+    pub section_id: i32,
     /// Number of its section, e.g. "1.5.2".
     pub number: String,
     pub section_title: String,
@@ -513,6 +515,7 @@ pub async fn listed_competencies(
             for competency in section.competencies {
                 list.push(ListedCompetency {
                     id: competency.id.unwrap_or_default(),
+                    section_id: section.id.unwrap_or_default(),
                     number: section.number.clone(),
                     section_title: section.title.clone(),
                     text: competency.text,

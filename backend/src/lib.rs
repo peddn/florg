@@ -30,6 +30,7 @@ pub mod school_class;
 pub mod school_year;
 pub mod student;
 pub mod student_import;
+pub mod student_overview;
 pub mod subject;
 pub mod technique;
 pub mod timetable;

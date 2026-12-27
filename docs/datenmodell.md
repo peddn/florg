@@ -509,7 +509,7 @@ Je Nachweis und Schüler gibt es höchstens eine Fehlzeit. Sie hängt am Nachwei
 
 ## Teil 5: Stufe 4 im Detail
 
-Festgelegt ist bisher die Sternebewertung (4A). Die Notizen folgen vor ihrer Umsetzung (4C).
+Festgelegt sind bisher die Sternebewertung (4A) und die Schülerübersicht (4B). Die Notizen folgen vor ihrer Umsetzung (4C).
 
 ### observation
 
@@ -534,3 +534,8 @@ Je Nachweis, Schüler und Kompetenz gibt es höchstens eine Beobachtung. Sie hä
 - D-O5: Solange ein Block bewertet ist, lässt sich sein Nachweis nicht entfernen und seine Lerneinheit nicht ändern (W8). Wird ein Schüler im Nachweis als fehlend eingetragen, werden seine Beobachtungen in diesem Block gelöscht (B2).
 - D-O6: Wer nachträglich als anwesend gilt, hat in einem bewerteten Block zunächst keine Beobachtung. Die Bewertungsseite weist darauf hin; die nächste Speicherung ergänzt sie.
 - D-O7: Lägen Beobachtungen nach einer Änderung außerhalb der Mitgliedschaften, weist florg die Änderung ab, wie bei Fehlzeiten (D-N10). Eine Kompetenz mit Beobachtungen lässt sich nicht löschen.
+
+### Regeln zur Schülerübersicht
+
+- D-O8: Die Schülerübersicht (P5) wird bei jeder Abfrage berechnet und nicht gespeichert. Fehlzeiten und Beobachtungen gehören zu dem Schuljahr, in dem die Lerngruppe ihres Blocks liegt.
+- D-O9: Jede neue Tabelle mit Schülerdaten wird in die Übersicht und in die vollständige Löschung (D9) aufgenommen.

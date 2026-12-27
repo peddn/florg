@@ -330,3 +330,76 @@ async fn observations_never_disappear_unnoticed() {
     f.ok("PUT", "/api/group-memberships/2", late).await;
     f.ok("DELETE", competency, Value::Null).await;
 }
+
+#[tokio::test]
+async fn the_overview_shows_everything_about_one_student() {
+    let mut f = Fixture::new().await;
+    let uri = "/api/students/1/overview";
+    let response = f.app.get(&mut Browser::default(), uri).await;
+    assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
+    f.refused("GET", "/api/students/99/overview", Value::Null)
+        .await;
+
+    f.hold(0, value!(1), value!([])).await;
+    f.hold(1, value!(1), value!([1])).await;
+    f.hold(2, value!(1), value!([])).await;
+    f.ok("POST", SECTION, value!({ "title": "Sorgfalt" })).await;
+    let other = format!("{SECTION}/2/competencies");
+    f.ok("POST", &other, value!({ "text": "f." })).await;
+    f.ok("PUT", "/api/learning-units/1", unit("A", value!([1, 2, 6])))
+        .await;
+    // Saved in reverse, listed by date and in the order of the catalog.
+    let (first, third) = (f.rating(0), f.rating(2));
+    let rows = [(1, 6, 3), (2, 6, 3), (1, 1, 4), (2, 1, 3)];
+    f.ok("PUT", &third, stars(&rows)).await;
+    let rows = [(1, 2, 3), (2, 2, 1), (1, 1, 5), (2, 1, 2)];
+    f.ok("PUT", &first, stars(&rows)).await;
+
+    // The next school year comes first and is still empty.
+    let year = value!({ "name": "neu", "start_date": "2027-09-14", "end_date": "2028-07-28" });
+    f.ok("POST", "/api/school-years", year).await;
+    f.ok("POST", "/api/classes", value!({ "name": "8a" })).await;
+    f.ok(
+        "POST",
+        "/api/school-years/2/students/transfer",
+        value!({ "student_ids": [1], "school_class_id": 1 }),
+    )
+    .await;
+
+    let shown = f.ok("GET", uri, Value::Null).await;
+    let (a, b, c) = (f.blocks[0], f.blocks[1], f.blocks[2]);
+    assert_eq!(
+        shown,
+        value!({
+            "first_name": "Anna", "last_name": null, "form_of_address": "name_only",
+            "years": [
+                { "id": 2, "name": "neu", "school_class_name": "8a", "memberships": [],
+                    "absences": [], "sections": [] },
+                { "id": 1, "name": "kurz", "school_class_name": null,
+                    "memberships": [
+                        { "learning_group_name": "7a", "joined_on": null, "left_on": null }
+                    ],
+                    "absences": [
+                        { "block_id": b, "date": "2026-09-14", "first_period": 1,
+                            "duration": 1, "learning_group_name": "7a" }
+                    ],
+                    "sections": [
+                        { "number": "E1", "title": "Ordnung", "competencies": [
+                            { "text": "a.", "observations": [
+                                { "block_id": a, "date": "2026-09-07", "stars": 5 },
+                                { "block_id": c, "date": "2026-09-21", "stars": 4 },
+                            ] },
+                            { "text": "b.", "observations": [
+                                { "block_id": a, "date": "2026-09-07", "stars": 3 },
+                            ] },
+                        ] },
+                        { "number": "E2", "title": "Sorgfalt", "competencies": [
+                            { "text": "f.", "observations": [
+                                { "block_id": c, "date": "2026-09-21", "stars": 3 },
+                            ] },
+                        ] },
+                    ] },
+            ]
+        })
+    );
+}

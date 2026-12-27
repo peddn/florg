@@ -51,6 +51,7 @@ Die Module bauen aufeinander auf: Zeitgerüst → Jahresplanung → Wochenplanun
 | Leistungsnachweis | `assessment` | Benotete Leistung eines frei definierbaren Typs |
 | Rohmaterial | `material` | Material mit Einheit und Preis pro Einheit |
 | Stückliste | `bill_of_materials` | Materialmengen je Schüler für ein Werkstück |
+| Schülerübersicht | `student_overview` | Alle über einen Schüler gespeicherten Daten aus allen Schuljahren, zum Ausgeben |
 | Schüler | `student` | Mitglied einer oder mehrerer Lerngruppen |
 | Note | `grade` | Ganze Note von 1 bis 6 |
 | Kriterienraster | `rubric` | Teilkriterien mit Punkten für einen Leistungsnachweis |
@@ -285,7 +286,10 @@ Nicht im Startkatalog: 1.1 und alle weiteren entwicklungsbezogenen Abschnitte, 1
 
 - Die Daten liegen auf einem vom Lehrer privat gemieteten Server. Ob das für Schülerdaten zulässig ist, klärt jeder Nutzer mit Schulleitung oder Datenschutzbeauftragtem. Dieses Dokument trifft dazu keine rechtliche Aussage.
 - florg unterstützt datensparsames Arbeiten: Kürzel statt Klarnamen als Option, verschlüsselte Übertragung, eine vollständige Übersicht je Schüler (P5) und die vollständige Löschung je Schüler und je Schuljahr (P6 bis P9).
-- P5: Je Schüler zeigt eine Übersicht alle über ihn gespeicherten Daten aus allen Schuljahren, als Text kopierbar und als PDF druckbar. Sie nennt keine anderen Schüler. Freitext in Notizen kann florg darauf nicht prüfen; die Übersicht weist darauf hin. Zu den Sternen steht oben je Abschnitt, wie oft bewertet wurde und wie oft davon abweichend von 3 Sternen. Darunter steht jede Beobachtung mit Datum. Für Gruppen genügen die Listen aus W7, S13 und N13, für ein ganzes Schuljahr die Datensicherung.
+- P5: Je Schüler zeigt eine Übersicht alle über ihn gespeicherten Daten aus allen Schuljahren, als Text kopierbar und als PDF druckbar. Sie nennt keine anderen Schüler. Freitext in Notizen kann florg darauf nicht prüfen; die Übersicht weist darauf hin. Für Gruppen genügen die Listen aus W7, S13 und N13, für ein ganzes Schuljahr die Datensicherung.
+- P5a: Die Übersicht ist nach Schuljahren gegliedert, das neueste zuerst. Je Schuljahr stehen darin Klasse, Lerngruppen mit Zeitraum, Fehlzeiten mit Datum und die Sterne. Dazu nennt sie je Abschnitt, wie oft bewertet wurde und wie oft es wie viele Sterne waren. Einen Durchschnitt nennt sie nicht, weil die Rechenregel (S8) offen ist.
+- P5b: Die einzelnen Beobachtungen mit Datum sind anfangs ausgeblendet und lassen sich einblenden. Gedruckt und kopiert wird, was zu sehen ist: die kurze Fassung etwa fürs Elterngespräch, die vollständige für eine Datenauskunft.
+- P5c: In der Übersicht lassen sich diese Daten nicht bearbeiten. Das Datum führt zum Block in der Wochenansicht.
 - P6: Ein Schüler lässt sich mit allen Daten aus allen Schuljahren löschen. "Aus dem Schuljahr entfernen" ist nur für Korrekturen da: Hängen in diesem Schuljahr schon Daten am Schüler, verweigert florg das und verweist auf das vollständige Löschen. Beides beginnt mit demselben Knopf "Entfernen". Steht der Schüler in mehreren Schuljahren, wird im Modal dazwischen gewählt. Steht er nur in einem, wird er immer vollständig gelöscht.
 - P7: Ein Schuljahr lässt sich mit allem löschen, was daran hängt: unterrichtsfreie Zeiten, Lerngruppen, Stundenpläne, Unterrichtsblöcke und deren Daten. Schüler ohne weiteres Schuljahr werden mitgelöscht. Einen anderen Weg, ein Schuljahr zu löschen, gibt es nicht, auch nicht für ein leeres. Fächer, Klassen, Kataloge, Themenbereiche und Arbeitstechniken bleiben. Eine einzelne Lerngruppe mit Stundenplan oder Blöcken lässt sich nur so löschen.
 - P8: Vor P6 und P7 zeigt florg in einem Modal, wie viel gelöscht wird, bei P7 auch, wie viele Schüler mitgelöscht werden und wie viele in anderen Schuljahren bleiben. Bei P7 wird zusätzlich der Name des Schuljahres eingetippt. Der Server prüft ihn.
@@ -400,7 +404,7 @@ Stufe 1 wäre als ein einziger Pull Request zu groß zum Testen. Sie wird deshal
 | Nr. | Inhalt | Was danach testbar ist | Stand |
 | --- | --- | --- | --- |
 | 4A | Sternebewertung (B1 bis B7, B9) | Einen Block mit Nachweis bewerten und die Bewertung ändern | erledigt |
-| 4B | Schülerübersicht (P5) | Alles zu einem Schüler sehen, drucken und kopieren | offen |
+| 4B | Schülerübersicht (P5 bis P5c) | Alles zu einem Schüler sehen, drucken und kopieren | erledigt |
 | 4C | Notizen (B8) | Eine Notiz im Block und in der Übersicht schreiben | offen |
 
 ## 15 Arbeitsregeln für die Umsetzung

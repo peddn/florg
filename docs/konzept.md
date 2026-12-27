@@ -82,11 +82,11 @@ Die Spalte "Im Code" ist verbindlich. Bezeichner im Code folgen diesem Glossar. 
 
 | Katalog | Fassung | Verwendung |
 | --- | --- | --- |
-| Förderschule Lernen: Berufs- und Lebensorientierung – Praxis 7–9 | gültig ab Schuljahr 2026/27 | Kompetenzen für den Start |
+| Förderschule Lernen: Berufs- und Lebensorientierung – Praxis 7–9 | gültig ab Schuljahr 2026/27 | Kompetenzen für den Start und ab Jahrgangsstufe 8 |
 | Förderschule Lernen: BLO – Praxis Technik 7–9 | gültig bis Schuljahr 2025/26 | Vorgängerfassung, nur zur Referenz |
 | Mittelschule: Technik M7, M8, M9 | LehrplanPLUS | Zusätzliche Kompetenzen |
 
-Alle drei stammen aus der PDF-Sammlung von lehrplanplus.bayern.de (Abruf 23.11.2026). Der mitgelieferte Startkatalog (3.3) ist aus dem Abruf vom 26.12.2026 erstellt.
+Alle drei stammen aus der PDF-Sammlung von lehrplanplus.bayern.de (Abruf 23.11.2026). Die mitgelieferten Lehrpläne aus BLO-Praxis (3.3 und 3.4) sind aus dem Abruf vom 26.12.2026 erstellt.
 
 ### 3.2 Regeln
 
@@ -124,13 +124,21 @@ Alle drei stammen aus der PDF-Sammlung von lehrplanplus.bayern.de (Abruf 23.11.2
 
 Der Startkatalog liegt als Importdatei in `backend/data/catalogs/` und ist der erste mitgelieferte Lehrplan (K8).
 
-Nicht im Startkatalog: 1.1 und alle weiteren entwicklungsbezogenen Abschnitte, 1.4 Ernährung und Soziales, Lernbereich 2 (Berufsfelderkundung, ab Jahrgangsstufe 8), Lernbereich 3 (Projekt) und Lernbereich 4 (Berufswahlentscheidung).
+Nicht im Startkatalog: 1.1 und alle weiteren entwicklungsbezogenen Abschnitte (K6) sowie die Abschnitte aus 3.4.
 
-### 3.4 Ausblick ab Jahrgangsstufe 8
+### 3.4 Weitere Lehrpläne aus BLO-Praxis
 
-- Lernbereich 2 enthält 14 Berufsfeld-Module, darunter Bautechnik, Elektrotechnik, Fahrzeugtechnik, Farbtechnik und Raumgestaltung, Holztechnik sowie Metalltechnik und Recycling.
-- Jedes Modul hat zwei Abschnitte: "Grundlagen und Begriffe" und "Berufsspezifisch arbeiten". Ein Modul wird als Lerneinheit vom Typ Kurs abgebildet und bringt zwei Satzgruppen mit.
-- Der Lehrplan verlangt pro Schuljahr mindestens ein Modul aus Bereich A und eines aus Bereich B. Das betrifft die Schule, nicht den einzelnen Lehrer. florg zeigt die Kennzeichnung A oder B an und prüft nichts.
+Zwei weitere mitgelieferte Dateien (K8) ergänzen den Startkatalog. Kein Abschnitt steht in mehr als einer Datei.
+
+| Datei | Inhalt | Abschnitte | Kompetenzen |
+| --- | --- | --- | --- |
+| Berufsfelder, Projekt und Berufswahl | Lernbereich 2 mit 14 Berufsfeldern (2.2 bis 2.15), 3.2 und 4.2 | 30 | 143 |
+| Ernährung und Soziales | 1.4 | 3 | 16 |
+
+- 1.2, 1.3 und Lernbereich 5 gelten auch für Ernährung und Soziales, stehen aber nur im Startkatalog. Wer nur Soziales unterrichtet, importiert ihn mit.
+- Zu diesen Dateien gibt es noch keine Zeugnissätze (S1).
+- Lernbereich 2 gilt ab Jahrgangsstufe 8. Jedes Berufsfeld hat zwei Abschnitte: "Grundlagen und -begriffe" und "Berufsspezifisch arbeiten". Es wird als Lerneinheit der Art Kurs abgebildet und bringt zwei Satzgruppen mit.
+- Der Lehrplan verlangt pro Schuljahr mindestens ein Berufsfeld aus Bereich A und eines aus Bereich B. Das betrifft die Schule, nicht den einzelnen Lehrer. Die Kennzeichnung steht im amtlichen Titel, z. B. "Holztechnik (B)", und nur bei 7 der 14 Berufsfelder. florg prüft nichts.
 
 ## 4 Modul Zeitgerüst
 
@@ -351,7 +359,8 @@ Nicht im Startkatalog: 1.1 und alle weiteren entwicklungsbezogenen Abschnitte, 1
 7. Datenmodell: steht in `docs/datenmodell.md`, im Detail für Stufe 1 bis 4 und für die Satzbausteine aus Stufe 5.
 8. Wer die Adresse des Kontos kennt, kann die Grenze aus L7 ausschöpfen, so neue Anmeldungen blockieren und Mails auslösen; bestehende Sitzungen sind nicht betroffen. Eine Adresse, die Schüler nicht kennen, erschwert das. Ob zusätzlich bekannte Geräte ein eigenes Kontingent bekommen, ist offen.
 9. (Erledigt) Stufe eines Abschnitts: Es bleibt beim einfachen Durchschnitt, siehe S8.
-10. Welche weiteren Lehrpläne florg mitliefert (BLO-Praxis Lernbereiche 2 bis 4, Soziales, Mittelschule), wird nach Stufe 5 geklärt. Jeder kommt als eigene Datei, damit vorhandene Kataloge unverändert bleiben.
+10. Weitere mitgelieferte Lehrpläne: BLO-Praxis ist erledigt (3.4). Es folgen Technik sowie Ernährung und Soziales der Mittelschule für die Jahrgangsstufen 7 bis 9, jeweils für Regelklasse und M-Klasse und je Jahrgangsstufe als eigene Datei.
+11. Zeugnissätze zu den Lehrplänen aus 3.4: Claude entwirft sie, der Auftraggeber korrigiert sie. Sie lassen sich auch zu einem schon importierten Lehrplan nachträglich importieren (S14).
 
 ## 14 Umsetzungsreihenfolge
 

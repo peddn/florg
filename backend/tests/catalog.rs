@@ -138,7 +138,7 @@ async fn starter_catalog_is_previewed_imported_and_deleted() {
 async fn included_curricula_are_offered_until_imported() {
     let mut session = Session::new().await;
     let included = session.get("/api/catalogs/included").await;
-    assert_eq!(included.as_array().unwrap().len(), 1);
+    assert_eq!(included.as_array().unwrap().len(), 3);
     assert_eq!(included[0]["imported"], false);
 
     // What is offered is imported like a file.
@@ -148,6 +148,7 @@ async fn included_curricula_are_offered_until_imported() {
     assert_eq!(result["catalog"]["title"], included[0]["title"]);
     let included = session.get("/api/catalogs/included").await;
     assert_eq!(included[0]["imported"], true);
+    assert_eq!(included[1]["imported"], false);
 
     // After a deletion it is offered again.
     let list = session.get("/api/catalogs").await;

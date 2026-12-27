@@ -1,0 +1,435 @@
+{
+  "format": "florg-catalog",
+  "format_version": 1,
+  "key": "by-fs-lernen-blo-praxis-7-9-2026-lb-2-4",
+  "title": "Berufs- und Lebensorientierung – Praxis 7–9 (Förderschwerpunkt Lernen), Auszug Berufsfelder, Projekt und Berufswahl",
+  "version": "gültig ab Schuljahr 2026/27",
+  "source": "Staatsinstitut für Schulqualität und Bildungsforschung (ISB), LehrplanPLUS, https://www.lehrplanplus.bayern.de, PDF-Sammlung vom 26.12.2026. Texte unverändert, Auszug nur mit den Lernbereichen 2 bis 4 ohne die Abschnitte 2.1, 3.1 und 4.1.",
+  "sections": [
+    {
+      "number": "2",
+      "title": "Berufsfelderkundung (Module, ab Jgst. 8)",
+      "sections": [
+        {
+          "number": "2.2",
+          "title": "Bautechnik",
+          "sections": [
+            {
+              "number": "2.2.1",
+              "title": "Grundlagen und -begriffe",
+              "competencies": [
+                "benennen grundlegende Begriffe und Konzepte der Bautechnik.",
+                "beschreiben die Funktion und Bedeutung einfacher Bauteile und -materialien und deren Einsatzmöglichkeiten.",
+                "benennen Sicherheitsvorschriften im Umgang mit Arbeitsgeräten und -materialien der Bautechnik."
+              ]
+            },
+            {
+              "number": "2.2.2",
+              "title": "Berufsspezifisch arbeiten",
+              "competencies": [
+                "verwenden Werkzeuge und Maschinen der Bautechnik für die Umsetzung grundlegender Techniken.",
+                "stellen Schalungen mit einfachen Holzverbindungen her.",
+                "stellen Mauern her.",
+                "führen Verlegearbeiten aus."
+              ]
+            }
+          ]
+        },
+        {
+          "number": "2.3",
+          "title": "Betreuung und Pflege",
+          "sections": [
+            {
+              "number": "2.3.1",
+              "title": "Grundlagen und -begriffe",
+              "competencies": [
+                "unterscheiden soziale Einrichtungen nach ihrem Schwerpunkt.",
+                "benennen die grundlegenden Aufgaben der dort tätigen Personen.",
+                "beschreiben verschiedene Infektionskrankheiten und Maßnahmen, um sich vor Ansteckung zu schützen.",
+                "informieren sich über Ernährungsempfehlungen und -formen für bestimmte Personengruppen."
+              ]
+            },
+            {
+              "number": "2.3.2",
+              "title": "Berufsspezifisch arbeiten",
+              "competencies": [
+                "beachten Hygienevorschriften bei der Vorbereitung, Reinigung und Pflege von Hilfsmitteln und Geräten.",
+                "bereiten kleine Speisen und Zwischenmahlzeiten zu und beachten individuelle Ernährungsempfehlungen.",
+                "beschäftigen sich zielgerichtet mit zu betreuenden Personen und berücksichtigen deren Bedürfnisse und Wünsche."
+              ]
+            }
+          ]
+        },
+        {
+          "number": "2.4",
+          "title": "Elektrotechnik (B)",
+          "sections": [
+            {
+              "number": "2.4.1",
+              "title": "Grundlagen und -begriffe",
+              "competencies": [
+                "benennen grundlegende Begriffe und Konzepte der Elektrotechnik.",
+                "beschreiben die Bedeutung und Funktion von einfachen elektrischen Bauteilen.",
+                "benennen Gefahren von Elektrizität und Sicherheitsvorschriften beim Arbeiten mit elektrischen Bauteilen."
+              ]
+            },
+            {
+              "number": "2.4.2",
+              "title": "Berufsspezifisch arbeiten",
+              "competencies": [
+                "lesen und setzen einfache Schaltpläne um.",
+                "bauen (z. B. stecken, löten) und erklären elektrische Schaltungen.",
+                "dokumentieren den Aufbau und die Funktion einer Schaltung.",
+                "verwenden Werkzeuge und Arbeitsgeräte der Elektrotechnik für die Umsetzung grundlegender Techniken.",
+                "überprüfen Schaltungen auf Funktionsfähigkeit und beheben Fehler."
+              ]
+            }
+          ]
+        },
+        {
+          "number": "2.5",
+          "title": "Fahrzeugtechnik",
+          "sections": [
+            {
+              "number": "2.5.1",
+              "title": "Grundlagen und -begriffe",
+              "competencies": [
+                "benennen grundlegende Begriffe und Konzepte der Fahrzeugtechnik.",
+                "beschreiben die Bedeutung und Funktion von Bauteilen.",
+                "vergleichen die Funktionsweise einzelner Baugruppen und -teile in unterschiedlichen Fahrzeugen."
+              ]
+            },
+            {
+              "number": "2.5.2",
+              "title": "Berufsspezifisch arbeiten",
+              "competencies": [
+                "verwenden Werkzeuge und Arbeitsgeräte der Fahrzeugtechnik.",
+                "führen Fehlersuchen an Fahrzeugen durch und erstellen auf Grundlage dieser eine Reparaturliste.",
+                "unterstützen bei der Wartung von Fahrzeugen.",
+                "justieren Funktionsteile mithilfe von Prüf- und Messgeräten.",
+                "setzen Arbeitsschritte mithilfe technischer Unterlagen um."
+              ]
+            }
+          ]
+        },
+        {
+          "number": "2.6",
+          "title": "Farbtechnik und Raumgestaltung (B)",
+          "sections": [
+            {
+              "number": "2.6.1",
+              "title": "Grundlagen und -begriffe",
+              "competencies": [
+                "benennen grundlegende Begriffe und Konzepte der Farbtechnik und Raumgestaltung.",
+                "beschreiben die Wirkung von Farben und Materialien auf Räume und deren Atmosphäre.",
+                "beschreiben Eigenschaften unterschiedlicher Untergründe und die Notwendigkeit für deren Vorbereitung.",
+                "benennen Sicherheitsvorschriften im Umgang mit unterschiedlichen Verbrauchsmaterialien und Verarbeitungsarten."
+              ]
+            },
+            {
+              "number": "2.6.2",
+              "title": "Berufsspezifisch arbeiten",
+              "competencies": [
+                "verwenden Werkzeuge und Maschinen der Farbtechnik und Raumgestaltung.",
+                "führen Abklebe- und Abdeckarbeiten aus.",
+                "bereiten Untergründe für deren Weiterbearbeitung vor.",
+                "bekleben Untergründe mit verschiedenen unterschiedlichen Materialien.",
+                "bereiten Anstrichstoffe vor.",
+                "führen Grund-, Zwischen- und Deckanstriche aus.",
+                "führen fort und entwerfen Muster und Ornamente für unterschiedliche Untergründe und Materialien."
+              ]
+            }
+          ]
+        },
+        {
+          "number": "2.7",
+          "title": "Friseurhandwerk",
+          "sections": [
+            {
+              "number": "2.7.1",
+              "title": "Grundlagen und -begriffe",
+              "competencies": [
+                "benennen grundlegende Begriffe und Konzepte des Friseurhandwerks.",
+                "beschreiben Aufgabe und Funktion von Haaren und Nägeln.",
+                "beschreiben Grundregeln der nonverbalen und verbalen Kommunikation.",
+                "unterscheiden unterschiedliche Make-up-Produkte."
+              ]
+            },
+            {
+              "number": "2.7.2",
+              "title": "Berufsspezifisch arbeiten",
+              "competencies": [
+                "führen Kundengespräche und berücksichtigen Wünsche und Bedürfnisse.",
+                "verwenden Werkzeuge und Arbeitsgeräte des Friseurhandwerks für die Umsetzung grundlegender Techniken.",
+                "waschen, frisieren und föhnen Haare.",
+                "beachten den besonderen Aspekt der Hygiene bei der Reinigung und Pflege von Werkzeugen.",
+                "lackieren Finger- und Fußnägel."
+              ]
+            }
+          ]
+        },
+        {
+          "number": "2.8",
+          "title": "Gartenbau und Landwirtschaft",
+          "sections": [
+            {
+              "number": "2.8.1",
+              "title": "Grundlagen und -begriffe",
+              "competencies": [
+                "benennen grundlegende Begriffe und Konzepte des Gartenbaus.",
+                "beschreiben Methoden und Verfahren der Kultivierung im Gartenbau.",
+                "bestimmen und benennen gängige Kulturpflanzen."
+              ]
+            },
+            {
+              "number": "2.8.2",
+              "title": "Berufsspezifisch arbeiten",
+              "competencies": [
+                "verwenden Werkzeuge und Arbeitsgeräte des Gartenbaus sowie der Landwirtschaft für die Umsetzung grundlegender Techniken.",
+                "bereiten Böden und ggf. Pflanzgefäße für Kulturen vor.",
+                "führen Pflege-, Schutz- und Kulturarbeiten an Pflanzen durch.",
+                "vermehren und ziehen Pflanzen durch Samen oder Stecklinge.",
+                "bewerten und ernten Früchte und Gemüse anhand von Reifemerkmalen."
+              ]
+            }
+          ]
+        },
+        {
+          "number": "2.9",
+          "title": "Gastronomie und Hauswirtschaft (A)",
+          "sections": [
+            {
+              "number": "2.9.1",
+              "title": "Grundlagen und -begriffe",
+              "competencies": [
+                "benennen grundlegende Begriffe und Konzepte aus dem Berufsfeld Gastronomie und Hauswirtschaft.",
+                "benennen und erklären Ernährungsempfehlungen und -formen für bestimmte Personengruppen.",
+                "informieren sich über aktuelle Angebote und Situationen der Lebensmittelindustrie, hinterfragen diese und nutzen die gewonnenen Kenntnisse zur kritischen Bewertung des eigenen Konsums."
+              ]
+            },
+            {
+              "number": "2.9.2",
+              "title": "Berufsspezifisch arbeiten",
+              "competencies": [
+                "verwenden unter Beachtung der Nachhaltigkeit regionale und saisonale Lebensmittel und Produkte.",
+                "führen Möglichkeiten der Bevorratung von Lebensmitteln durch und beachten dabei ökonomische und ökologische Grundsätze.",
+                "beachten Anforderungen im Hinblick auf Körperhygiene und Kleidung bei der Herstellung von Speisen und der Bewirtung von Gästen.",
+                "bereiten Speisen und Getränke nach Rezepten und Anleitungen unter Beachtung küchentechnischer Eigenschaften von Nährstoffen zu.",
+                "präsentieren Speisen und Getränke durch fachgerechtes Anrichten und Garnieren.",
+                "führen Kundengespräche und berücksichtigen deren Wünsche.",
+                "wenden kultiviertes Benehmen bei Tisch in Alltagssituationen und bei besonderen Gelegenheiten an und beschreiben dabei die soziale, gesellschaftliche und kulturelle Bedeutung des gemeinsamen Speisens.",
+                "führen Tätigkeiten der Haushaltsführung durch.",
+                "setzen im Rahmen von bestimmten Vorgaben eine Gestaltungsaufgabe um.",
+                "arrangieren Gebrauchs- und Dekorationselemente ansprechend."
+              ]
+            }
+          ]
+        },
+        {
+          "number": "2.10",
+          "title": "Gebäudedienstleistung",
+          "sections": [
+            {
+              "number": "2.10.1",
+              "title": "Grundlagen und -begriffe",
+              "competencies": [
+                "benennen grundlegende Begriffe und Konzepte der Gebäudedienstleistung.",
+                "beschreiben und vergleichen Reinigungs-, Pflege-, und Aufbereitungsverfahren sowie Reinigungs- und Pflegemittel und ordnen diese einem Einsatzzweck zu.",
+                "beschreiben Maßnahmen zum Gesundheits- und Umweltschutz bei der Verwendung unterschiedlicher Reinigungs- und Pflegemittel."
+              ]
+            },
+            {
+              "number": "2.10.2",
+              "title": "Berufsspezifisch arbeiten",
+              "competencies": [
+                "verwenden Werkzeuge, Maschinen und Geräte für die Gebäudedienstleistung und ordnen diese ihrem Einsatzbereich zu.",
+                "befolgen Sicherheits-, Gesundheitsschutz-, und Umweltschutzmaßnahmen bei der Verwendung von Reinigungs- und Pflegemitteln sowie Werkzeugen und Arbeitsmaterialien.",
+                "stellen Verunreinigungen und Beschädigungen fest und dokumentieren diese.",
+                "erstellen einen exemplarischen Reinigungs- und Reparaturablaufplan.",
+                "wählen aus und verwenden geeignete Reinigungsmittel und -werkzeuge.",
+                "führen Reinigungs- und Reparaturmaßnahmen durch."
+              ]
+            }
+          ]
+        },
+        {
+          "number": "2.11",
+          "title": "Holztechnik (B)",
+          "sections": [
+            {
+              "number": "2.11.1",
+              "title": "Grundlagen und -begriffe",
+              "competencies": [
+                "benennen grundlegende Begriffe und Konzepte der Holztechnik.",
+                "beschreiben die Eigenschaften und Einsatzmöglichkeiten von verschiedenen Hölzern und Holzwerkstoffen."
+              ]
+            },
+            {
+              "number": "2.11.2",
+              "title": "Berufsspezifisch arbeiten",
+              "competencies": [
+                "verwenden Werkzeuge und Maschinen für die Holzbearbeitung.",
+                "beachten Sicherheits- und Schutzmaßnahmen bei der Bearbeitung von unterschiedlichen Materialien und Nutzung von Werkzeugen und Maschinen.",
+                "stellen zusammengesetzte Werkstücke unter Verwendung unterschiedlicher Fertigungsverfahren und Holzverbindungen form-, kraft- und stoffschlüssig her.",
+                "bauen und nutzen Hilfskonstruktionen zur Optimierung des Herstellungsprozesses.",
+                "prüfen die Maßhaltigkeit von Werkstücken mit geeigneten Messwerkzeugen.",
+                "vergleichen und nutzen unterschiedliche Verfahren zur Oberflächenbearbeitung, -behandlung und -beschichtung."
+              ]
+            }
+          ]
+        },
+        {
+          "number": "2.12",
+          "title": "Lebensmittelhandwerk",
+          "sections": [
+            {
+              "number": "2.12.1",
+              "title": "Grundlagen und -begriffe",
+              "competencies": [
+                "benennen grundlegende Begriffe, Konzepte und Rohstoffe im Lebensmittelhandwerk.",
+                "beschreiben hygienische Aspekte im Umgang mit Lebensmitteln.",
+                "ordnen Werkzeuge, Maschinen und Geräte für die Lebensmittelverarbeitung ihrem Einsatzbereich zu.",
+                "beschreiben Teig- und Fleischarten sowie deren Eigenschaften."
+              ]
+            },
+            {
+              "number": "2.12.2",
+              "title": "Berufsspezifisch arbeiten",
+              "competencies": [
+                "verwenden Werkzeuge und Arbeitsgeräte des Lebensmittelhandwerks für die Umsetzung grundlegender Techniken.",
+                "backen Teigwaren unter Verwendung unterschiedlicher Grundteige und verzieren diese.",
+                "stellen Wurstsorten und fleischlose Alternativen her.",
+                "führen ein Verkaufsgespräch unter Berücksichtigung der allgemeinen Umgangsformen.",
+                "präsentieren Waren kundenorientiert."
+              ]
+            }
+          ]
+        },
+        {
+          "number": "2.13",
+          "title": "Metalltechnik und Recycling (B)",
+          "sections": [
+            {
+              "number": "2.13.1",
+              "title": "Grundlagen und -begriffe",
+              "competencies": [
+                "benennen grundlegende Begriffe und Konzepte der Metalltechnik.",
+                "beschreiben Unterschiede zwischen metallischen Werkstoffen und benennen ihre Eigenschaften sowie deren Verwendungsmöglichkeiten.",
+                "beschreiben die Bedeutung von Recycling in der Metalltechnik und benennen grundlegende Recyclingprozesse.",
+                "benennen Sicherheitsvorschriften beim Arbeiten mit Metallen und metallverarbeitenden Maschinen."
+              ]
+            },
+            {
+              "number": "2.13.2",
+              "title": "Berufsspezifisch arbeiten",
+              "competencies": [
+                "verwenden Werkzeuge und Maschinen für die Metallbearbeitung.",
+                "führen unterschiedliche Fertigungsverfahren aus, um zusammengesetzte Werkstücke herzustellen.",
+                "stellen her und nutzen Hilfskonstruktionen zur Optimierung des Herstellungsprozesses.",
+                "prüfen die Maßhaltigkeit ihrer Werkstücke mit geeigneten Messwerkzeugen.",
+                "nutzen unterschiedliche Verfahren zur Oberflächenbearbeitung, -behandlung und -beschichtung.",
+                "berücksichtigen Möglichkeiten der Materialwiederverwertung, indem sie Materialreste sowie geeignete Alltagsabfälle sammeln und in neue Projekte oder Werkstücke integrieren."
+              ]
+            }
+          ]
+        },
+        {
+          "number": "2.14",
+          "title": "Mode, Marketing und Design (A)",
+          "sections": [
+            {
+              "number": "2.14.1",
+              "title": "Grundlagen und Begriffe",
+              "competencies": [
+                "benennen grundlegende Begriffe und Konzepte im Zusammenhang mit textilen Werkstoffen.",
+                "unterscheiden Textilien anhand ihrer Herkunft, Herstellung, Eigenschaften oder Verwendung.",
+                "diskutieren die Bedeutsamkeit von Mode und Trends.",
+                "benennen Möglichkeiten der nachhaltigen Verwendung textiler Materialien.",
+                "erläutern die Bedeutsamkeit der Wäschekennzeichnung."
+              ]
+            },
+            {
+              "number": "2.14.2",
+              "title": "Berufsspezifisch arbeiten",
+              "competencies": [
+                "verwenden Werkzeuge und Maschinen für die Bearbeitung von Textilien.",
+                "wählen Rohstoffe und Materialien anhand ihrer Eigenschaften und unter Berücksichtigung des Werkstücks aus.",
+                "erstellen Werkstücke nach Arbeitsanleitung oder Muster unter Verwendung der Grundtechniken Nähen, Säumen und Versäubern.",
+                "führen Ausbesserungs- und Änderungsarbeiten durch.",
+                "wenden Nähtechniken mit der Hand oder mit der Nähmaschine an.",
+                "wenden flächenbildende Verfahren an.",
+                "beachten Pflegekennzeichnen.",
+                "wenden Prinzipien der Plakatgestaltung sicher und situationsgerecht an.",
+                "platzieren Waren fachgerecht und werbewirksam."
+              ]
+            }
+          ]
+        },
+        {
+          "number": "2.15",
+          "title": "Wirtschaft, Verwaltung und Lagerlogistik (A/B)",
+          "sections": [
+            {
+              "number": "2.15.1",
+              "title": "Grundlagen und Begriffe",
+              "competencies": [
+                "benennen grundlegende Begriffe im Bereich Wirtschaft, Verwaltung und Lagerlogistik.",
+                "beschreiben rechtliche Regelungen für das Zustandekommen von (Kauf-)Verträgen und die damit einhergehenden Rechte und Pflichten für Käufer und Verkäufer.",
+                "benennen und unterscheiden verschiedene Zahlungsmittel und -arten.",
+                "benennen und vergleichen unterschiedliche Bezugsquellen von Waren.",
+                "beschreiben grundlegende Gestaltungsmöglichkeiten von Werbung und gestalten einfache Werbemittel adressatengerecht."
+              ]
+            },
+            {
+              "number": "2.15.2",
+              "title": "Berufsspezifisch arbeiten",
+              "competencies": [
+                "bereiten den Arbeitsbereich vor, z. B. Stand, Lagerplatz aufbauen, Waren transportieren.",
+                "führen Verkaufs- und Beratungsgespräche.",
+                "vergleichen Preise unterschiedlicher Bezugsquellen und führen den Einkaufs- bzw. Bestellprozess durch.",
+                "dokumentieren Geld-, Warenbewegungen und Verkaufsprozesse.",
+                "packen Gegenstände sachgerecht aus bzw. verpacken diese unter Berücksichtigung des jeweiligen Verwendungszwecks.",
+                "tragen und bewegen Lasten ergonomisch.",
+                "beschaffen, nehmen an und lagern Waren unter Beachtung von ökonomischen, rechtlichen und ökologischen Aspekten."
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "number": "3",
+      "title": "Projekt",
+      "sections": [
+        {
+          "number": "3.2",
+          "title": "Projektorientiert arbeiten",
+          "competencies": [
+            "planen ein Projekt und strukturieren die Abläufe.",
+            "erstellen eine Skizze, (technische) Zeichnung oder einen Arbeitsablaufplan als Grundlage für die praktische Umsetzung.",
+            "setzen ein berufsorientiertes Projekt um.",
+            "dokumentieren den Projektverlauf, präsentieren und reflektieren die Arbeitsergebnisse."
+          ]
+        }
+      ]
+    },
+    {
+      "number": "4",
+      "title": "Berufswahlentscheidung",
+      "sections": [
+        {
+          "number": "4.2",
+          "title": "Berufsfelder vergleichen – Stärken erkennen",
+          "competencies": [
+            "benennen die Berufsfelder, beschreiben und unterscheiden die Merkmale und Tätigkeiten einzelner Berufe dieser Berufsfelder.",
+            "vergleichen persönliche Interessen, Fähigkeiten und Erwartungen mit den Anforderungen der Berufsfelder.",
+            "recherchieren zu verschiedenen Berufen aus unterschiedlichen Berufsfeldern und bewerten diese vor dem Hintergrund ihrer Berufswahlentscheidung.",
+            "informieren sich über Ausbildungswege und Anforderungen in mehreren Berufen unterschiedlicher Berufsfelder.",
+            "nutzen inner- und außerschulische Praxiserfahrungen für die Einschätzung eigener Interessen und Fähigkeiten für die spätere Berufsentscheidung.",
+            "verfassen eigenständig Arbeitsberichte."
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -31,7 +31,11 @@ use crate::{
 pub const STARTER_CATALOG: &str = include_str!("../data/catalogs/blo-praxis-7-9-technik.json");
 
 /// Curricula that come with florg and are offered for import (K8).
-const INCLUDED_CATALOGS: [&str; 1] = [STARTER_CATALOG];
+const INCLUDED_CATALOGS: [&str; 3] = [
+    STARTER_CATALOG,
+    include_str!("../data/catalogs/blo-praxis-7-9-lernbereiche-2-4.json"),
+    include_str!("../data/catalogs/blo-praxis-7-9-ernaehrung-soziales.json"),
+];
 
 /// Key of the catalog that holds the own competencies (D-K7).
 pub const OWN_KEY: &str = "own";
@@ -750,20 +754,22 @@ mod tests {
         parse(&file.to_string()).unwrap().errors()
     }
 
+    /// Number and size of every section that has competencies itself.
+    fn sizes(sections: &[SectionNode], found: &mut Vec<(String, usize)>) {
+        for section in sections {
+            if !section.competencies.is_empty() {
+                found.push((section.number.clone(), section.competencies.len()));
+            }
+            sizes(&section.sections, found);
+        }
+    }
+
     #[test]
     fn starter_catalog_matches_the_concept() {
         let file = parse(STARTER_CATALOG).unwrap();
         assert_eq!(file.errors(), Vec::<String>::new());
         let tree = CatalogTree::from(file);
 
-        fn sizes(sections: &[SectionNode], found: &mut Vec<(String, usize)>) {
-            for section in sections {
-                if !section.competencies.is_empty() {
-                    found.push((section.number.clone(), section.competencies.len()));
-                }
-                sizes(&section.sections, found);
-            }
-        }
         let mut found = Vec::new();
         sizes(&tree.sections, &mut found);
         // The table in the concept, 3.3.
@@ -785,6 +791,41 @@ mod tests {
         .map(|(number, size)| (number.to_owned(), size));
         assert_eq!(found, expected);
         assert_eq!((tree.section_count, tree.competency_count), (13, 60));
+    }
+
+    #[test]
+    fn included_catalogs_are_valid_and_do_not_overlap() {
+        let mut keys = Vec::new();
+        let mut numbers = Vec::new();
+        let mut counts = Vec::new();
+        for json in INCLUDED_CATALOGS {
+            let file = parse(json).unwrap();
+            assert_eq!(file.errors(), Vec::<String>::new());
+            keys.push(file.key.clone());
+            let tree = CatalogTree::from(file);
+            counts.push((tree.section_count, tree.competency_count));
+            let mut found = Vec::new();
+            sizes(&tree.sections, &mut found);
+            numbers.extend(found.into_iter().map(|(number, _)| number));
+        }
+        // The tables in the concept, 3.3 and 3.4.
+        assert_eq!(counts, [(13, 60), (30, 143), (3, 16)]);
+        keys.sort();
+        keys.dedup();
+        assert_eq!(keys.len(), INCLUDED_CATALOGS.len());
+        // All of them are parts of the same curriculum.
+        let total = numbers.len();
+        numbers.sort();
+        numbers.dedup();
+        assert_eq!(numbers.len(), total);
+        // Developmental competencies are left out (K6).
+        for number in ["1.1", "2.1", "3.1", "4.1"] {
+            assert!(
+                !numbers
+                    .iter()
+                    .any(|found| { found == number || found.starts_with(&format!("{number}.")) })
+            );
+        }
     }
 
     #[test]

@@ -24,7 +24,7 @@ use crate::{
     AppState,
     entity::{
         absence, enrollment, group_membership, learning_group, learning_unit, lesson_block,
-        lesson_record, observation, school_free_period, school_year, student, timetable,
+        lesson_record, note, observation, school_free_period, school_year, student, timetable,
         timetable_entry,
     },
     error::ApiError,
@@ -50,6 +50,7 @@ struct StudentExtent {
     absences: u64,
     /// Single stars, one per student, block and competency.
     observations: u64,
+    notes: u64,
 }
 
 /// What the deletion of a school year covers.
@@ -66,6 +67,7 @@ struct YearExtent {
     lesson_records: u64,
     absences: u64,
     observations: u64,
+    notes: u64,
     free_periods: u64,
 }
 
@@ -93,8 +95,34 @@ async fn ensure_student_exists(db: &impl ConnectionTrait, id: i32) -> Result<(),
         .ok_or(ApiError::NOT_FOUND)
 }
 
+/// Deletes the notes of enrollments. Nothing else refers to them.
+async fn delete_notes(db: &impl ConnectionTrait, enrollment_ids: Vec<i32>) -> Result<(), ApiError> {
+    note::Entity::delete_many()
+        .filter(note::Column::EnrollmentId.is_in(enrollment_ids))
+        .exec(db)
+        .await?;
+    Ok(())
+}
+
+/// Ids of the enrollments with a value in a column.
+async fn enrollment_ids_with(
+    db: &impl ConnectionTrait,
+    column: enrollment::Column,
+    value: i32,
+) -> Result<Vec<i32>, ApiError> {
+    Ok(enrollment::Entity::find()
+        .filter(column.eq(value))
+        .all(db)
+        .await?
+        .into_iter()
+        .map(|entry| entry.id)
+        .collect())
+}
+
 /// Deletes a student with all data from all school years.
 pub async fn delete_student(db: &impl ConnectionTrait, id: i32) -> Result<(), ApiError> {
+    let enrollment_ids = enrollment_ids_with(db, enrollment::Column::StudentId, id).await?;
+    delete_notes(db, enrollment_ids).await?;
     observation::Entity::delete_many()
         .filter(observation::Column::StudentId.eq(id))
         .exec(db)
@@ -165,6 +193,8 @@ async fn delete_year(db: &impl ConnectionTrait, year_id: i32) -> Result<(), ApiE
         .map(|timetable| timetable.id)
         .collect();
 
+    let enrollment_ids = enrollment_ids_with(db, enrollment::Column::SchoolYearId, year_id).await?;
+    delete_notes(db, enrollment_ids).await?;
     // Techniques and absences of a record go with it.
     let block_ids = block_ids_of(db, &group_ids).await?;
     let record_ids: Vec<i32> = lesson_record::Entity::find()
@@ -260,6 +290,11 @@ async fn student_extent(
             .filter(observation::Column::StudentId.eq(id))
             .count(&state.db)
             .await?,
+        notes: note::Entity::find()
+            .inner_join(enrollment::Entity)
+            .filter(enrollment::Column::StudentId.eq(id))
+            .count(&state.db)
+            .await?,
     }))
 }
 
@@ -308,6 +343,11 @@ async fn year_extent(
         observations: observation::Entity::find()
             .inner_join(lesson_record::Entity)
             .filter(lesson_record::Column::LessonBlockId.is_in(block_ids))
+            .count(db)
+            .await?,
+        notes: note::Entity::find()
+            .inner_join(enrollment::Entity)
+            .filter(enrollment::Column::SchoolYearId.eq(id))
             .count(db)
             .await?,
         free_periods: school_free_period::Entity::find()

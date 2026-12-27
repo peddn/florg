@@ -23,8 +23,8 @@ use crate::{
     entity::{
         absence, catalog, competency, enrollment, group_membership, learning_group,
         learning_unit::{self, Kind},
-        lesson_block, lesson_record, observation, school_class, school_free_period, school_year,
-        section, student,
+        lesson_block, lesson_record, note, observation, school_class, school_free_period,
+        school_year, section, student,
         student::FormOfAddress,
         subject, technique, timetable, timetable_entry, topic_area,
     },
@@ -32,6 +32,7 @@ use crate::{
     learning_unit::{UnitInput, competencies_of, insert as insert_unit},
     lesson_block::{cancel_block, insert_manual, reconcile, split_block},
     lesson_record::{RecordInput, absences_of, save as save_record},
+    note::{add as add_note, add_to_block},
     observation::{Stars, save as save_rating},
     own_competency::{insert_competency, insert_section},
     school_class::insert as insert_class,
@@ -480,6 +481,7 @@ pub struct Counts {
     pub lesson_records: u64,
     pub absences: u64,
     pub observations: u64,
+    pub notes: u64,
 }
 
 impl Counts {
@@ -496,7 +498,7 @@ impl std::fmt::Display for Counts {
              {} Kataloge mit {} Kompetenzen, {} Schüler, \
              {} Lerngruppen mit {} Mitgliedschaften, {} Stundenpläne mit {} Einträgen, \
              {} Unterrichtsblöcke, {} Themenbereiche, {} Arbeitstechniken, {} Lerneinheiten, \
-             {} Nachweise mit {} Fehlzeiten und {} Beobachtungen",
+             {} Nachweise mit {} Fehlzeiten und {} Beobachtungen, {} Notizen",
             self.school_years,
             self.free_periods,
             self.subjects,
@@ -514,7 +516,8 @@ impl std::fmt::Display for Counts {
             self.learning_units,
             self.lesson_records,
             self.absences,
-            self.observations
+            self.observations,
+            self.notes
         )
     }
 }
@@ -549,6 +552,7 @@ async fn count(db: &impl ConnectionTrait) -> Result<Counts> {
         lesson_records: lesson_record::Entity::find().count(db).await?,
         absences: absence::Entity::find().count(db).await?,
         observations: observation::Entity::find().count(db).await?,
+        notes: note::Entity::find().count(db).await?,
     })
 }
 
@@ -556,6 +560,7 @@ async fn count(db: &impl ConnectionTrait) -> Result<Counts> {
 async fn clear(db: &impl ConnectionTrait) -> Result<()> {
     // Dependent rows first. Assigned competencies and techniques go with
     // their learning unit, topic area or record, absences with their record.
+    note::Entity::delete_many().exec(db).await?;
     observation::Entity::delete_many().exec(db).await?;
     lesson_record::Entity::delete_many().exec(db).await?;
     learning_unit::Entity::delete_many().exec(db).await?;
@@ -719,10 +724,45 @@ fn example_stars(student: usize, competency: usize, block: usize) -> i32 {
     }
 }
 
-/// Ratings of the recorded blocks with a learning unit. The first two
-/// competencies of the unit take turns with the following ones.
+/// Every how many deviations from 3 stars one has a note.
+const NOTED_EVERY: usize = 5;
+
+/// An example text for a note that explains the stars.
+fn example_note(stars: i32, index: usize) -> &'static str {
+    let texts = match stars {
+        5 => [
+            "Hat das Werkstück ohne Hilfe fertiggestellt und danach anderen den Arbeitsschritt erklärt.",
+            "Hat einen Fehler in der Zeichnung selbst gefunden und verbessert.",
+        ],
+        4 => [
+            "Hat sehr genau gearbeitet und die Maße am Ende selbst geprüft.",
+            "War früh fertig und hat den Arbeitsplatz ohne Aufforderung aufgeräumt.",
+        ],
+        2 => [
+            "Hat die Reihenfolge der Arbeitsschritte erst nach mehrmaligem Nachfragen eingehalten.",
+            "War unkonzentriert und musste ein Teil neu anfangen.",
+        ],
+        _ => [
+            "Hat trotz Ermahnung ohne Schutzbrille gearbeitet. Sicherheitsregeln noch einmal besprochen.",
+            "Hatte kein Material dabei und hat kaum mitgearbeitet.",
+        ],
+    };
+    texts[index % texts.len()]
+}
+
+/// Notes without a block for the first students of a class.
+const FREE_NOTES_CLASS: &str = "7a";
+const FREE_NOTES: [&str; 2] = [
+    "Telefonat mit den Eltern: Praktikum in einer Schreinerei ist geplant.",
+    "Möchte im zweiten Halbjahr am Wettbewerb teilnehmen.",
+];
+
+/// Ratings of the recorded blocks with a learning unit, with a few notes.
+/// The first two competencies of the unit take turns with the following
+/// ones.
 async fn insert_ratings(db: &impl ConnectionTrait, group_ids: &HashMap<&str, i32>) -> Result<()> {
     let plans = plans_of(db, group_ids.values().copied().collect()).await?;
+    let mut deviations = 0;
     for (group, _, _) in GROUPS {
         let plan = &plans[&group_ids[group]];
         let competencies = competencies_of(db, &plan.units).await?;
@@ -752,7 +792,19 @@ async fn insert_ratings(db: &impl ConnectionTrait, group_ids: &HashMap<&str, i32
                     }
                 }
             }
+            let deviating: Vec<Stars> = observations
+                .iter()
+                .copied()
+                .filter(|row| row.stars != 3)
+                .collect();
             save_rating(db, block, observations).await?;
+            for row in deviating {
+                deviations += 1;
+                if deviations % NOTED_EVERY == 0 {
+                    let text = example_note(row.stars, deviations / NOTED_EVERY);
+                    add_to_block(db, block, row.student_id, text).await?;
+                }
+            }
         }
     }
     Ok(())
@@ -939,6 +991,10 @@ async fn fill(db: &impl ConnectionTrait, today: NaiveDate) -> Result<String> {
 
     insert_records(db, &group_ids, &techniques, today).await?;
     insert_ratings(db, &group_ids).await?;
+    let date = today.min(year.start_date + Duration::days(20));
+    for (&student_id, text) in students_of[FREE_NOTES_CLASS].iter().zip(FREE_NOTES) {
+        add_note(db, student_id, date, text, today).await?;
+    }
 
     Ok(year.name)
 }

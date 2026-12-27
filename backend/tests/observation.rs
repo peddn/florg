@@ -1,4 +1,5 @@
-//! Ratings of lesson blocks against the HTTP API (concept B1 to B9).
+//! Ratings of lesson blocks, notes and the overview of a student against
+//! the HTTP API (concept B1 to B9, P5).
 
 mod common;
 
@@ -374,7 +375,7 @@ async fn the_overview_shows_everything_about_one_student() {
             "first_name": "Anna", "last_name": null, "form_of_address": "name_only",
             "years": [
                 { "id": 2, "name": "neu", "school_class_name": "8a", "memberships": [],
-                    "absences": [], "sections": [] },
+                    "absences": [], "sections": [], "notes": [] },
                 { "id": 1, "name": "kurz", "school_class_name": null,
                     "memberships": [
                         { "learning_group_name": "7a", "joined_on": null, "left_on": null }
@@ -398,8 +399,160 @@ async fn the_overview_shows_everything_about_one_student() {
                                 { "block_id": c, "date": "2026-09-21", "stars": 3 },
                             ] },
                         ] },
-                    ] },
+                    ],
+                    "notes": [] },
             ]
         })
     );
+}
+
+#[tokio::test]
+async fn notes_need_a_session() {
+    let app = TestApp::with_account().await;
+    for (method, uri) in [
+        ("GET", "/api/lesson-blocks/1/notes"),
+        ("POST", "/api/lesson-blocks/1/notes"),
+        ("POST", "/api/students/1/notes"),
+        ("PUT", "/api/notes/1"),
+        ("DELETE", "/api/notes/1"),
+    ] {
+        let body = value!({ "student_id": 1, "date": "2026-09-07", "text": "x" });
+        let response = app
+            .send(&mut Browser::default(), method, uri, Some(body))
+            .await;
+        assert_eq!(
+            response.status(),
+            StatusCode::UNAUTHORIZED,
+            "{method} {uri}"
+        );
+    }
+}
+
+#[tokio::test]
+async fn notes_of_a_block_need_its_record_and_outlive_it() {
+    let mut f = Fixture::new().await;
+    let uri = format!("/api/lesson-blocks/{}/notes", f.blocks[0]);
+    let note = |student: i32, text: &str| value!({ "student_id": student, "text": text });
+    let message = f.refused("POST", &uri, note(1, "x")).await;
+    assert!(message.contains("Nachweis"), "{message}");
+    f.refused("GET", &uri, Value::Null).await;
+
+    // A missing student can have a note as well.
+    f.hold(0, value!(1), value!([2])).await;
+    f.ok("POST", &uri, note(2, " fehlt oft ")).await;
+    f.ok("POST", &uri, note(1, "hilft anderen")).await;
+    for (bad, part) in [
+        (note(1, "  "), "fehlt"),
+        (note(1, &"x".repeat(2001)), "2000"),
+        (note(99, "x"), "Lerngruppe"),
+    ] {
+        let message = f.refused("POST", &uri, bad).await;
+        assert!(message.contains(part), "{message}");
+    }
+    let shown = f.ok("GET", &uri, Value::Null).await;
+    assert_eq!(shown["students"].as_array().unwrap().len(), 2);
+    assert_eq!(
+        shown["notes"],
+        value!([
+            { "id": 2, "student_id": 1, "text": "hilft anderen" },
+            { "id": 1, "student_id": 2, "text": "fehlt oft" },
+        ])
+    );
+    let week = "/api/school-years/1/week?day=2026-09-07";
+    let week = f.ok("GET", week, Value::Null).await;
+    assert_eq!(week["days"][0]["blocks"][0]["record"]["note_count"], 2);
+
+    // The date stays that of the block while there is one.
+    let change = value!({ "date": "2026-09-01", "text": "neu" });
+    f.ok("PUT", "/api/notes/2", change.clone()).await;
+    let overview = "/api/students/1/overview";
+    let shown = f.ok("GET", overview, Value::Null).await;
+    assert_eq!(
+        shown["years"][0]["notes"],
+        value!([{ "id": 2, "date": "2026-09-07", "text": "neu",
+            "block_id": f.blocks[0], "learning_group_name": "7a" }])
+    );
+    let record = f.record(0);
+    f.ok("DELETE", &record, Value::Null).await;
+    f.ok("PUT", "/api/notes/2", change).await;
+    let shown = f.ok("GET", overview, Value::Null).await;
+    assert_eq!(
+        shown["years"][0]["notes"],
+        value!([{ "id": 2, "date": "2026-09-01", "text": "neu",
+            "block_id": null, "learning_group_name": null }])
+    );
+    f.ok("DELETE", "/api/notes/2", Value::Null).await;
+    f.refused("DELETE", "/api/notes/2", Value::Null).await;
+    f.refused("PUT", "/api/notes/2", value!({ "text": "x" }))
+        .await;
+}
+
+#[tokio::test]
+async fn notes_without_a_block_belong_to_the_school_year_of_their_date() {
+    let mut f = Fixture::new().await;
+    // An earlier school year with Anna in it.
+    let year = value!({ "name": "alt", "start_date": "2025-09-16", "end_date": "2026-07-31" });
+    f.ok("POST", "/api/school-years", year).await;
+    f.ok(
+        "POST",
+        "/api/school-years/2/students/transfer",
+        value!({ "student_ids": [1], "school_class_id": null }),
+    )
+    .await;
+    let uri = "/api/students/1/notes";
+    for date in ["2025-08-01", "2026-08-20", "2026-09-07"] {
+        f.ok("POST", uri, value!({ "date": date, "text": date }))
+            .await;
+    }
+    let message = f
+        .refused("POST", uri, value!({ "date": "2999-01-01", "text": "x" }))
+        .await;
+    assert!(message.contains("Zukunft"), "{message}");
+    f.refused(
+        "POST",
+        "/api/students/99/notes",
+        value!({ "date": "2026-09-07", "text": "x" }),
+    )
+    .await;
+
+    let dates = |shown: &Value, year: usize| -> Vec<String> {
+        shown["years"][year]["notes"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|note| note["date"].as_str().unwrap().to_owned())
+            .collect()
+    };
+    let overview = "/api/students/1/overview";
+    let shown = f.ok("GET", overview, Value::Null).await;
+    assert_eq!(dates(&shown, 0), ["2026-09-07"]);
+    assert_eq!(dates(&shown, 1), ["2025-08-01", "2026-08-20"]);
+    // Another date can move it to another school year.
+    let moved = value!({ "date": "2026-07-01", "text": "x" });
+    f.ok("PUT", "/api/notes/3", moved).await;
+    let shown = f.ok("GET", overview, Value::Null).await;
+    assert_eq!(dates(&shown, 0), Vec::<String>::new());
+
+    // Notes never disappear unnoticed.
+    let message = f
+        .refused("DELETE", "/api/school-years/2/students/1", Value::Null)
+        .await;
+    assert!(message.contains("Notizen"), "{message}");
+    let extent = f.ok("GET", "/api/students/1/deletion", Value::Null).await;
+    assert_eq!(extent["notes"], 3);
+    let extent = f
+        .ok("GET", "/api/school-years/1/deletion", Value::Null)
+        .await;
+    assert_eq!(extent["notes"], 0);
+    f.ok("DELETE", "/api/school-years/2", value!({ "name": "alt" }))
+        .await;
+    let extent = f.ok("GET", "/api/students/1/deletion", Value::Null).await;
+    assert_eq!(extent["notes"], 0);
+    f.ok(
+        "POST",
+        uri,
+        value!({ "date": "2026-09-07", "text": "bleibt" }),
+    )
+    .await;
+    f.ok("DELETE", "/api/students/1", Value::Null).await;
 }

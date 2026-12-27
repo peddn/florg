@@ -17,8 +17,9 @@ const props = defineProps({
   busy: { type: Boolean, default: false },
   error: { type: String, default: null },
 })
-// `hold` confirms the block as planned, `edit` opens the record.
-const emit = defineEmits(['hold', 'edit'])
+// `hold` confirms the block as planned, `edit` opens the record, `notes`
+// the notes.
+const emit = defineEmits(['hold', 'edit', 'notes'])
 
 const techniques = computed(
   () => (props.block.record ?? props.block.learning_unit)?.techniques ?? [],
@@ -132,6 +133,15 @@ const absentCount = computed(() => props.block.record?.absent_student_ids.length
         >
           {{ rated ? 'Bewertung ändern' : 'Bewerten' }}
         </RouterLink>
+        <!-- Only how many: the texts must not show on a projector (B8b). -->
+        <button
+          v-if="block.record"
+          type="button"
+          class="-mx-2 rounded-lg px-2 py-1 font-medium text-teal-800 hover:bg-teal-50"
+          @click="emit('notes')"
+        >
+          Notizen<template v-if="block.record.note_count"> ({{ block.record.note_count }})</template>
+        </button>
       </div>
       <p v-if="error" class="mt-2 text-red-700" role="alert">{{ error }}</p>
     </footer>

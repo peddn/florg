@@ -5,16 +5,19 @@
 import { computed, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
+import BlockNotesDialog from '../components/BlockNotesDialog.vue'
 import BusyButton from '../components/BusyButton.vue'
 import ConfirmDialog from '../components/ConfirmDialog.vue'
 import StarRating from '../components/StarRating.vue'
 import { countOf, formatDate, fullName, periodRange } from '../format'
+import { useBlockNotesStore } from '../stores/blockNotes'
 import { useRatingStore } from '../stores/rating'
 
 const MAX_FOCUS = 3
 const DEFAULT_STARS = 3
 
 const store = useRatingStore()
+const blockNotes = useBlockNotesStore()
 const route = useRoute()
 const router = useRouter()
 
@@ -34,6 +37,8 @@ const focusIds = ref([])
 const choosing = ref(false)
 // Place of the competency a phone shows.
 const current = ref(0)
+// The student whose notes are open, or null.
+const noteStudent = ref(null)
 // Stars that differ from the default, by `keyOf`.
 const stars = reactive(new Map())
 
@@ -48,12 +53,16 @@ watch(
     ready.value = false
     loadError.value = null
     error.value = null
-    const result = await store.load(Number(blockId))
+    noteStudent.value = null
+    const [result, notes] = await Promise.all([
+      store.load(Number(blockId)),
+      blockNotes.load(Number(blockId)),
+    ])
     if (!result.current) {
       return
     }
-    loadError.value = result.message
-    if (!result.ok) {
+    loadError.value = result.message ?? notes.message
+    if (loadError.value) {
       return
     }
     focusIds.value = [...result.data.focus_ids]
@@ -89,6 +98,20 @@ const deviations = computed(
       .filter((value) => value !== DEFAULT_STARS).length,
 )
 
+const deviates = (studentId) =>
+  focus.value.some(({ id }) => starsOf(id, studentId) !== DEFAULT_STARS)
+const noteCount = (studentId) =>
+  blockNotes.notes.filter((note) => note.student_id === studentId).length
+// Deviating students without a note yet: a reminder, never a duty (B8c).
+const unexplained = computed(
+  () => rating.value.students.filter(({ id }) => deviates(id) && noteCount(id) === 0).length,
+)
+
+const blockText = computed(
+  () =>
+    `${rating.value.learning_group_name}, ${formatDate(rating.value.date)}, ${periodRange(rating.value)}`,
+)
+
 // Students who count as present only since the block was rated (D-O6).
 const added = computed(() => {
   const rated = new Set(rating.value.observations.map((row) => row.student_id))
@@ -110,6 +133,23 @@ const weekLink = computed(() => ({
   params: { yearId: route.params.yearId, date: rating.value?.date },
   hash: rating.value ? `#block-${store.blockId}` : '',
 }))
+
+function noteLabel(studentId) {
+  const count = noteCount(studentId)
+  if (count > 0) {
+    return countOf(count, 'Notiz', 'Notizen')
+  }
+  return deviates(studentId) ? 'Notiz schreiben' : 'Notiz'
+}
+
+function noteClass(studentId) {
+  if (noteCount(studentId) > 0) {
+    return 'font-medium text-teal-800 hover:bg-teal-50'
+  }
+  return deviates(studentId)
+    ? 'bg-amber-100 font-medium text-amber-900 hover:bg-amber-200'
+    : 'font-normal text-slate-500 hover:bg-slate-100'
+}
 
 async function save() {
   saving.value = true
@@ -285,10 +325,23 @@ const primaryClass = 'rounded-lg bg-teal-700 px-4 py-2 font-medium text-white ho
                   data-testid="rating-row"
                 >
                   <th scope="row" class="px-3 py-1 text-left font-medium wrap-anywhere">
-                    {{ fullName(student) }}
-                    <span v-if="severalClasses" class="text-sm font-normal text-slate-500">
-                      {{ student.school_class_name }}
-                    </span>
+                    <div class="lg:flex lg:items-center lg:justify-between lg:gap-3">
+                      <span class="block">
+                        {{ fullName(student) }}
+                        <span v-if="severalClasses" class="text-sm font-normal text-slate-500">
+                          {{ student.school_class_name }}
+                        </span>
+                      </span>
+                      <button
+                        type="button"
+                        class="-ml-2 shrink-0 rounded-lg px-2 py-1 text-sm lg:ml-0"
+                        :class="noteClass(student.id)"
+                        :aria-label="`${noteLabel(student.id)}: ${fullName(student)}`"
+                        @click="noteStudent = student"
+                      >
+                        {{ noteLabel(student.id) }}
+                      </button>
+                    </div>
                   </th>
                   <td
                     v-for="(competency, index) in focus"
@@ -315,6 +368,16 @@ const primaryClass = 'rounded-lg bg-teal-700 px-4 py-2 font-medium text-white ho
             <p class="mb-2 text-sm text-slate-600" data-testid="deviations">
               {{ deviations ? countOf(deviations, 'Abweichung', 'Abweichungen') : 'Keine Abweichung' }}
               von 3 Sternen.
+              <template v-if="unexplained">
+                {{
+                  countOf(
+                    unexplained,
+                    'Schüler mit Abweichung hat',
+                    'Schüler mit Abweichung haben',
+                  )
+                }}
+                noch keine Notiz.
+              </template>
               <template v-if="dropped">
                 Beim Speichern entfallen die Sterne der abgewählten Kompetenz.
               </template>
@@ -363,10 +426,18 @@ const primaryClass = 'rounded-lg bg-teal-700 px-4 py-2 font-medium text-white ho
         </template>
       </template>
 
+      <BlockNotesDialog
+        v-if="noteStudent"
+        :block-id="store.blockId"
+        :description="blockText"
+        :student="noteStudent"
+        @close="noteStudent = null"
+      />
+
       <ConfirmDialog
         v-model:open="askRemove"
         title="Bewertung entfernen?"
-        message="Alle Sterne dieses Blocks werden gelöscht. Der Nachweis bleibt."
+        message="Alle Sterne dieses Blocks werden gelöscht. Nachweis und Notizen bleiben."
         confirm-label="Entfernen"
         :busy="removing"
         :error="removeError"

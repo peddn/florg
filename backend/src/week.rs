@@ -26,6 +26,7 @@ use crate::{
     learning_unit::techniques_of,
     lesson_block::cycle_weeks,
     lesson_record::{self, today},
+    note::note_counts_of,
     observation::rated_students_of,
     school_year::{find_periods, find_year},
     technique::load_all,
@@ -120,6 +121,8 @@ struct Record {
     absent_student_ids: Vec<i32>,
     /// Empty without a rating (D-O1).
     rated_student_ids: BTreeSet<i32>,
+    /// Only how many: the texts must not show on a projector (B8b).
+    note_count: i64,
 }
 
 /// The day whose week is shown first: `day` or the next school day after
@@ -198,7 +201,8 @@ async fn load(
         .collect();
     let mut record_techniques = lesson_record::techniques_of(db, record_ids.clone()).await?;
     let mut absences = lesson_record::absences_of(db, record_ids.clone()).await?;
-    let mut rated_students = rated_students_of(db, record_ids).await?;
+    let mut rated_students = rated_students_of(db, record_ids.clone()).await?;
+    let note_counts = note_counts_of(db, record_ids).await?;
     let techniques = load_all(db).await?;
     let names_of = |ids: &[i32]| -> Vec<String> {
         techniques
@@ -237,6 +241,7 @@ async fn load(
                 technique_ids,
                 absent_student_ids: absences.remove(&record.id).unwrap_or_default(),
                 rated_student_ids: rated_students.remove(&record.id).unwrap_or_default(),
+                note_count: note_counts.get(&record.id).copied().unwrap_or(0),
             }
         });
         let active = block.status != Status::Cancelled;

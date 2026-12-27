@@ -7,8 +7,9 @@ export const useReportTextsStore = defineStore('reportTexts', {
   state: () => ({
     groupId: null,
     typeId: null,
-    // { learning_group_name, subject_name, students: [{ id, first_name,
-    // last_name, school_class_name, left_on, saved }] }. `null` until loaded.
+    // { learning_group_name, subject_name, school_year_name,
+    // report_type_name, students: [{ id, first_name, last_name,
+    // school_class_name, left_on, text }] }. `null` until loaded.
     list: null,
     // The open student: { text, sections: [{ id, catalog_title, number,
     // title, stars, level, sentences }], suggestion: [{ section_id, level }],
@@ -51,21 +52,22 @@ export const useReportTextsStore = defineStore('reportTexts', {
     async save(studentId, text) {
       const result = await api('PUT', this.uri(studentId), { text })
       if (result.ok) {
-        this.mark(studentId, true)
+        this.keep(studentId, text)
       }
       return result
     },
     async remove(studentId) {
       const result = await api('DELETE', this.uri(studentId))
       if (result.ok) {
-        this.mark(studentId, false)
+        this.keep(studentId, null)
       }
       return result
     },
-    mark(studentId, saved) {
+    // Updates the list after a change.
+    keep(studentId, text) {
       const student = this.list?.students.find(({ id }) => id === studentId)
       if (student) {
-        student.saved = saved
+        student.text = text
       }
     },
   },

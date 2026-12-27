@@ -245,9 +245,11 @@ async fn a_text_is_saved_per_subject_and_report_type() {
     let list = f.get(YEAR).await;
     assert_eq!(list["learning_group_name"], "7a");
     assert_eq!(list["subject_name"], "Technik");
+    assert_eq!(list["school_year_name"], "kurz");
+    assert_eq!(list["report_type_name"], "Jahreszeugnis");
     assert_eq!(list["students"][0]["first_name"], "Anna");
-    assert_eq!(list["students"][0]["saved"], true);
-    assert_eq!(list["students"][1]["saved"], false);
+    assert_eq!(list["students"][0]["text"], "Zwei.");
+    assert_eq!(list["students"][1]["text"], Value::Null);
     // The same text in the other group of the subject, none elsewhere.
     let other = "/api/learning-groups/2/report-texts/2/1";
     assert_eq!(f.get(other).await["text"], "Zwei.");

@@ -210,9 +210,9 @@ Nicht im Startkatalog: 1.1 und alle weiteren entwicklungsbezogenen Abschnitte, 1
 - S1: Satzbausteine hängen am Abschnitt, nicht an der einzelnen Kompetenz. Für den Startkatalog sind das 13 Satzgruppen. Auch eigene Abschnitte (K7) können Sätze haben. Sätze sind nie Pflicht: Ein Lehrplan ohne Sätze lässt sich überall sonst nutzen, und fehlt beim Zeugnis ein Satz, zeigt florg das an.
 - S2: Je Abschnitt gibt es 5 Stufen, deckungsgleich mit den Sternen.
 - S3: Zeugnisarten sind konfigurierbar. Vorbelegt sind Zwischenzeugnis und Jahreszeugnis. Jede hat Namen, Zeitraum, Zielzahl an Sätzen (vorbelegt 6) und Mindestzahl an Bewertungen (S9). Der Zeitraum ist das erste Halbjahr (Z1b) oder das ganze Schuljahr. Wird eine Zeugnisart gelöscht, werden ihre Sätze mitgelöscht, und die Rückfrage nennt ihre Zahl. Gibt es zu ihr gespeicherte Zeugnistexte, lässt sie sich nicht löschen.
-- S4: Jede Zeugnisart hat eigene Texte je Abschnitt und Stufe. florg wandelt keine Zeitformen automatisch um, weil die Unterschiede schulspezifisch sind.
+- S4: Jede Zeugnisart hat eigene Texte je Abschnitt und Stufe. florg wandelt keine Zeitformen automatisch um, weil die Unterschiede schulspezifisch sind und manche Sätze dabei ihren Sinn ändern.
 - S5: Die Sätze einer Zeugnisart lassen sich in eine andere kopieren und dort anpassen. Gefüllt werden nur leere Stellen, vorhandene Sätze bleiben.
-- S6: Umfang für den Start: 13 Abschnitte × 5 Stufen × 2 Zeugnisarten = 130 Sätze.
+- S6: Umfang für den Start: 13 Abschnitte × 5 Stufen × 2 Zeugnisarten = 130 Sätze. Die Sätze fürs Zwischenzeugnis stehen im Präsens, die fürs Jahreszeugnis im Präteritum. Braucht eine Schule beide in derselben Zeitform, werden sie kopiert (S5).
 - S7: Ein Satzbaustein enthält zwei Arten von Platzhaltern:
   - `{Name}` steht für den Schüler. Beim ersten Mal im Zeugnistext wird daraus der Vorname, danach "er" oder "sie", am Satzanfang großgeschrieben. Bei Anrede "nur Vorname" wird immer der Vorname gesetzt.
   - `{seinen/ihren}` nennt die Formen für "er" und "sie" ausgeschrieben, weil sie sich je nach Satz ändern. Das geht mit jedem Wort, z. B. `{ihm/ihr}` oder `{ein Schüler/eine Schülerin}`. Eine dritte Form gilt für "nur Vorname", z. B. `{seinen/ihren/den}`. Fehlt sie, bleibt die Stelle als `[seinen/ihren]` stehen, und der Lehrer ergänzt sie im fertigen Text.
@@ -224,7 +224,7 @@ Nicht im Startkatalog: 1.1 und alle weiteren entwicklungsbezogenen Abschnitte, 1
 - S11: Die Reihenfolge der Sätze folgt der Katalogreihenfolge und ist änderbar.
 - S12: Das Ergebnis ist ein editierbarer Fließtext. Die Notizen zum Schüler stehen beim Bearbeiten daneben.
 - S12a: Gespeichert wird nur der fertige Text, nicht die Auswahl der Abschnitte. Spätere Beobachtungen und geänderte Sätze ändern ihn nicht. Ein neu erstellter Text ersetzt einen vorhandenen erst nach Rückfrage.
-- S13: Der fertige Text wird je Schüler, Fach und Zeugnisart gespeichert und als Text kopierbar oder als Liste je Gruppe ausgegeben. florg erzeugt nicht das amtliche Zeugnisformular.
+- S13: Der fertige Text wird je Schüler, Fach und Zeugnisart gespeichert und als Text kopierbar oder als Liste je Gruppe ausgegeben, zum Drucken, als PDF und als Text. Die Liste enthält je Schüler Name und Text, in der Reihenfolge der Schülerliste. Schüler ohne gespeicherten Text stehen nicht darin; florg nennt sie nur am Bildschirm. florg erzeugt nicht das amtliche Zeugnisformular.
 - S14: Satzsammlungen lassen sich als Datei exportieren und importieren. Lehrplan und Satzsammlung sind getrennte Dateien, weil der Lehrplan amtlich und unveränderlich ist, die Sätze aber je Schule verschieden sind. Sätze eines Lehrplans erkennt florg an Lehrplan und Abschnittsnummer, Sätze eigener Abschnitte am Titel. Sie setzen ihren Lehrplan voraus. Liefert florg zu einem Lehrplan Sätze mit, werden sie auf Wunsch gleich mit ihm importiert. Vorhandene Sätze überschreibt ein Import nie ungefragt: Er füllt leere Stellen, und wo ein Satz abweicht, zeigt die Vorschau beide, und der Lehrer kreuzt einzeln an, was ersetzt wird. Zeugnisarten und eigene Abschnitte erkennt florg am Namen und legt fehlende an. Fehlt der Lehrplan, werden seine Sätze übersprungen, und die Vorschau weist darauf hin.
 - S15 (optional): Für einzelne Kompetenzen kann ein eigener Satz hinterlegt werden, der bei 1 oder 5 Sternen vorgeschlagen wird.
 
@@ -426,7 +426,8 @@ Stufe 1 wäre als ein einziger Pull Request zu groß zum Testen. Sie wird deshal
 | 5A | Zeugnisarten und Satzbausteine, Ende des ersten Halbjahres (S1 bis S4, S7, Z1b) | Sätze je Abschnitt und Stufe schreiben, mit Vorschau je Anrede | erledigt |
 | 5B | Satzsammlung als Datei, Kopieren zwischen Zeugnisarten, mitgelieferte Sätze fürs Jahreszeugnis (S5, S14) | Einen Lehrplan mit seinen Sätzen importieren | erledigt |
 | 5C | Zeugnistexte je Schüler (S8 bis S12), in Schülerübersicht und Löschung | Einen Text vorschlagen lassen, bearbeiten und speichern | erledigt |
-| 5D | Ausgabe je Lerngruppe (S13), mitgelieferte Sätze fürs Zwischenzeugnis | Alle Texte einer Gruppe drucken und kopieren | offen |
+| 5D | Ausgabe je Lerngruppe (S13) | Alle Texte einer Gruppe drucken und kopieren | erledigt |
+| 5E | Mitgelieferte Sätze im Präsens fürs Zwischenzeugnis und im Präteritum fürs Jahreszeugnis (S6), "Alle ankreuzen" beim Import | Beide Zeugnisarten mit passenden Sätzen importieren | offen |
 
 ## 15 Arbeitsregeln für die Umsetzung
 

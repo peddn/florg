@@ -14,6 +14,9 @@ export const usePhrasesStore = defineStore('phrases', {
     // texts }] }]. `texts` has one place per level, null without a phrase.
     // `null` until loaded.
     catalogs: null,
+    // Phrases that come with florg: [{ title, version, phrase_count,
+    // catalog_exists, json }]. `null` until loaded.
+    included: null,
   }),
   getters: {
     type: (state) => state.types?.find((type) => type.id === state.typeId) ?? null,
@@ -83,6 +86,36 @@ export const usePhrasesStore = defineStore('phrases', {
       if (result.ok) {
         section.texts = result.data
         await this.loadTypes()
+      }
+      return result
+    },
+    async loadIncluded() {
+      const result = await api('GET', '/phrases/included')
+      if (result.ok) {
+        this.included = result.data
+      }
+      return result
+    },
+    // Answers with what an import does. A dry run changes nothing. `replace`
+    // holds the indexes of the conflicts in which the file wins.
+    async importFile(json, dryRun, replace = []) {
+      const result = await api('POST', '/phrases/import', { json, dry_run: dryRun, replace })
+      if (result.ok && result.data.imported) {
+        await this.load()
+      }
+      return result
+    },
+    // Answers with the content of the file.
+    exportTypes(ids) {
+      return api('POST', '/phrases/export', { report_type_ids: ids })
+    },
+    // Fills the empty places of the shown report type from another one.
+    async copyFrom(id) {
+      const result = await api('POST', `/report-types/${this.typeId}/phrases/copy`, {
+        from_id: id,
+      })
+      if (result.ok) {
+        await this.load()
       }
       return result
     },

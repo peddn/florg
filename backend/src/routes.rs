@@ -11,9 +11,9 @@ use tower_http::{
 
 use crate::{
     AppState, auth, catalog, deletion, learning_group, learning_unit, learning_unit_file,
-    lesson_block, lesson_record, note, observation, own_competency, phrase, record_list,
-    report_type, school_class, school_year, student, student_overview, subject, technique,
-    timetable, topic_area, week,
+    lesson_block, lesson_record, note, observation, own_competency, phrase, phrase_file,
+    record_list, report_type, school_class, school_year, student, student_overview, subject,
+    technique, timetable, topic_area, week,
 };
 
 /// Builds the application router.
@@ -46,6 +46,7 @@ pub fn router(state: AppState, frontend_dir: Option<&Path>) -> Router {
         .merge(record_list::routes())
         .merge(report_type::routes())
         .merge(phrase::routes())
+        .merge(phrase_file::routes())
         .merge(week::routes())
         .merge(deletion::routes());
     let protected = auth::http::with_session_check(protected, state.clone());

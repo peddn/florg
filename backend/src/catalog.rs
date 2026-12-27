@@ -23,6 +23,7 @@ use crate::{
         topic_area_competency,
     },
     error::ApiError,
+    phrase_file::{self, PhraseFile},
 };
 
 /// The catalog that comes with florg (concept, 3.3). It is imported like
@@ -143,6 +144,9 @@ struct ImportInput {
     json: String,
     /// Only show what would happen (D-K2).
     dry_run: bool,
+    /// Also import the phrases that come with florg for this catalog (S14).
+    #[serde(default)]
+    with_phrases: bool,
 }
 
 #[derive(Serialize)]
@@ -150,6 +154,8 @@ struct ImportResult {
     catalog: CatalogTree,
     /// German explanations. With any error nothing is created.
     errors: Vec<String>,
+    /// Phrases that come with florg for this catalog.
+    included_phrase_count: usize,
     /// Whether the catalog was created.
     imported: bool,
 }
@@ -679,20 +685,29 @@ async fn import(
     let file = parse(&input.json)?;
     let transaction = state.db.begin().await?;
     let errors = check(&transaction, &file).await?;
+    let phrases = phrase_file::included_for(&file.key)?;
+    let included_phrase_count = phrases.as_ref().map_or(0, PhraseFile::phrase_count);
     if input.dry_run || !errors.is_empty() {
         return Ok(Json(ImportResult {
             catalog: file.into(),
             errors,
+            included_phrase_count,
             imported: false,
         }));
     }
     let id = insert(&transaction, &file).await?;
+    if input.with_phrases
+        && let Some(phrases) = phrases
+    {
+        phrase_file::import_valid(&transaction, &phrases).await?;
+    }
     let catalog = find(&transaction, id).await?;
     let catalog = load_tree(&transaction, catalog).await?;
     transaction.commit().await?;
     Ok(Json(ImportResult {
         catalog,
         errors,
+        included_phrase_count,
         imported: true,
     }))
 }

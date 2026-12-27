@@ -26,6 +26,7 @@ pub mod note;
 pub mod observation;
 pub mod own_competency;
 pub mod phrase;
+pub mod phrase_file;
 pub mod placeholder;
 pub mod record_list;
 pub mod report_type;

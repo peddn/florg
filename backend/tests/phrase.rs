@@ -87,6 +87,10 @@ async fn endpoints_need_a_session() {
         ("GET", "/api/report-types/1/phrases"),
         ("PUT", "/api/report-types/1/sections/1/phrases"),
         ("GET", "/api/phrases/preview?text=x"),
+        ("POST", "/api/report-types/1/phrases/copy"),
+        ("POST", "/api/phrases/export"),
+        ("POST", "/api/phrases/import"),
+        ("GET", "/api/phrases/included"),
     ] {
         let response = app.send(&mut browser, method, uri, None).await;
         assert_eq!(
@@ -233,4 +237,181 @@ async fn the_preview_shows_every_form_of_address() {
     let preview = s.get("/api/phrases/preview?text=%7BVorname%7D").await;
     assert_eq!(preview["lines"], value!([]));
     assert!(preview["error"].as_str().unwrap().contains("{Vorname}"));
+}
+
+/// Texts of a section with the given number, or null if it is not listed.
+fn texts(catalogs: &Value, number: &str) -> Value {
+    catalogs
+        .as_array()
+        .unwrap()
+        .iter()
+        .flat_map(|catalog| catalog["sections"].as_array().unwrap())
+        .find(|section| section["number"] == number)
+        .map_or(Value::Null, |section| section["texts"].clone())
+}
+
+fn import(json: &str, dry_run: bool, replace: Value) -> Value {
+    value!({ "json": json, "dry_run": dry_run, "replace": replace })
+}
+
+const IMPORT: &str = "/api/phrases/import";
+const EXPORT: &str = "/api/phrases/export";
+
+#[tokio::test]
+async fn a_curriculum_brings_its_phrases_on_request() {
+    let mut s = Session::new().await;
+    let uri = "/api/catalogs/import";
+    let mut body = value!({ "json": STARTER_CATALOG, "dry_run": true, "with_phrases": true });
+    let preview = s.send("POST", uri, body.clone(), OK).await;
+    assert_eq!(preview["included_phrase_count"], 65);
+    assert_eq!(s.get(TYPES).await[1]["phrase_count"], 0);
+    let included = s.get("/api/phrases/included").await;
+    assert_eq!(included[0]["catalog_exists"], false);
+    assert_eq!(included[0]["phrase_count"], 65);
+
+    // Without the curriculum its phrases are left out.
+    let json = included[0]["json"].as_str().unwrap().to_owned();
+    let result = s
+        .send("POST", IMPORT, import(&json, true, value!([])), OK)
+        .await;
+    assert_eq!(result["new_count"], 0);
+    assert_eq!(result["skipped_count"], 65);
+    assert_eq!(result["missing_catalogs"][0]["title"], included[0]["title"]);
+
+    body["dry_run"] = value!(false);
+    s.send("POST", uri, body, OK).await;
+    let types = s.get(TYPES).await;
+    assert_eq!(types[0]["phrase_count"], 0);
+    assert_eq!(types[1]["phrase_count"], 65);
+    let included = s.get("/api/phrases/included").await;
+    assert_eq!(included[0]["catalog_exists"], true);
+}
+
+#[tokio::test]
+async fn an_import_fills_gaps_and_replaces_only_what_is_chosen() {
+    let mut s = Session::new().await;
+    let body = value!({ "json": STARTER_CATALOG, "dry_run": false, "with_phrases": true });
+    s.send("POST", "/api/catalogs/import", body, OK).await;
+    let included = s.get("/api/phrases/included").await;
+    let json = included[0]["json"].as_str().unwrap().to_owned();
+    let catalogs = s.get(&format!("{TYPES}/2/phrases")).await;
+    let section = catalogs[0]["sections"][0].clone();
+    let number = section["number"].as_str().unwrap();
+    let original = section["texts"].clone();
+
+    // One gap and two phrases of the teacher.
+    let mut own = original.clone();
+    own[0] = Value::Null;
+    own[1] = value!("{Name} zwei.");
+    own[2] = value!("{Name} drei.");
+    s.save(&value!(2), &section["id"], own, OK).await;
+
+    let preview = s
+        .send("POST", IMPORT, import(&json, true, value!([])), OK)
+        .await;
+    assert_eq!(preview["imported"], false);
+    assert_eq!(preview["new_count"], 1);
+    assert_eq!(preview["same_count"], 62);
+    let conflicts = preview["conflicts"].as_array().unwrap();
+    assert_eq!(conflicts.len(), 2);
+    assert_eq!(conflicts[0]["current"], "{Name} zwei.");
+    assert_eq!(conflicts[0]["new"], original[1]);
+    assert_eq!(conflicts[0]["level"], 2);
+
+    let chosen = value!([conflicts[1]["index"]]);
+    let result = s
+        .send("POST", IMPORT, import(&json, false, chosen), OK)
+        .await;
+    assert_eq!(result["imported"], true);
+    let catalogs = s.get(&format!("{TYPES}/2/phrases")).await;
+    let mut expected = original;
+    expected[1] = value!("{Name} zwei.");
+    assert_eq!(texts(&catalogs, number), expected);
+}
+
+#[tokio::test]
+async fn an_export_moves_to_another_instance() {
+    let mut s = Session::new().await;
+    let body = value!({ "json": STARTER_CATALOG, "dry_run": false });
+    s.send("POST", "/api/catalogs/import", body.clone(), OK)
+        .await;
+    let own = s.own_section("Ordnung").await;
+    let mine = value!([null, null, "{Name} hilft.", null, null]);
+    let nothing = value!({ "report_type_ids": [1, 2] });
+    s.send("POST", EXPORT, nothing, INVALID).await;
+    let internship = s.send("POST", TYPES, input("Praktikum"), CREATED).await;
+    for kind in [&value!(1), &internship["id"]] {
+        s.save(kind, &own, mine.clone(), OK).await;
+        s.save(kind, &value!(1), mine.clone(), OK).await;
+    }
+    let ids = value!({ "report_type_ids": [1, internship["id"]] });
+    let file = s.send("POST", EXPORT, ids, OK).await;
+    assert_eq!(file["catalogs"].as_array().unwrap().len(), 1);
+    let unknown = value!({ "report_type_ids": [99] });
+    s.send("POST", EXPORT, unknown, NOT_FOUND).await;
+
+    // The other instance has neither the section nor the report type.
+    let mut other = Session::new().await;
+    other.send("POST", "/api/catalogs/import", body, OK).await;
+    let json = file.to_string();
+    let preview = other
+        .send("POST", IMPORT, import(&json, true, value!([])), OK)
+        .await;
+    assert_eq!(preview["new_count"], 4);
+    assert_eq!(preview["new_report_types"], value!(["Praktikum"]));
+    assert_eq!(preview["new_own_sections"], value!(["Ordnung"]));
+    assert_eq!(other.get(TYPES).await.as_array().unwrap().len(), 2);
+    other
+        .send("POST", IMPORT, import(&json, false, value!([])), OK)
+        .await;
+    let types = other.get(TYPES).await;
+    assert_eq!(types[2]["name"], "Praktikum");
+    assert_eq!(types[2]["sentence_count"], 5);
+    assert_eq!(types[2]["phrase_count"], 2);
+    let catalogs = other.get(&format!("{TYPES}/3/phrases")).await;
+    assert_eq!(texts(&catalogs, "E1"), mine);
+
+    // Nothing is left to do, and a second export is the same file.
+    let again = other
+        .send("POST", IMPORT, import(&json, false, value!([])), OK)
+        .await;
+    assert_eq!(again["new_count"], 0);
+    assert_eq!(again["same_count"], 4);
+    let ids = value!({ "report_type_ids": [1, 3] });
+    assert_eq!(other.send("POST", EXPORT, ids, OK).await, file);
+
+    // A file with an error changes nothing.
+    let broken = json.replace("{Name} hilft.", "{Vorname} hilft.");
+    let result = other
+        .send("POST", IMPORT, import(&broken, false, value!([])), OK)
+        .await;
+    assert_eq!(result["imported"], false);
+    assert_eq!(result["errors"].as_array().unwrap().len(), 4);
+}
+
+#[tokio::test]
+async fn phrases_are_copied_into_empty_places() {
+    let mut s = Session::new().await;
+    let own = s.own_section("Ordnung").await;
+    let (first, second) = (value!(1), value!(2));
+    let source = value!(["{Name} eins.", "{Name} zwei.", null, null, null]);
+    let target = value!([null, "{Name} bleibt.", null, "{Name} vier.", null]);
+    s.save(&second, &own, source.clone(), OK).await;
+    s.save(&first, &own, target, OK).await;
+
+    let uri = format!("{TYPES}/1/phrases/copy");
+    let result = s.send("POST", &uri, value!({ "from_id": 2 }), OK).await;
+    assert_eq!(result["copied_count"], 1);
+    let copied = s.get(&format!("{TYPES}/1/phrases")).await;
+    assert_eq!(
+        texts(&copied, "E1"),
+        value!(["{Name} eins.", "{Name} bleibt.", null, "{Name} vier.", null])
+    );
+    let kept = s.get(&format!("{TYPES}/2/phrases")).await;
+    assert_eq!(texts(&kept, "E1"), source);
+
+    s.send("POST", &uri, value!({ "from_id": 1 }), INVALID)
+        .await;
+    s.send("POST", &uri, value!({ "from_id": 99 }), NOT_FOUND)
+        .await;
 }

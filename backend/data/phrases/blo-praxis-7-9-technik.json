@@ -1,0 +1,165 @@
+{
+  "format": "florg-phrases",
+  "format_version": 1,
+  "catalogs": [
+    {
+      "key": "by-fs-lernen-blo-praxis-7-9-2026",
+      "title": "Berufs- und Lebensorientierung – Praxis 7–9 (Förderschwerpunkt Lernen), Auszug Technik",
+      "version": "gültig ab Schuljahr 2026/27"
+    }
+  ],
+  "report_types": [
+    {
+      "name": "Jahreszeugnis",
+      "period": "school_year",
+      "sentence_count": 6,
+      "min_observations": 3,
+      "sections": [
+        {
+          "catalog": "by-fs-lernen-blo-praxis-7-9-2026",
+          "section": "1.2.1",
+          "phrases": [
+            "{Name} muss beim Arbeiten noch häufig an die Sicherheitsregeln erinnert werden.",
+            "{Name} kennt wichtige Sicherheitsregeln und hält sie mit Unterstützung ein.",
+            "{Name} hält die Sicherheitsregeln am Arbeitsplatz ein.",
+            "{Name} arbeitet sicherheitsbewusst und achtet auf eine gesunde Körperhaltung.",
+            "{Name} erkennt Gefahren selbständig und sorgt umsichtig für die eigene Sicherheit und die der anderen."
+          ]
+        },
+        {
+          "catalog": "by-fs-lernen-blo-praxis-7-9-2026",
+          "section": "1.2.2",
+          "phrases": [
+            "{Name} braucht beim Zusammenarbeiten mit anderen noch viel Unterstützung.",
+            "{Name} arbeitet mit Unterstützung in der Gruppe mit.",
+            "{Name} arbeitet gut mit anderen zusammen und hält sich an Absprachen.",
+            "{Name} arbeitet zuverlässig im Team und hilft anderen.",
+            "{Name} übernimmt im Team Verantwortung und unterstützt andere von sich aus."
+          ]
+        },
+        {
+          "catalog": "by-fs-lernen-blo-praxis-7-9-2026",
+          "section": "1.2.3",
+          "phrases": [
+            "{Name} braucht noch viel Anleitung, um sparsam mit Material umzugehen.",
+            "{Name} achtet nach Hinweisen auf einen sparsamen Umgang mit Material.",
+            "{Name} geht sparsam mit Material um und entsorgt Abfälle richtig.",
+            "{Name} plant den Materialverbrauch gut und arbeitet umweltbewusst.",
+            "{Name} wählt Material und Werkzeug selbständig nach Umwelt und Kosten aus und begründet {seine/ihre/diese} Entscheidung."
+          ]
+        },
+        {
+          "catalog": "by-fs-lernen-blo-praxis-7-9-2026",
+          "section": "1.3.1",
+          "phrases": [
+            "{Name} braucht beim Skizzieren und Zeichnen noch viel Hilfe.",
+            "{Name} fertigt mit Unterstützung einfache Skizzen an.",
+            "{Name} fertigt einfache Skizzen und Zeichnungen an und liest wichtige Angaben daraus ab.",
+            "{Name} zeichnet sauber und maßstäblich und nutzt Zeichnungen sicher für {seine/ihre/die} Arbeit.",
+            "{Name} erstellt selbständig genaue Zeichnungen und klärt damit auch schwierige Einzelheiten."
+          ]
+        },
+        {
+          "catalog": "by-fs-lernen-blo-praxis-7-9-2026",
+          "section": "1.3.2",
+          "phrases": [
+            "{Name} braucht bei einem Vorhaben noch Anleitung für jeden einzelnen Arbeitsschritt.",
+            "{Name} setzt ein Vorhaben mit Unterstützung Schritt für Schritt um.",
+            "{Name} setzt ein Vorhaben nach Plan um und wählt passende Arbeitsgeräte aus.",
+            "{Name} gliedert ein Vorhaben sinnvoll und setzt Arbeitsgeräte gezielt ein.",
+            "{Name} plant ein Vorhaben selbständig, setzt es zielstrebig um und beurteilt das Ergebnis treffend."
+          ]
+        },
+        {
+          "catalog": "by-fs-lernen-blo-praxis-7-9-2026",
+          "section": "1.3.3",
+          "phrases": [
+            "{Name} braucht bei der Arbeit mit dem Computer noch viel Hilfe.",
+            "{Name} erstellt mit Unterstützung einfache Dokumente am Computer.",
+            "{Name} erstellt und gestaltet einfache Dokumente am Computer.",
+            "{Name} nutzt den Computer sicher für Dokumente, Zeichnungen und Präsentationen.",
+            "{Name} setzt digitale Medien selbständig und gezielt ein und gestaltet überzeugende Präsentationen."
+          ]
+        },
+        {
+          "catalog": "by-fs-lernen-blo-praxis-7-9-2026",
+          "section": "1.5.1",
+          "phrases": [
+            "{Name} braucht beim Lesen von Zeichnungen und Plänen noch viel Hilfe.",
+            "{Name} vervollständigt Planungsunterlagen mit Unterstützung.",
+            "{Name} nutzt Planungsunterlagen und zeichnet einfache Werkstücke mit den wichtigsten Maßen.",
+            "{Name} plant {seine/ihre/die} Werkstücke sorgfältig und bemaßt Zeichnungen richtig.",
+            "{Name} plant Werkstücke selbständig und erstellt dazu genaue und vollständige Zeichnungen."
+          ]
+        },
+        {
+          "catalog": "by-fs-lernen-blo-praxis-7-9-2026",
+          "section": "1.5.2",
+          "phrases": [
+            "{Name} braucht beim Arbeiten mit Werkzeugen und Maschinen noch viel Hilfe.",
+            "{Name} stellt mit Unterstützung einfache Werkstücke her.",
+            "{Name} stellt einfache Werkstücke nach Anleitung sorgfältig her.",
+            "{Name} nutzt Werkzeuge und Maschinen sicher und prüft {sein/ihr/das} Werkstück regelmäßig.",
+            "{Name} fertigt Werkstücke selbständig und sehr genau und findet bei Schwierigkeiten eigene Lösungen."
+          ]
+        },
+        {
+          "catalog": "by-fs-lernen-blo-praxis-7-9-2026",
+          "section": "1.5.3",
+          "phrases": [
+            "{Name} braucht noch viel Hilfe, um {seine/ihre/die eigene} Arbeit zu beschreiben.",
+            "{Name} hält Arbeitsschritte mit Unterstützung schriftlich fest.",
+            "{Name} dokumentiert die Arbeitsschritte und bewertet Werkstücke nach vorgegebenen Kriterien.",
+            "{Name} dokumentiert {seine/ihre/die eigene} Arbeit übersichtlich und stellt sie verständlich vor.",
+            "{Name} dokumentiert und präsentiert {seine/ihre/die eigene} Arbeit überzeugend und begründet Abweichungen vom Plan."
+          ]
+        },
+        {
+          "catalog": "by-fs-lernen-blo-praxis-7-9-2026",
+          "section": "5.1",
+          "phrases": [
+            "{Name} braucht beim Einrichten des Arbeitsplatzes und bei den Arbeitsabläufen noch viel Anleitung.",
+            "{Name} führt Arbeitsabläufe mit Unterstützung aus.",
+            "{Name} arbeitet nach Anleitung und hält {seinen/ihren/den} Arbeitsplatz in Ordnung.",
+            "{Name} führt Arbeitsabläufe genau und zielgerichtet aus und nutzt Anleitungen sicher.",
+            "{Name} gestaltet Arbeitsabläufe selbständig und lernt gezielt aus Fehlern."
+          ]
+        },
+        {
+          "catalog": "by-fs-lernen-blo-praxis-7-9-2026",
+          "section": "5.2",
+          "phrases": [
+            "{Name} braucht noch Ermutigung und Hilfe, um über die eigene Arbeit zu sprechen.",
+            "{Name} beschreibt Arbeitsergebnisse mit Unterstützung in einfachen Worten.",
+            "{Name} beschreibt Arbeitsschritte und Ergebnisse verständlich und verwendet wichtige Fachbegriffe.",
+            "{Name} verwendet Fachbegriffe sicher und gibt anderen wertschätzende Rückmeldungen.",
+            "{Name} erklärt Arbeitsprozesse mit treffenden Fachbegriffen und präsentiert Ergebnisse wirkungsvoll."
+          ]
+        },
+        {
+          "catalog": "by-fs-lernen-blo-praxis-7-9-2026",
+          "section": "5.3",
+          "phrases": [
+            "{Name} braucht noch viel Hilfe, um das eigene Arbeitsergebnis einzuschätzen.",
+            "{Name} schätzt {seine/ihre/die eigenen} Arbeitsergebnisse mit Unterstützung ein.",
+            "{Name} schätzt {seine/ihre/die eigenen} Arbeitsergebnisse meist richtig ein.",
+            "{Name} beurteilt die eigene Arbeit sachlich und erkennt, was sich verbessern lässt.",
+            "{Name} hinterfragt Arbeitsschritte und Ergebnisse gründlich und leitet daraus selbständig Verbesserungen ab."
+          ]
+        },
+        {
+          "catalog": "by-fs-lernen-blo-praxis-7-9-2026",
+          "section": "5.4",
+          "phrases": [
+            "{Name} braucht noch viel Unterstützung, um eigene Interessen und Fähigkeiten zu benennen.",
+            "{Name} benennt eigene Interessen und Fähigkeiten mit Unterstützung.",
+            "{Name} vergleicht eigene Interessen und Fähigkeiten mit den Anforderungen von Berufen.",
+            "{Name} schätzt {seine/ihre/die eigenen} Fähigkeiten realistisch ein und kennt passende Berufsfelder.",
+            "{Name} schätzt die eigene Eignung für Berufsfelder sehr treffend ein und verfolgt realistische Berufsziele."
+          ]
+        }
+      ],
+      "own_sections": []
+    }
+  ]
+}

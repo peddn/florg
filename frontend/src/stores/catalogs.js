@@ -50,8 +50,13 @@ export const useCatalogsStore = defineStore('catalogs', {
       return result
     },
     // Answers with the content and its errors. A dry run creates nothing.
-    async importFile(json, dryRun) {
-      const result = await api('POST', '/catalogs/import', { json, dry_run: dryRun })
+    // `withPhrases` also imports the phrases that come with florg for it.
+    async importFile(json, dryRun, withPhrases = false) {
+      const result = await api('POST', '/catalogs/import', {
+        json,
+        dry_run: dryRun,
+        with_phrases: withPhrases,
+      })
       if (result.ok && result.data.imported) {
         await this.load()
       }

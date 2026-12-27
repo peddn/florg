@@ -1,6 +1,7 @@
 <script setup>
 import { onMounted, ref } from 'vue'
 
+import { countOf } from '../format'
 import { useCatalogsStore } from '../stores/catalogs'
 import BusyButton from './BusyButton.vue'
 import CatalogTree from './CatalogTree.vue'
@@ -15,6 +16,8 @@ const text = ref('')
 const fromFile = ref(false)
 // The answer of the backend to a dry run, or null while choosing a file.
 const preview = ref(null)
+// Whether the phrases of florg are imported too.
+const withPhrases = ref(true)
 const busy = ref(false)
 const error = ref(null)
 const loadError = ref(null)
@@ -40,7 +43,7 @@ function previewIncluded(catalog) {
 async function send(dryRun) {
   busy.value = true
   error.value = null
-  const result = await store.importFile(text.value, dryRun)
+  const result = await store.importFile(text.value, dryRun, withPhrases.value)
   busy.value = false
   if (!result.ok) {
     error.value = result.message
@@ -145,6 +148,24 @@ function back() {
     <div class="max-h-[45dvh] overflow-auto rounded-lg border border-slate-200 p-3 text-sm">
       <CatalogTree :sections="preview.catalog.sections" :level="3" />
     </div>
+
+    <label
+      v-if="preview.included_phrase_count && !preview.errors.length"
+      class="flex cursor-pointer items-start gap-3 text-sm"
+    >
+      <input
+        v-model="withPhrases"
+        type="checkbox"
+        :disabled="busy"
+        class="mt-0.5 size-4 shrink-0 accent-teal-700"
+      />
+      <span>
+        {{ countOf(preview.included_phrase_count, 'Zeugnissatz', 'Zeugnissätze') }} mit importieren
+        <span class="block text-slate-600">
+          Du kannst sie unter „Zeugnissätze“ ändern oder später importieren.
+        </span>
+      </span>
+    </label>
 
     <p v-if="error" class="text-sm text-red-700" role="alert">{{ error }}</p>
     <div class="mt-2 flex justify-end gap-2">

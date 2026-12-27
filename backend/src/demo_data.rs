@@ -36,6 +36,7 @@ use crate::{
     observation::{Stars, save as save_rating},
     own_competency::{insert_competency, insert_section},
     phrase::replace as replace_phrases,
+    phrase_file,
     report_type::ensure_presets,
     school_class::insert as insert_class,
     school_year::insert_with_free_periods,
@@ -81,30 +82,14 @@ const OWN_COMPETENCIES: [(&str, &[&str]); 2] = [
     ),
 ];
 
-/// Phrases for the "Jahreszeugnis" by section number, from level 1 to 5
-/// (S1). "E1" lacks two, so that gaps can be seen, and all other sections
-/// have none.
-const PHRASES: [(&str, [Option<&str>; 5]); 2] = [
-    (
-        "1.5.2",
-        [
-            Some("{Name} braucht beim Arbeiten mit Werkzeugen und Maschinen durchgehend Hilfe."),
-            Some("Mit Unterstützung arbeitet {Name} an {seinen/ihren/den} Werkstücken."),
-            Some("{Name} stellt einfache Werkstücke nach Anleitung sorgfältig her."),
-            Some("{Name} nutzt Maschinen sicher und prüft {sein/ihr/das} Werkstück regelmäßig."),
-            Some("Selbständig und sehr genau fertigt {Name} auch anspruchsvolle Werkstücke."),
-        ],
-    ),
-    (
-        "E1",
-        [
-            None,
-            Some("{Name} muss oft daran erinnert werden, {seinen/ihren} Arbeitsplatz aufzuräumen."),
-            Some("{Name} räumt {seinen/ihren/den} Arbeitsplatz zuverlässig auf."),
-            Some("{Name} beginnt zügig und hält {seinen/ihren/den} Arbeitsplatz in Ordnung."),
-            None,
-        ],
-    ),
+/// Own phrases for the "Jahreszeugnis" in section "E1", from level 1 to 5
+/// (S1). Two are missing, so that gaps can be seen.
+const OWN_PHRASES: [Option<&str>; 5] = [
+    None,
+    Some("{Name} muss oft daran erinnert werden, {seinen/ihren} Arbeitsplatz aufzuräumen."),
+    Some("{Name} räumt {seinen/ihren/den} Arbeitsplatz zuverlässig auf."),
+    Some("{Name} beginnt zügig und hält {seinen/ihren/den} Arbeitsplatz in Ordnung."),
+    None,
 ];
 
 /// A competency as section number and position. Own sections are numbered
@@ -884,16 +869,14 @@ async fn fill(db: &impl ConnectionTrait, today: NaiveDate) -> Result<String> {
         .map(|section| (section.number, section.id))
         .collect();
     let report_types = ensure_presets(db).await?;
-    for (number, texts) in PHRASES {
-        let texts = texts.map(|text| text.map(str::to_owned));
-        replace_phrases(
-            db,
-            report_types["Jahreszeugnis"],
-            section_ids[number],
-            texts,
-        )
-        .await?;
-    }
+    phrase_file::import_included(db).await?;
+    replace_phrases(
+        db,
+        report_types["Jahreszeugnis"],
+        section_ids["E1"],
+        OWN_PHRASES.map(|text| text.map(str::to_owned)),
+    )
+    .await?;
 
     // Students of each class in the order they were created.
     let mut students_of: HashMap<&str, Vec<i32>> = HashMap::new();

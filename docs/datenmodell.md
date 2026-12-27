@@ -596,3 +596,12 @@ Ein Satzbaustein (S1, S2, S4).
 - D-Z4: Angezeigt werden die Abschnitte, die selbst Kompetenzen oder schon Sätze haben, in der Reihenfolge der Kataloge.
 - D-Z5: Gespeichert wird der Satz mit seinen Platzhaltern. Eingesetzt werden sie nur im Backend, auch für die Vorschau, damit es die Regeln aus S7 nur einmal gibt.
 - D-Z6: Zwischenzeugnis und Jahreszeugnis legt die Migration an. Sie lassen sich ändern und löschen.
+
+### Regeln zum Austausch von Satzbausteinen als Datei
+
+- D-Z7: Die Datei ist JSON: `format` ("florg-phrases"), `format_version` (1), `catalogs` und `report_types`. Unbekannte Felder sind ein Fehler. Eine Datei ist höchstens 1 MB groß.
+- D-Z8: `catalogs` nennt `key`, `title` und `version` jedes Lehrplans, zu dem Sätze gehören, damit florg einen fehlenden benennen kann.
+- D-Z9: Eine Zeugnisart hat `name`, `period`, `sentence_count`, `min_observations`, `sections` und `own_sections`. Ein Eintrag in `sections` nennt `catalog` (`key`) und `section` (Nummer), einer in `own_sections` nur `title`. Beide haben `phrases`: genau fünf Sätze für die Stufen 1 bis 5, `null` ohne Satz.
+- D-Z10: Verletzt die Datei eine Regel, wird nichts importiert. Dazu gehört auch, wenn eine Zeugnisart oder ein Abschnitt darin mehrfach vorkommt.
+- D-Z11: Eine vorhandene Zeugnisart behält beim Import ihren Zeitraum und ihre Zahlen. Nur eine neue übernimmt sie aus der Datei. Ein eigener Abschnitt, der dabei entsteht, hat noch keine Kompetenzen.
+- D-Z12: Mitgelieferte Satzsammlungen liegen in `backend/data/phrases/`, je Lehrplan eine Datei. Beim Import eines Lehrplans erkennt florg sie an dessen `key`.

@@ -1,0 +1,56 @@
+{
+  "format": "florg-catalog",
+  "format_version": 1,
+  "key": "by-fs-lernen-blo-praxis-7-9-2026-es",
+  "title": "Berufs- und Lebensorientierung – Praxis 7–9 (Förderschwerpunkt Lernen), Auszug Ernährung und Soziales",
+  "version": "gültig ab Schuljahr 2026/27",
+  "source": "Staatsinstitut für Schulqualität und Bildungsforschung (ISB), LehrplanPLUS, https://www.lehrplanplus.bayern.de, PDF-Sammlung vom 26.12.2026. Texte unverändert, Auszug nur mit dem Abschnitt 1.4.",
+  "sections": [
+    {
+      "number": "1",
+      "title": "Stark fürs Leben (ab Jgst. 7)",
+      "sections": [
+        {
+          "number": "1.4",
+          "title": "Ernährung und Soziales vertiefen",
+          "sections": [
+            {
+              "number": "1.4.1",
+              "title": "Planen",
+              "competencies": [
+                "vergleichen persönliche Ernährungs- und Lebensgewohnheiten mit Empfehlungen für eine gesundheitsfördernde Lebensweise.",
+                "erklären die Bedeutung der Nährstoffe für den menschlichen Körper.",
+                "prüfen Lebensmittel kriteriengeleitet im Sinne einer ausgeglichenen Ernährungsweise.",
+                "nutzen ein Vermittlungsmodell und übertragen dieses auf die eigene Ernährungsplanung.",
+                "planen den Einkauf unter Beachtung der vollständigen Verwertung und führen diesen ggf. durch.",
+                "nutzen Möglichkeiten der Resteverwertung oder -aufbewahrung.",
+                "entnehmen Informationen auf Verpackungsaufschriften und bewerten deren Bedeutung für den Verbraucher."
+              ]
+            },
+            {
+              "number": "1.4.2",
+              "title": "Arbeiten",
+              "competencies": [
+                "praktizieren Maßnahmen der persönlichen Hygiene, der Hygiene am Arbeitsplatz und der Lebensmittelhygiene.",
+                "nutzen Arbeitsgeräte und Küchenmaschinen auch mit erhöhtem Sicherheitsaufwand zunehmend selbständig.",
+                "berücksichtigen Maßnahmen zur Sicherheit bei der Bearbeitung von Lebensmitteln und im Umgang mit Arbeitsgeräten und elektrischen Maschinen.",
+                "bereiten Speisen und Getränke nach Rezepten und Anleitungen zu.",
+                "wenden Fertigungstechniken im Bereich der Textilgestaltung und ‑pflege an."
+              ]
+            },
+            {
+              "number": "1.4.3",
+              "title": "Dokumentieren, Präsentieren und Reflektieren",
+              "competencies": [
+                "dokumentieren den Arbeitsprozess.",
+                "präsentieren Speisen und Gerichte ansprechend.",
+                "reflektieren über Teilschritte im Arbeitsprozess und nutzen deren Ergebnisse konstruktiv.",
+                "vergleichen selbst hergestellte Varianten mit Fertigprodukten nach Qualität, Quantität und Preis."
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

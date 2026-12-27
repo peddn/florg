@@ -263,11 +263,11 @@ async fn a_curriculum_brings_its_phrases_on_request() {
     let uri = "/api/catalogs/import";
     let mut body = value!({ "json": STARTER_CATALOG, "dry_run": true, "with_phrases": true });
     let preview = s.send("POST", uri, body.clone(), OK).await;
-    assert_eq!(preview["included_phrase_count"], 65);
+    assert_eq!(preview["included_phrase_count"], 130);
     assert_eq!(s.get(TYPES).await[1]["phrase_count"], 0);
     let included = s.get("/api/phrases/included").await;
     assert_eq!(included[0]["catalog_exists"], false);
-    assert_eq!(included[0]["phrase_count"], 65);
+    assert_eq!(included[0]["phrase_count"], 130);
 
     // Without the curriculum its phrases are left out.
     let json = included[0]["json"].as_str().unwrap().to_owned();
@@ -275,13 +275,13 @@ async fn a_curriculum_brings_its_phrases_on_request() {
         .send("POST", IMPORT, import(&json, true, value!([])), OK)
         .await;
     assert_eq!(result["new_count"], 0);
-    assert_eq!(result["skipped_count"], 65);
+    assert_eq!(result["skipped_count"], 130);
     assert_eq!(result["missing_catalogs"][0]["title"], included[0]["title"]);
 
     body["dry_run"] = value!(false);
     s.send("POST", uri, body, OK).await;
     let types = s.get(TYPES).await;
-    assert_eq!(types[0]["phrase_count"], 0);
+    assert_eq!(types[0]["phrase_count"], 65);
     assert_eq!(types[1]["phrase_count"], 65);
     let included = s.get("/api/phrases/included").await;
     assert_eq!(included[0]["catalog_exists"], true);
@@ -311,7 +311,7 @@ async fn an_import_fills_gaps_and_replaces_only_what_is_chosen() {
         .await;
     assert_eq!(preview["imported"], false);
     assert_eq!(preview["new_count"], 1);
-    assert_eq!(preview["same_count"], 62);
+    assert_eq!(preview["same_count"], 127);
     let conflicts = preview["conflicts"].as_array().unwrap();
     assert_eq!(conflicts.len(), 2);
     assert_eq!(conflicts[0]["current"], "{Name} zwei.");

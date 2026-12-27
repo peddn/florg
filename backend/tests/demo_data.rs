@@ -40,7 +40,7 @@ const EXPECTED: Counts = Counts {
     // One for every fifth of the deviations from 3 stars, and two without a block.
     notes: 43,
     report_types: 2,
-    phrases: 68,
+    phrases: 136,
     // The first two students of one group.
     report_texts: 2,
 };

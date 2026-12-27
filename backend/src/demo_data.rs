@@ -83,14 +83,31 @@ const OWN_COMPETENCIES: [(&str, &[&str]); 2] = [
     ),
 ];
 
-/// Own phrases for the "Jahreszeugnis" in section "E1", from level 1 to 5
-/// (S1). Two are missing, so that gaps can be seen.
-const OWN_PHRASES: [Option<&str>; 5] = [
-    None,
-    Some("{Name} muss oft daran erinnert werden, {seinen/ihren} Arbeitsplatz aufzuräumen."),
-    Some("{Name} räumt {seinen/ihren/den} Arbeitsplatz zuverlässig auf."),
-    Some("{Name} beginnt zügig und hält {seinen/ihren/den} Arbeitsplatz in Ordnung."),
-    None,
+/// Own phrases in section "E1", from level 1 to 5 (S1). Two are missing, so
+/// that gaps can be seen.
+const OWN_PHRASES: [(&str, [Option<&str>; 5]); 2] = [
+    (
+        "Zwischenzeugnis",
+        [
+            None,
+            Some("{Name} muss oft daran erinnert werden, {seinen/ihren} Arbeitsplatz aufzuräumen."),
+            Some("{Name} räumt {seinen/ihren/den} Arbeitsplatz zuverlässig auf."),
+            Some("{Name} beginnt zügig und hält {seinen/ihren/den} Arbeitsplatz in Ordnung."),
+            None,
+        ],
+    ),
+    (
+        "Jahreszeugnis",
+        [
+            None,
+            Some(
+                "{Name} musste oft daran erinnert werden, {seinen/ihren} Arbeitsplatz aufzuräumen.",
+            ),
+            Some("{Name} räumte {seinen/ihren/den} Arbeitsplatz zuverlässig auf."),
+            Some("{Name} begann zügig und hielt {seinen/ihren/den} Arbeitsplatz in Ordnung."),
+            None,
+        ],
+    ),
 ];
 
 /// A competency as section number and position. Own sections are numbered
@@ -879,13 +896,10 @@ async fn fill(db: &impl ConnectionTrait, today: NaiveDate) -> Result<String> {
         .collect();
     let report_types = ensure_presets(db).await?;
     phrase_file::import_included(db).await?;
-    replace_phrases(
-        db,
-        report_types["Jahreszeugnis"],
-        section_ids["E1"],
-        OWN_PHRASES.map(|text| text.map(str::to_owned)),
-    )
-    .await?;
+    for (name, texts) in OWN_PHRASES {
+        let texts = texts.map(|text| text.map(str::to_owned));
+        replace_phrases(db, report_types[name], section_ids["E1"], texts).await?;
+    }
 
     // Students of each class in the order they were created.
     let mut students_of: HashMap<&str, Vec<i32>> = HashMap::new();

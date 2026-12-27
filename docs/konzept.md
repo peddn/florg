@@ -225,7 +225,7 @@ Nicht im Startkatalog: 1.1 und alle weiteren entwicklungsbezogenen Abschnitte, 1
 - S12: Das Ergebnis ist ein editierbarer Fließtext. Die Notizen zum Schüler stehen beim Bearbeiten daneben.
 - S12a: Gespeichert wird nur der fertige Text, nicht die Auswahl der Abschnitte. Spätere Beobachtungen und geänderte Sätze ändern ihn nicht. Ein neu erstellter Text ersetzt einen vorhandenen erst nach Rückfrage.
 - S13: Der fertige Text wird je Schüler, Fach und Zeugnisart gespeichert und als Text kopierbar oder als Liste je Gruppe ausgegeben, zum Drucken, als PDF und als Text. Die Liste enthält je Schüler Name und Text, in der Reihenfolge der Schülerliste. Schüler ohne gespeicherten Text stehen nicht darin; florg nennt sie nur am Bildschirm. florg erzeugt nicht das amtliche Zeugnisformular.
-- S14: Satzsammlungen lassen sich als Datei exportieren und importieren. Lehrplan und Satzsammlung sind getrennte Dateien, weil der Lehrplan amtlich und unveränderlich ist, die Sätze aber je Schule verschieden sind. Sätze eines Lehrplans erkennt florg an Lehrplan und Abschnittsnummer, Sätze eigener Abschnitte am Titel. Sie setzen ihren Lehrplan voraus. Liefert florg zu einem Lehrplan Sätze mit, werden sie auf Wunsch gleich mit ihm importiert. Vorhandene Sätze überschreibt ein Import nie ungefragt: Er füllt leere Stellen, und wo ein Satz abweicht, zeigt die Vorschau beide, und der Lehrer kreuzt einzeln an, was ersetzt wird. Zeugnisarten und eigene Abschnitte erkennt florg am Namen und legt fehlende an. Fehlt der Lehrplan, werden seine Sätze übersprungen, und die Vorschau weist darauf hin.
+- S14: Satzsammlungen lassen sich als Datei exportieren und importieren. Lehrplan und Satzsammlung sind getrennte Dateien, weil der Lehrplan amtlich und unveränderlich ist, die Sätze aber je Schule verschieden sind. Sätze eines Lehrplans erkennt florg an Lehrplan und Abschnittsnummer, Sätze eigener Abschnitte am Titel. Sie setzen ihren Lehrplan voraus. Liefert florg zu einem Lehrplan Sätze mit, werden sie auf Wunsch gleich mit ihm importiert. Vorhandene Sätze überschreibt ein Import nie ungefragt: Er füllt leere Stellen, und wo ein Satz abweicht, zeigt die Vorschau beide, und der Lehrer kreuzt einzeln oder für alle zusammen an, was ersetzt wird. Zeugnisarten und eigene Abschnitte erkennt florg am Namen und legt fehlende an. Fehlt der Lehrplan, werden seine Sätze übersprungen, und die Vorschau weist darauf hin.
 - S15 (optional): Für einzelne Kompetenzen kann ein eigener Satz hinterlegt werden, der bei 1 oder 5 Sternen vorgeschlagen wird.
 
 ## 9 Modul Noten
@@ -427,7 +427,7 @@ Stufe 1 wäre als ein einziger Pull Request zu groß zum Testen. Sie wird deshal
 | 5B | Satzsammlung als Datei, Kopieren zwischen Zeugnisarten, mitgelieferte Sätze fürs Jahreszeugnis (S5, S14) | Einen Lehrplan mit seinen Sätzen importieren | erledigt |
 | 5C | Zeugnistexte je Schüler (S8 bis S12), in Schülerübersicht und Löschung | Einen Text vorschlagen lassen, bearbeiten und speichern | erledigt |
 | 5D | Ausgabe je Lerngruppe (S13) | Alle Texte einer Gruppe drucken und kopieren | erledigt |
-| 5E | Mitgelieferte Sätze im Präsens fürs Zwischenzeugnis und im Präteritum fürs Jahreszeugnis (S6), "Alle ankreuzen" beim Import | Beide Zeugnisarten mit passenden Sätzen importieren | offen |
+| 5E | Mitgelieferte Sätze im Präsens fürs Zwischenzeugnis und im Präteritum fürs Jahreszeugnis (S6), "Alle ankreuzen" beim Import | Beide Zeugnisarten mit passenden Sätzen importieren | erledigt |
 
 ## 15 Arbeitsregeln für die Umsetzung
 

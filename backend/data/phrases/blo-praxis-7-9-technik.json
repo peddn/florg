@@ -10,8 +10,8 @@
   ],
   "report_types": [
     {
-      "name": "Jahreszeugnis",
-      "period": "school_year",
+      "name": "Zwischenzeugnis",
+      "period": "first_term",
       "sentence_count": 6,
       "min_observations": 3,
       "sections": [
@@ -156,6 +156,158 @@
             "{Name} vergleicht eigene Interessen und Fähigkeiten mit den Anforderungen von Berufen.",
             "{Name} schätzt {seine/ihre/die eigenen} Fähigkeiten realistisch ein und kennt passende Berufsfelder.",
             "{Name} schätzt die eigene Eignung für Berufsfelder sehr treffend ein und verfolgt realistische Berufsziele."
+          ]
+        }
+      ],
+      "own_sections": []
+    },
+    {
+      "name": "Jahreszeugnis",
+      "period": "school_year",
+      "sentence_count": 6,
+      "min_observations": 3,
+      "sections": [
+        {
+          "catalog": "by-fs-lernen-blo-praxis-7-9-2026",
+          "section": "1.2.1",
+          "phrases": [
+            "{Name} musste beim Arbeiten noch häufig an die Sicherheitsregeln erinnert werden.",
+            "{Name} wendete wichtige Sicherheitsregeln mit Unterstützung an.",
+            "{Name} hielt die Sicherheitsregeln am Arbeitsplatz ein.",
+            "{Name} arbeitete sicherheitsbewusst und achtete auf eine gesunde Körperhaltung.",
+            "{Name} erkannte Gefahren selbständig und sorgte umsichtig für die eigene Sicherheit und die der anderen."
+          ]
+        },
+        {
+          "catalog": "by-fs-lernen-blo-praxis-7-9-2026",
+          "section": "1.2.2",
+          "phrases": [
+            "{Name} brauchte beim Zusammenarbeiten mit anderen noch viel Unterstützung.",
+            "{Name} arbeitete mit Unterstützung in der Gruppe mit.",
+            "{Name} arbeitete gut mit anderen zusammen und hielt sich an Absprachen.",
+            "{Name} arbeitete zuverlässig im Team und half anderen.",
+            "{Name} übernahm im Team Verantwortung und unterstützte andere von sich aus."
+          ]
+        },
+        {
+          "catalog": "by-fs-lernen-blo-praxis-7-9-2026",
+          "section": "1.2.3",
+          "phrases": [
+            "{Name} brauchte noch viel Anleitung, um sparsam mit Material umzugehen.",
+            "{Name} achtete nach Hinweisen auf einen sparsamen Umgang mit Material.",
+            "{Name} ging sparsam mit Material um und entsorgte Abfälle richtig.",
+            "{Name} plante den Materialverbrauch gut und arbeitete umweltbewusst.",
+            "{Name} wählte Material und Werkzeug selbständig nach Umwelt und Kosten aus und begründete {seine/ihre/diese} Entscheidung."
+          ]
+        },
+        {
+          "catalog": "by-fs-lernen-blo-praxis-7-9-2026",
+          "section": "1.3.1",
+          "phrases": [
+            "{Name} brauchte beim Skizzieren und Zeichnen noch viel Hilfe.",
+            "{Name} fertigte mit Unterstützung einfache Skizzen an.",
+            "{Name} fertigte einfache Skizzen und Zeichnungen an und las wichtige Angaben daraus ab.",
+            "{Name} zeichnete sauber und maßstäblich und nutzte Zeichnungen sicher für {seine/ihre/die} Arbeit.",
+            "{Name} erstellte selbständig genaue Zeichnungen und klärte damit auch schwierige Einzelheiten."
+          ]
+        },
+        {
+          "catalog": "by-fs-lernen-blo-praxis-7-9-2026",
+          "section": "1.3.2",
+          "phrases": [
+            "{Name} brauchte bei einem Vorhaben noch Anleitung für jeden einzelnen Arbeitsschritt.",
+            "{Name} setzte ein Vorhaben mit Unterstützung Schritt für Schritt um.",
+            "{Name} setzte ein Vorhaben nach Plan um und wählte passende Arbeitsgeräte aus.",
+            "{Name} gliederte ein Vorhaben sinnvoll und setzte Arbeitsgeräte gezielt ein.",
+            "{Name} plante ein Vorhaben selbständig, setzte es zielstrebig um und beurteilte das Ergebnis treffend."
+          ]
+        },
+        {
+          "catalog": "by-fs-lernen-blo-praxis-7-9-2026",
+          "section": "1.3.3",
+          "phrases": [
+            "{Name} brauchte bei der Arbeit mit dem Computer noch viel Hilfe.",
+            "{Name} erstellte mit Unterstützung einfache Dokumente am Computer.",
+            "{Name} erstellte und gestaltete einfache Dokumente am Computer.",
+            "{Name} nutzte den Computer sicher für Dokumente, Zeichnungen und Präsentationen.",
+            "{Name} setzte digitale Medien selbständig und gezielt ein und gestaltete überzeugende Präsentationen."
+          ]
+        },
+        {
+          "catalog": "by-fs-lernen-blo-praxis-7-9-2026",
+          "section": "1.5.1",
+          "phrases": [
+            "{Name} brauchte beim Lesen von Zeichnungen und Plänen noch viel Hilfe.",
+            "{Name} vervollständigte Planungsunterlagen mit Unterstützung.",
+            "{Name} nutzte Planungsunterlagen und zeichnete einfache Werkstücke mit den wichtigsten Maßen.",
+            "{Name} plante {seine/ihre/die} Werkstücke sorgfältig und bemaßte Zeichnungen richtig.",
+            "{Name} plante Werkstücke selbständig und erstellte dazu genaue und vollständige Zeichnungen."
+          ]
+        },
+        {
+          "catalog": "by-fs-lernen-blo-praxis-7-9-2026",
+          "section": "1.5.2",
+          "phrases": [
+            "{Name} brauchte beim Arbeiten mit Werkzeugen und Maschinen noch viel Hilfe.",
+            "{Name} stellte mit Unterstützung einfache Werkstücke her.",
+            "{Name} stellte einfache Werkstücke nach Anleitung sorgfältig her.",
+            "{Name} nutzte Werkzeuge und Maschinen sicher und prüfte {sein/ihr/das} Werkstück regelmäßig.",
+            "{Name} fertigte Werkstücke selbständig und sehr genau und fand bei Schwierigkeiten eigene Lösungen."
+          ]
+        },
+        {
+          "catalog": "by-fs-lernen-blo-praxis-7-9-2026",
+          "section": "1.5.3",
+          "phrases": [
+            "{Name} brauchte noch viel Hilfe, um {seine/ihre/die eigene} Arbeit zu beschreiben.",
+            "{Name} hielt Arbeitsschritte mit Unterstützung schriftlich fest.",
+            "{Name} dokumentierte die Arbeitsschritte und bewertete Werkstücke nach vorgegebenen Kriterien.",
+            "{Name} dokumentierte {seine/ihre/die eigene} Arbeit übersichtlich und stellte sie verständlich vor.",
+            "{Name} dokumentierte und präsentierte {seine/ihre/die eigene} Arbeit überzeugend und begründete Abweichungen vom Plan."
+          ]
+        },
+        {
+          "catalog": "by-fs-lernen-blo-praxis-7-9-2026",
+          "section": "5.1",
+          "phrases": [
+            "{Name} brauchte beim Einrichten des Arbeitsplatzes und bei den Arbeitsabläufen noch viel Anleitung.",
+            "{Name} führte Arbeitsabläufe mit Unterstützung aus.",
+            "{Name} arbeitete nach Anleitung und hielt {seinen/ihren/den} Arbeitsplatz in Ordnung.",
+            "{Name} führte Arbeitsabläufe genau und zielgerichtet aus und nutzte Anleitungen sicher.",
+            "{Name} gestaltete Arbeitsabläufe selbständig und lernte gezielt aus Fehlern."
+          ]
+        },
+        {
+          "catalog": "by-fs-lernen-blo-praxis-7-9-2026",
+          "section": "5.2",
+          "phrases": [
+            "{Name} brauchte noch Ermutigung und Hilfe, um über die eigene Arbeit zu sprechen.",
+            "{Name} beschrieb Arbeitsergebnisse mit Unterstützung in einfachen Worten.",
+            "{Name} beschrieb Arbeitsschritte und Ergebnisse verständlich und verwendete wichtige Fachbegriffe.",
+            "{Name} verwendete Fachbegriffe sicher und gab anderen wertschätzende Rückmeldungen.",
+            "{Name} erklärte Arbeitsprozesse mit treffenden Fachbegriffen und präsentierte Ergebnisse wirkungsvoll."
+          ]
+        },
+        {
+          "catalog": "by-fs-lernen-blo-praxis-7-9-2026",
+          "section": "5.3",
+          "phrases": [
+            "{Name} brauchte noch viel Hilfe, um das eigene Arbeitsergebnis einzuschätzen.",
+            "{Name} schätzte {seine/ihre/die eigenen} Arbeitsergebnisse mit Unterstützung ein.",
+            "{Name} schätzte {seine/ihre/die eigenen} Arbeitsergebnisse meist richtig ein.",
+            "{Name} beurteilte die eigene Arbeit sachlich und erkannte, was sich verbessern ließ.",
+            "{Name} hinterfragte Arbeitsschritte und Ergebnisse gründlich und leitete daraus selbständig Verbesserungen ab."
+          ]
+        },
+        {
+          "catalog": "by-fs-lernen-blo-praxis-7-9-2026",
+          "section": "5.4",
+          "phrases": [
+            "{Name} brauchte noch viel Unterstützung, um eigene Interessen und Fähigkeiten zu benennen.",
+            "{Name} benannte eigene Interessen und Fähigkeiten mit Unterstützung.",
+            "{Name} verglich eigene Interessen und Fähigkeiten mit den Anforderungen von Berufen.",
+            "{Name} schätzte {seine/ihre/die eigenen} Fähigkeiten realistisch ein und setzte sich mit passenden Berufsfeldern auseinander.",
+            "{Name} schätzte die eigene Eignung für Berufsfelder sehr treffend ein und verfolgte realistische Berufsziele."
           ]
         }
       ],

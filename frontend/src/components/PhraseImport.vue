@@ -41,6 +41,14 @@ function previewIncluded(phrases) {
   return send(true)
 }
 
+const allReplaced = computed(
+  () => replace.value.length === preview.value?.conflicts.length,
+)
+
+function toggleAll() {
+  replace.value = allReplaced.value ? [] : preview.value.conflicts.map(({ index }) => index)
+}
+
 const importCount = computed(() => (preview.value?.new_count ?? 0) + replace.value.length)
 
 async function send(dryRun) {
@@ -194,6 +202,14 @@ function back() {
         <p class="text-sm text-slate-600">
           Deine Sätze bleiben. Kreuze an, welche du durch den Satz der Datei ersetzen willst.
         </p>
+        <button
+          v-if="preview.conflicts.length > 1"
+          type="button"
+          class="mt-1 -ml-2 rounded-lg px-2 py-1 text-sm font-medium text-teal-800 hover:bg-teal-50"
+          @click="toggleAll"
+        >
+          {{ allReplaced ? 'Alle Häkchen entfernen' : 'Alle ankreuzen' }}
+        </button>
         <ul
           class="mt-2 max-h-[45dvh] divide-y divide-slate-200 overflow-auto rounded-lg border border-slate-200"
         >

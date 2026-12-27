@@ -653,13 +653,17 @@ mod tests {
         for json in INCLUDED {
             let file = parse(json).unwrap();
             assert_eq!(file.errors(), Vec::<String>::new());
-            let entry = &file.report_types[0];
-            assert_eq!(entry.sections.len(), 13);
-            assert_eq!(file.phrase_count(), 65);
-            for text in entry
-                .sections
+            let names: Vec<_> = file.report_types.iter().map(|entry| &entry.name).collect();
+            assert_eq!(names, ["Zwischenzeugnis", "Jahreszeugnis"]);
+            for entry in &file.report_types {
+                assert_eq!(entry.sections.len(), 13);
+            }
+            assert_eq!(file.phrase_count(), 130);
+            for text in file
+                .report_types
                 .iter()
-                .flat_map(|s| s.phrases.iter().flatten())
+                .flat_map(|entry| &entry.sections)
+                .flat_map(|section| section.phrases.iter().flatten())
             {
                 assert!(text.starts_with("{Name} ") && text.ends_with('.'), "{text}");
                 let template = placeholder::parse(text).unwrap();

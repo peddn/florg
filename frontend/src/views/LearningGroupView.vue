@@ -327,9 +327,22 @@ function periodText(member) {
           </thead>
           <tbody class="divide-y divide-slate-200">
             <tr v-for="member in group.members" :key="member.id">
-              <td class="px-4 py-2.5 font-medium">{{ member.last_name }}</td>
+              <td class="px-4 py-2.5 font-medium">
+                <RouterLink
+                  v-if="member.last_name"
+                  :to="{ name: 'student', params: { yearId: route.params.yearId, studentId: member.student_id } }"
+                  class="text-teal-800 hover:underline"
+                >
+                  {{ member.last_name }}
+                </RouterLink>
+              </td>
               <td class="px-4 py-2.5" :class="{ 'font-medium': !member.last_name }">
-                {{ member.first_name }}
+                <RouterLink
+                  :to="{ name: 'student', params: { yearId: route.params.yearId, studentId: member.student_id } }"
+                  class="text-teal-800 hover:underline"
+                >
+                  {{ member.first_name }}
+                </RouterLink>
               </td>
               <td class="px-4 py-2.5">{{ member.school_class_name }}</td>
               <td class="px-4 py-2.5 text-sm text-slate-600">{{ periodText(member) }}</td>

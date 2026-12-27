@@ -200,9 +200,22 @@ async function imported(count) {
           </thead>
           <tbody class="divide-y divide-slate-200">
             <tr v-for="student in visible" :key="student.id">
-              <td class="px-4 py-2.5 font-medium">{{ student.last_name }}</td>
+              <td class="px-4 py-2.5 font-medium">
+                <RouterLink
+                  v-if="student.last_name"
+                  :to="{ name: 'student', params: { yearId: route.params.yearId, studentId: student.id } }"
+                  class="text-teal-800 hover:underline"
+                >
+                  {{ student.last_name }}
+                </RouterLink>
+              </td>
               <td class="px-4 py-2.5" :class="{ 'font-medium': !student.last_name }">
-                {{ student.first_name }}
+                <RouterLink
+                  :to="{ name: 'student', params: { yearId: route.params.yearId, studentId: student.id } }"
+                  class="text-teal-800 hover:underline"
+                >
+                  {{ student.first_name }}
+                </RouterLink>
               </td>
               <td class="px-4 py-2.5">{{ student.school_class_name }}</td>
               <td class="px-4 py-2.5">{{ addressLabel(student.form_of_address) }}</td>

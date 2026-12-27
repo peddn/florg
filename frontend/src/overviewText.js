@@ -1,0 +1,103 @@
+// The overview of a student in words and as text to copy (concept P5).
+
+import {
+  addressLabel,
+  countOf,
+  formatDate,
+  formatShortDate,
+  fullName,
+  periodRange,
+  today,
+} from './format'
+
+const USUAL_STARS = 3
+
+export function classText(year) {
+  return year.school_class_name ? `Klasse ${year.school_class_name}` : 'ohne Klasse'
+}
+
+// "bis 15.02.2027", "ab 16.02.2027 bis 23.04.2027", "ganzes Schuljahr"
+export function membershipText(membership) {
+  const parts = []
+  if (membership.joined_on) {
+    parts.push(`ab ${formatShortDate(membership.joined_on, true)}`)
+  }
+  if (membership.left_on) {
+    parts.push(`bis ${formatShortDate(membership.left_on, true)}`)
+  }
+  return parts.join(' ') || 'ganzes Schuljahr'
+}
+
+// "2 Fehlzeiten, 4 Stunden"
+export function absencesText(absences) {
+  if (absences.length === 0) {
+    return 'Keine Fehlzeiten.'
+  }
+  const lessons = absences.reduce((sum, absence) => sum + absence.duration, 0)
+  return `${countOf(absences.length, 'Fehlzeit', 'Fehlzeiten')}, ${countOf(lessons, 'Stunde', 'Stunden')}`
+}
+
+// "12-mal bewertet: 2-mal 5 Sterne, 1-mal 2 Sterne, sonst 3 Sterne". Counts
+// only, no average (P5a).
+export function starsText(section) {
+  const all = section.competencies.flatMap(({ observations }) =>
+    observations.map((observation) => observation.stars),
+  )
+  const parts = [5, 4, 2, 1]
+    .map((stars) => [stars, all.filter((value) => value === stars).length])
+    .filter(([, count]) => count > 0)
+    .map(([stars, count]) => `${count}-mal ${countOf(stars, 'Stern', 'Sterne')}`)
+  if (parts.length === 0) {
+    return `${all.length}-mal bewertet: immer ${USUAL_STARS} Sterne`
+  }
+  if (all.includes(USUAL_STARS)) {
+    parts.push(`sonst ${USUAL_STARS} Sterne`)
+  }
+  return `${all.length}-mal bewertet: ${parts.join(', ')}`
+}
+
+function sectionLines(section, details) {
+  const lines = [`${section.number} ${section.title}: ${starsText(section)}`]
+  if (details) {
+    for (const { text, observations } of section.competencies) {
+      const stars = observations.map((observation) => {
+        const count = countOf(observation.stars, 'Stern', 'Sterne')
+        return `${formatShortDate(observation.date, true)} ${count}`
+      })
+      lines.push(`- ${text} ${stars.join(', ')}`)
+    }
+  }
+  return lines
+}
+
+function yearLines(year, details) {
+  return [
+    '',
+    `Schuljahr ${year.name}, ${classText(year)}`,
+    '',
+    'Lerngruppen',
+    ...(year.memberships.length
+      ? year.memberships.map((row) => `${row.learning_group_name}: ${membershipText(row)}`)
+      : ['Keine Lerngruppe.']),
+    '',
+    'Fehlzeiten',
+    absencesText(year.absences),
+    ...year.absences.map(
+      (row) => `${formatDate(row.date)}, ${periodRange(row)}, ${row.learning_group_name}`,
+    ),
+    '',
+    'Sterne',
+    ...(year.sections.length
+      ? year.sections.flatMap((section) => sectionLines(section, details))
+      : ['Keine Bewertungen.']),
+  ]
+}
+
+// `details` adds every single observation (P5b).
+export function overviewText(overview, details) {
+  return [
+    `Schülerübersicht ${fullName(overview)}`,
+    `Anrede: ${addressLabel(overview.form_of_address)}, Stand ${formatShortDate(today(), true)}`,
+    ...overview.years.flatMap((year) => yearLines(year, details)),
+  ].join('\n')
+}

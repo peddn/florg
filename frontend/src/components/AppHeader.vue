@@ -27,7 +27,7 @@ const generalLinks = [
 // as `yearId`.
 const yearLinks = [
   { name: 'week', label: 'Woche', below: ['rating'] },
-  { name: 'students', label: 'Schüler', below: [] },
+  { name: 'students', label: 'Schüler', below: ['student'] },
   { name: 'learningGroups', label: 'Lerngruppen', below: ['learningGroup', 'annualPlan'] },
   { name: 'timetable', label: 'Stundenplan', below: [] },
   { name: 'schoolYear', label: 'Unterrichtsfreie Zeiten', below: [] },

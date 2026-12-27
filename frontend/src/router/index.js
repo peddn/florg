@@ -16,6 +16,7 @@ import RatingView from '../views/RatingView.vue'
 import SchoolClassesView from '../views/SchoolClassesView.vue'
 import SchoolYearsView from '../views/SchoolYearsView.vue'
 import SchoolYearView from '../views/SchoolYearView.vue'
+import StudentView from '../views/StudentView.vue'
 import StudentsView from '../views/StudentsView.vue'
 import SubjectsView from '../views/SubjectsView.vue'
 import TechniquesView from '../views/TechniquesView.vue'
@@ -44,6 +45,13 @@ const router = createRouter({
     // Pages of one school year carry its id as `yearId`. The header reads it.
     { path: '/schuljahre/:yearId(\\d+)', name: 'schoolYear', component: SchoolYearView },
     { path: '/schuljahre/:yearId(\\d+)/schueler', name: 'students', component: StudentsView },
+    {
+      // The overview covers all school years. The id only keeps the header
+      // on the school year it was opened from.
+      path: '/schuljahre/:yearId(\\d+)/schueler/:studentId(\\d+)',
+      name: 'student',
+      component: StudentView,
+    },
     {
       path: '/schuljahre/:yearId(\\d+)/lerngruppen',
       name: 'learningGroups',

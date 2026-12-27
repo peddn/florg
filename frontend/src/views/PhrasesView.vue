@@ -4,7 +4,10 @@ import { computed, onMounted, ref } from 'vue'
 
 import ConfirmDialog from '../components/ConfirmDialog.vue'
 import ModalDialog from '../components/ModalDialog.vue'
+import PhraseCopy from '../components/PhraseCopy.vue'
+import PhraseExport from '../components/PhraseExport.vue'
 import PhraseForm from '../components/PhraseForm.vue'
+import PhraseImport from '../components/PhraseImport.vue'
 import ReportTypeForm from '../components/ReportTypeForm.vue'
 import { LEVEL_LABELS, countOf, reportPeriodLabel } from '../format'
 import { usePhrasesStore } from '../stores/phrases'
@@ -15,8 +18,10 @@ const loadError = ref(null)
 const busy = ref(false)
 const error = ref(null)
 // The open window, or null: { type: 'createType' | 'editType' |
-// 'deleteType' | 'phrases', section? }.
+// 'deleteType' | 'phrases' | 'copy' | 'import' | 'export', section? }.
 const dialog = ref(null)
+// What the last import or copy did, or null.
+const notice = ref(null)
 
 onMounted(async () => {
   const result = await store.load()
@@ -24,12 +29,14 @@ onMounted(async () => {
 })
 
 async function choose(event) {
+  notice.value = null
   const result = await store.choose(Number(event.target.value))
   loadError.value = result.message
 }
 
 function show(type, section = null) {
   error.value = null
+  notice.value = null
   dialog.value = { type, section }
 }
 
@@ -71,6 +78,27 @@ function saveType(input) {
   )
 }
 
+async function copy(fromId) {
+  busy.value = true
+  error.value = null
+  const result = await store.copyFrom(fromId)
+  busy.value = false
+  if (!result.ok) {
+    error.value = result.message
+    return
+  }
+  const { copied_count: copied } = result.data
+  notice.value = copied
+    ? `${countOf(copied, 'Satz', 'Sätze')} kopiert.`
+    : 'Es gab keine leeren Stellen zu füllen.'
+  dialog.value = null
+}
+
+function imported(count) {
+  notice.value = `${countOf(count, 'Satz', 'Sätze')} importiert.`
+  dialog.value = null
+}
+
 function savePhrases(texts) {
   return run(store.save(dialog.value.section, texts))
 }
@@ -80,19 +108,43 @@ function savePhrases(texts) {
   <main class="mx-auto max-w-6xl p-4">
     <div class="flex flex-wrap items-center justify-between gap-3">
       <h1 class="text-2xl font-semibold">Zeugnissätze</h1>
-      <button
-        type="button"
-        class="rounded-lg bg-teal-700 px-4 py-2 font-medium text-white hover:bg-teal-800"
-        @click="show('createType')"
-      >
-        Zeugnisart anlegen
-      </button>
+      <div class="flex flex-wrap gap-2">
+        <button
+          type="button"
+          class="rounded-lg border border-slate-300 bg-white px-4 py-2 font-medium hover:bg-slate-100"
+          @click="show('import')"
+        >
+          Importieren
+        </button>
+        <button
+          v-if="store.types?.some((type) => type.phrase_count)"
+          type="button"
+          class="rounded-lg border border-slate-300 bg-white px-4 py-2 font-medium hover:bg-slate-100"
+          @click="show('export')"
+        >
+          Exportieren
+        </button>
+        <button
+          type="button"
+          class="rounded-lg bg-teal-700 px-4 py-2 font-medium text-white hover:bg-teal-800"
+          @click="show('createType')"
+        >
+          Zeugnisart anlegen
+        </button>
+      </div>
     </div>
     <p class="mt-1 max-w-3xl text-sm text-slate-600">
       Zu jedem Abschnitt deiner Kataloge schreibst du je Sternestufe einen Satz. Daraus setzt florg
       später die Zeugnistexte zusammen.
     </p>
 
+    <p
+      v-if="notice"
+      class="mt-4 rounded-lg bg-teal-50 px-3 py-2 text-sm text-teal-900"
+      role="status"
+    >
+      {{ notice }}
+    </p>
     <p v-if="loadError" class="mt-4 text-red-700" role="alert">{{ loadError }}</p>
     <p v-else-if="store.types === null" class="mt-4 text-slate-500">Wird geladen …</p>
     <p v-else-if="store.types.length === 0" class="mt-4 text-slate-600">
@@ -121,7 +173,14 @@ function savePhrases(texts) {
             {{ countOf(store.type.min_observations, 'Bewertung', 'Bewertungen') }}
           </p>
         </div>
-        <div class="flex gap-1">
+        <div class="flex flex-wrap gap-1">
+          <button
+            type="button"
+            class="rounded-lg px-2 py-1 text-sm font-medium text-teal-800 hover:bg-teal-50"
+            @click="show('copy')"
+          >
+            Sätze kopieren
+          </button>
           <button
             type="button"
             class="rounded-lg px-2 py-1 text-sm font-medium text-teal-800 hover:bg-teal-50"
@@ -229,6 +288,39 @@ function savePhrases(texts) {
         @submit="savePhrases"
         @cancel="setOpen(false)"
       />
+    </ModalDialog>
+
+    <ModalDialog
+      :open="dialog?.type === 'copy'"
+      :title="`Sätze für „${store.type?.name}“ kopieren`"
+      @update:open="setOpen"
+    >
+      <PhraseCopy
+        v-if="dialog"
+        :busy="busy"
+        :error="error"
+        @submit="copy"
+        @cancel="setOpen(false)"
+      />
+    </ModalDialog>
+
+    <ModalDialog
+      :open="dialog?.type === 'import'"
+      title="Zeugnissätze importieren"
+      wide
+      keep-open
+      @update:open="setOpen"
+    >
+      <PhraseImport v-if="dialog" @imported="imported" @cancel="setOpen(false)" />
+    </ModalDialog>
+
+    <ModalDialog
+      :open="dialog?.type === 'export'"
+      title="Zeugnissätze exportieren"
+      description="Die Datei enthält die Sätze der gewählten Zeugnisarten."
+      @update:open="setOpen"
+    >
+      <PhraseExport v-if="dialog" @exported="setOpen(false)" @cancel="setOpen(false)" />
     </ModalDialog>
 
     <ConfirmDialog

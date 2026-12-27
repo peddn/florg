@@ -56,12 +56,12 @@ struct ReportType {
     phrase_count: u64,
 }
 
-#[derive(Deserialize)]
-struct ReportTypeInput {
-    name: String,
-    period: Period,
-    sentence_count: i32,
-    min_observations: i32,
+#[derive(Clone, Deserialize)]
+pub struct ReportTypeInput {
+    pub name: String,
+    pub period: Period,
+    pub sentence_count: i32,
+    pub min_observations: i32,
 }
 
 impl ReportType {
@@ -78,7 +78,7 @@ impl ReportType {
 }
 
 impl ReportTypeInput {
-    fn validated(self) -> Result<Self, ApiError> {
+    pub fn validated(self) -> Result<Self, ApiError> {
         let name = clean_name(&self.name)?;
         if !(1..=MAX_SENTENCES).contains(&self.sentence_count) {
             return Err(ApiError::invalid(
@@ -95,7 +95,7 @@ impl ReportTypeInput {
 }
 
 /// All report types in the order they were created.
-async fn load_all(db: &impl ConnectionTrait) -> Result<Vec<report_type::Model>, ApiError> {
+pub async fn load_all(db: &impl ConnectionTrait) -> Result<Vec<report_type::Model>, ApiError> {
     Ok(report_type::Entity::find()
         .order_by_asc(report_type::Column::Id)
         .all(db)
@@ -134,7 +134,7 @@ async fn ensure_unique(
     Ok(())
 }
 
-async fn insert(
+pub async fn insert(
     db: &impl ConnectionTrait,
     input: ReportTypeInput,
 ) -> Result<report_type::Model, ApiError> {

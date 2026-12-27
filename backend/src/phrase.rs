@@ -5,11 +5,10 @@ use std::collections::HashMap;
 use axum::{
     Json, Router,
     extract::{Path, Query, State},
-    routing::{get, put},
+    routing::{get, post, put},
 };
 use sea_orm::{
-    ActiveModelTrait, ColumnTrait, ConnectionTrait, EntityTrait, QueryFilter, QueryOrder, Set,
-    TransactionTrait,
+    ActiveModelTrait, ColumnTrait, ConnectionTrait, EntityTrait, QueryFilter, Set, TransactionTrait,
 };
 use serde::{Deserialize, Serialize};
 
@@ -35,13 +34,14 @@ const PREVIEW_NAMES: [(FormOfAddress, &str); 3] = [
 
 /// The phrases of a section, one place per level from 1 to 5. Empty places
 /// have no phrase.
-type Texts = [Option<String>; LEVELS];
+pub type Texts = [Option<String>; LEVELS];
 
 /// Routes of this module. All of them need a session.
 pub fn routes() -> Router<AppState> {
     Router::new()
         .route("/phrases/preview", get(preview))
         .route("/report-types/{id}/phrases", get(list))
+        .route("/report-types/{id}/phrases/copy", post(copy))
         .route(
             "/report-types/{id}/sections/{section_id}/phrases",
             put(update),
@@ -71,6 +71,17 @@ struct PhrasesInput {
 }
 
 #[derive(Deserialize)]
+struct CopyInput {
+    /// The report type whose phrases are taken over.
+    from_id: i32,
+}
+
+#[derive(Serialize)]
+struct CopyResult {
+    copied_count: usize,
+}
+
+#[derive(Deserialize)]
 struct PreviewQuery {
     text: String,
 }
@@ -95,7 +106,7 @@ struct Preview {
 
 /// Trims a phrase and checks its length and placeholders. An empty one
 /// counts as none.
-fn clean(level: usize, text: Option<String>) -> Result<Option<String>, ApiError> {
+pub fn clean(level: usize, text: Option<String>) -> Result<Option<String>, ApiError> {
     let text = text.unwrap_or_default().trim().to_owned();
     if text.is_empty() {
         return Ok(None);
@@ -150,6 +161,25 @@ pub async fn replace(
     Ok(cleaned)
 }
 
+/// The phrases of a report type by section. Sections without any are missing.
+pub async fn load(
+    db: &impl ConnectionTrait,
+    report_type_id: i32,
+) -> Result<HashMap<i32, Texts>, ApiError> {
+    let mut texts: HashMap<i32, Texts> = HashMap::new();
+    for row in phrase::Entity::find()
+        .filter(phrase::Column::ReportTypeId.eq(report_type_id))
+        .all(db)
+        .await?
+    {
+        let places = texts.entry(row.section_id).or_default();
+        if let Some(place) = places.get_mut(row.level as usize - 1) {
+            *place = Some(row.text);
+        }
+    }
+    Ok(texts)
+}
+
 /// Collects the sections that have competencies or phrases, in order.
 fn collect(
     nodes: Vec<SectionNode>,
@@ -176,18 +206,7 @@ async fn list(
     Path(id): Path<i32>,
 ) -> Result<Json<Vec<CatalogPhrases>>, ApiError> {
     report_type::find(&state.db, id).await?;
-    let mut texts: HashMap<i32, Texts> = HashMap::new();
-    for row in phrase::Entity::find()
-        .filter(phrase::Column::ReportTypeId.eq(id))
-        .order_by_asc(phrase::Column::Level)
-        .all(&state.db)
-        .await?
-    {
-        let places = texts.entry(row.section_id).or_default();
-        if let Some(place) = places.get_mut(row.level as usize - 1) {
-            *place = Some(row.text);
-        }
-    }
+    let mut texts = load(&state.db, id).await?;
     let mut catalogs = Vec::new();
     for tree in load_trees(&state.db, true).await? {
         let mut sections = Vec::new();
@@ -219,6 +238,38 @@ async fn update(
     let texts = replace(&transaction, id, section_id, input.texts).await?;
     transaction.commit().await?;
     Ok(Json(texts))
+}
+
+/// Takes over the phrases of another report type. Only empty places are
+/// filled (S5).
+async fn copy(
+    State(state): State<AppState>,
+    Path(id): Path<i32>,
+    Json(input): Json<CopyInput>,
+) -> Result<Json<CopyResult>, ApiError> {
+    if id == input.from_id {
+        return Err(ApiError::invalid("Wähle eine andere Zeugnisart."));
+    }
+    let transaction = state.db.begin().await?;
+    report_type::find(&transaction, id).await?;
+    report_type::find(&transaction, input.from_id).await?;
+    let mut existing = load(&transaction, id).await?;
+    let mut copied_count = 0;
+    for (section_id, source) in load(&transaction, input.from_id).await? {
+        let mut texts = existing.remove(&section_id).unwrap_or_default();
+        let before = copied_count;
+        for (place, text) in texts.iter_mut().zip(source) {
+            if place.is_none() && text.is_some() {
+                *place = text;
+                copied_count += 1;
+            }
+        }
+        if copied_count > before {
+            replace(&transaction, id, section_id, texts).await?;
+        }
+    }
+    transaction.commit().await?;
+    Ok(Json(CopyResult { copied_count }))
 }
 
 /// Shows how a phrase reads for each form of address (S7a).

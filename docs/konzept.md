@@ -211,7 +211,7 @@ Nicht im Startkatalog: 1.1 und alle weiteren entwicklungsbezogenen Abschnitte, 1
 - S2: Je Abschnitt gibt es 5 Stufen, deckungsgleich mit den Sternen.
 - S3: Zeugnisarten sind konfigurierbar. Vorbelegt sind Zwischenzeugnis und Jahreszeugnis. Jede hat Namen, Zeitraum, Zielzahl an Sätzen (vorbelegt 6) und Mindestzahl an Bewertungen (S9). Der Zeitraum ist das erste Halbjahr (Z1b) oder das ganze Schuljahr. Wird eine Zeugnisart gelöscht, werden ihre Sätze mitgelöscht, und die Rückfrage nennt ihre Zahl.
 - S4: Jede Zeugnisart hat eigene Texte je Abschnitt und Stufe. florg wandelt keine Zeitformen automatisch um, weil die Unterschiede schulspezifisch sind.
-- S5: Die Sätze einer Zeugnisart lassen sich in eine andere kopieren und dort anpassen.
+- S5: Die Sätze einer Zeugnisart lassen sich in eine andere kopieren und dort anpassen. Gefüllt werden nur leere Stellen, vorhandene Sätze bleiben.
 - S6: Umfang für den Start: 13 Abschnitte × 5 Stufen × 2 Zeugnisarten = 130 Sätze.
 - S7: Ein Satzbaustein enthält zwei Arten von Platzhaltern:
   - `{Name}` steht für den Schüler. Beim ersten Mal im Zeugnistext wird daraus der Vorname, danach "er" oder "sie", am Satzanfang großgeschrieben. Bei Anrede "nur Vorname" wird immer der Vorname gesetzt.
@@ -223,7 +223,7 @@ Nicht im Startkatalog: 1.1 und alle weiteren entwicklungsbezogenen Abschnitte, 1
 - S11: Die Reihenfolge der Sätze folgt der Katalogreihenfolge und ist änderbar.
 - S12: Das Ergebnis ist ein editierbarer Fließtext. Die Notizen zum Schüler stehen beim Bearbeiten daneben.
 - S13: Der fertige Text wird je Schüler, Fach und Zeugnisart gespeichert und als Text kopierbar oder als Liste je Gruppe ausgegeben. florg erzeugt nicht das amtliche Zeugnisformular.
-- S14: Satzsammlungen lassen sich als Datei exportieren und importieren. Lehrplan und Satzsammlung sind getrennte Dateien, weil der Lehrplan amtlich und unveränderlich ist, die Sätze aber je Schule verschieden sind. Sätze eines Lehrplans erkennt florg an Lehrplan und Abschnittsnummer, Sätze eigener Abschnitte am Titel. Sie setzen ihren Lehrplan voraus. Liefert florg zu einem Lehrplan Sätze mit, werden sie auf Wunsch gleich mit ihm importiert. Vorhandene Sätze überschreibt ein Import nie ungefragt.
+- S14: Satzsammlungen lassen sich als Datei exportieren und importieren. Lehrplan und Satzsammlung sind getrennte Dateien, weil der Lehrplan amtlich und unveränderlich ist, die Sätze aber je Schule verschieden sind. Sätze eines Lehrplans erkennt florg an Lehrplan und Abschnittsnummer, Sätze eigener Abschnitte am Titel. Sie setzen ihren Lehrplan voraus. Liefert florg zu einem Lehrplan Sätze mit, werden sie auf Wunsch gleich mit ihm importiert. Vorhandene Sätze überschreibt ein Import nie ungefragt: Er füllt leere Stellen, und wo ein Satz abweicht, zeigt die Vorschau beide, und der Lehrer kreuzt einzeln an, was ersetzt wird. Zeugnisarten und eigene Abschnitte erkennt florg am Namen und legt fehlende an. Fehlt der Lehrplan, werden seine Sätze übersprungen, und die Vorschau weist darauf hin.
 - S15 (optional): Für einzelne Kompetenzen kann ein eigener Satz hinterlegt werden, der bei 1 oder 5 Sternen vorgeschlagen wird.
 
 ## 9 Modul Noten
@@ -343,7 +343,7 @@ Nicht im Startkatalog: 1.1 und alle weiteren entwicklungsbezogenen Abschnitte, 1
 1. (Erledigt) Lizenz der Lehrplantexte: siehe Abschnitt 11, "Import und Export".
 2. (Erledigt) Mindestzahl an Beobachtungen je Abschnitt: 3, je Zeugnisart einstellbar (S9).
 3. Verwandte Kompetenzen (K11): nötig für den Start oder später?
-4. Format der Importdatei für Satzsammlungen. Das Format der Kataloge steht in `docs/datenmodell.md` (D-K1 bis D-K6).
+4. (Erledigt) Formate der Importdateien: Kataloge und Satzsammlungen stehen in `docs/datenmodell.md` (D-K1 bis D-K6, D-Z7 bis D-Z12).
 5. Die 130 Satzbausteine für den Startkatalog: Claude entwirft zuerst die 65 fürs Jahreszeugnis, der Auftraggeber korrigiert sie. Danach entstehen daraus die 65 fürs Zwischenzeugnis.
 6. Welche Kompetenzen des Startkatalogs werden für die 7. Klasse tatsächlich ausgewählt?
 7. Datenmodell: steht in `docs/datenmodell.md`, im Detail für Stufe 1 bis 4 und für die Satzbausteine aus Stufe 5.
@@ -422,7 +422,7 @@ Stufe 1 wäre als ein einziger Pull Request zu groß zum Testen. Sie wird deshal
 | Nr. | Inhalt | Was danach testbar ist | Stand |
 | --- | --- | --- | --- |
 | 5A | Zeugnisarten und Satzbausteine, Ende des ersten Halbjahres (S1 bis S4, S7, Z1b) | Sätze je Abschnitt und Stufe schreiben, mit Vorschau je Anrede | erledigt |
-| 5B | Satzsammlung als Datei, Kopieren zwischen Zeugnisarten, mitgelieferte Sätze fürs Jahreszeugnis (S5, S14) | Einen Lehrplan mit seinen Sätzen importieren | offen |
+| 5B | Satzsammlung als Datei, Kopieren zwischen Zeugnisarten, mitgelieferte Sätze fürs Jahreszeugnis (S5, S14) | Einen Lehrplan mit seinen Sätzen importieren | erledigt |
 | 5C | Zeugnistexte je Schüler (S8 bis S12), in Schülerübersicht und Löschung | Einen Text vorschlagen lassen, bearbeiten und speichern | offen |
 | 5D | Ausgabe je Lerngruppe (S13), mitgelieferte Sätze fürs Zwischenzeugnis | Alle Texte einer Gruppe drucken und kopieren | offen |
 

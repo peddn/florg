@@ -40,7 +40,7 @@ const EXPECTED: Counts = Counts {
     // One for every fifth of the deviations from 3 stars, and two without a block.
     notes: 43,
     report_types: 2,
-    phrases: 8,
+    phrases: 68,
 };
 
 async fn get(app: &TestApp, browser: &mut common::Browser, uri: &str) -> Value {

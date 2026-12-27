@@ -22,11 +22,13 @@ use crate::{
     catalog::{ListedCompetency, listed_competencies},
     entity::{
         absence, enrollment, group_membership, learning_group, lesson_block, lesson_record, note,
-        observation, school_class, school_year,
+        observation, report_text, report_type, school_class, school_year,
         student::{self, FormOfAddress},
+        subject,
     },
     error::ApiError,
     school_class::sort_key as class_sort_key,
+    validate::sort_key,
 };
 
 /// Routes of this module. All of them need a session.
@@ -52,8 +54,17 @@ struct Year {
     absences: Vec<Absence>,
     /// Sections with observations, in the order of the catalogs.
     sections: Vec<Section>,
+    /// By subject, then in the order of the report types.
+    report_texts: Vec<ReportText>,
     /// By date.
     notes: Vec<Note>,
+}
+
+#[derive(Serialize)]
+struct ReportText {
+    report_type_name: String,
+    subject_name: String,
+    text: String,
 }
 
 #[derive(Serialize)]
@@ -205,6 +216,26 @@ async fn load(db: &impl ConnectionTrait, id: i32) -> Result<Overview, ApiError> 
         .order_by_asc(note::Column::Id)
         .all(db)
         .await?;
+    let mut report_texts = report_text::Entity::find()
+        .filter(report_text::Column::EnrollmentId.is_in(enrollments.values().map(|entry| entry.id)))
+        .order_by_asc(report_text::Column::ReportTypeId)
+        .all(db)
+        .await?;
+    let subjects: HashMap<i32, String> = subject::Entity::find()
+        .filter(subject::Column::Id.is_in(report_texts.iter().map(|row| row.subject_id)))
+        .all(db)
+        .await?
+        .into_iter()
+        .map(|subject| (subject.id, subject.name))
+        .collect();
+    let report_types: HashMap<i32, String> = report_type::Entity::find()
+        .filter(report_type::Column::Id.is_in(report_texts.iter().map(|row| row.report_type_id)))
+        .all(db)
+        .await?
+        .into_iter()
+        .map(|report_type| (report_type.id, report_type.name))
+        .collect();
+    report_texts.sort_by_cached_key(|row| sort_key(&subjects[&row.subject_id]));
     let record_ids = absences
         .iter()
         .map(|row| row.lesson_record_id)
@@ -264,6 +295,15 @@ async fn load(db: &impl ConnectionTrait, id: i32) -> Result<Overview, ApiError> 
                     }
                 })
                 .collect();
+            let report_texts = report_texts
+                .iter()
+                .filter(|row| row.enrollment_id == entry.id)
+                .map(|row| ReportText {
+                    report_type_name: report_types[&row.report_type_id].clone(),
+                    subject_name: subjects[&row.subject_id].clone(),
+                    text: row.text.clone(),
+                })
+                .collect();
             Year {
                 school_class_name: entry
                     .school_class_id
@@ -287,6 +327,7 @@ async fn load(db: &impl ConnectionTrait, id: i32) -> Result<Overview, ApiError> 
                     })
                     .collect(),
                 sections: sections_of(&competencies, stars),
+                report_texts,
                 notes,
                 id: year.id,
                 name: year.name,

@@ -562,7 +562,7 @@ Eine Notiz zu einem Schüler (B8).
 
 ## Teil 6: Stufe 5 im Detail
 
-Bisher nur Zeugnisarten und Satzbausteine. Zeugnistexte (`report_text`) folgen vor ihrer Umsetzung.
+Zeugnisarten und Satzbausteine (5A), ihr Austausch als Datei (5B) und Zeugnistexte (5C).
 
 ### report_type
 
@@ -605,3 +605,23 @@ Ein Satzbaustein (S1, S2, S4).
 - D-Z10: Verletzt die Datei eine Regel, wird nichts importiert. Dazu gehört auch, wenn eine Zeugnisart oder ein Abschnitt darin mehrfach vorkommt.
 - D-Z11: Eine vorhandene Zeugnisart behält beim Import ihren Zeitraum und ihre Zahlen. Nur eine neue übernimmt sie aus der Datei. Ein eigener Abschnitt, der dabei entsteht, hat noch keine Kompetenzen.
 - D-Z12: Mitgelieferte Satzsammlungen liegen in `backend/data/phrases/`, je Lehrplan eine Datei. Beim Import eines Lehrplans erkennt florg sie an dessen `key`.
+
+### report_text
+
+Der fertige Zeugnistext eines Schülers (S7b, S12).
+
+| Feld | Typ | Pflicht | Bedeutung |
+| --- | --- | --- | --- |
+| `id` | Ganzzahl | ja | Primärschlüssel |
+| `enrollment_id` | Fremdschlüssel | ja | Schüler in dem Schuljahr, zu dem der Text gehört (D9) |
+| `subject_id` | Fremdschlüssel | ja | Fach |
+| `report_type_id` | Fremdschlüssel | ja | Zeugnisart |
+| `text` | Text | ja | Höchstens 5000 Zeichen |
+
+### Regeln zu Zeugnistexten
+
+- D-Z13: Je Schuljahreseintrag, Fach und Zeugnisart gibt es höchstens einen Text. Er hängt nicht an der Lerngruppe, damit er bleibt, wenn der Schüler innerhalb des Fachs wechselt.
+- D-Z14: Zeugnisarten und Fächer mit Zeugnistexten lassen sich nicht löschen. Ein Schüler mit Zeugnistext lässt sich nur vollständig aus florg löschen, nicht aus dem Schuljahr entfernen (P6).
+- D-Z15: Der Vorschlag (S8 bis S11) wird bei jeder Abfrage berechnet und nicht gespeichert. Gezählt werden die Beobachtungen aus allen Lerngruppen des Fachs im Schuljahr, deren Block im Zeitraum der Zeugnisart liegt. Der Durchschnitt wird kaufmännisch gerundet, 3,5 ergibt also 4.
+- D-Z16: Haben mehr Abschnitte gleich viele Beobachtungen, als noch vorgeschlagen werden, kommt der frühere in der Katalogreihenfolge zuerst.
+- D-Z17: Beim Schreiben stehen die Notizen des Schuljahres bis zum Ende des Zeitraums daneben.

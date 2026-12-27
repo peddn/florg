@@ -23,8 +23,8 @@ use crate::{
     entity::{
         absence, catalog, competency, enrollment, group_membership, learning_group,
         learning_unit::{self, Kind},
-        lesson_block, lesson_record, note, observation, phrase, report_type, school_class,
-        school_free_period, school_year, section, student,
+        lesson_block, lesson_record, note, observation, phrase, report_text, report_type,
+        school_class, school_free_period, school_year, section, student,
         student::FormOfAddress,
         subject, technique, timetable, timetable_entry, topic_area,
     },
@@ -37,6 +37,7 @@ use crate::{
     own_competency::{insert_competency, insert_section},
     phrase::replace as replace_phrases,
     phrase_file,
+    report_text::save_suggestion,
     report_type::ensure_presets,
     school_class::insert as insert_class,
     school_year::insert_with_free_periods,
@@ -497,6 +498,7 @@ pub struct Counts {
     pub notes: u64,
     pub report_types: u64,
     pub phrases: u64,
+    pub report_texts: u64,
 }
 
 impl Counts {
@@ -519,7 +521,7 @@ impl std::fmt::Display for Counts {
              {} Lerngruppen mit {} Mitgliedschaften, {} Stundenpläne mit {} Einträgen, \
              {} Unterrichtsblöcke, {} Themenbereiche, {} Arbeitstechniken, {} Lerneinheiten, \
              {} Nachweise mit {} Fehlzeiten und {} Beobachtungen, {} Notizen, \
-             {} Zeugnisarten mit {} Sätzen",
+             {} Zeugnisarten mit {} Sätzen, {} Zeugnistexte",
             self.school_years,
             self.free_periods,
             self.subjects,
@@ -540,7 +542,8 @@ impl std::fmt::Display for Counts {
             self.observations,
             self.notes,
             self.report_types,
-            self.phrases
+            self.phrases,
+            self.report_texts
         )
     }
 }
@@ -578,6 +581,7 @@ async fn count(db: &impl ConnectionTrait) -> Result<Counts> {
         notes: note::Entity::find().count(db).await?,
         report_types: report_type::Entity::find().count(db).await?,
         phrases: phrase::Entity::find().count(db).await?,
+        report_texts: report_text::Entity::find().count(db).await?,
     })
 }
 
@@ -586,6 +590,7 @@ async fn clear(db: &impl ConnectionTrait) -> Result<()> {
     // Dependent rows first. Assigned competencies and techniques go with
     // their learning unit, topic area or record, absences with their record.
     note::Entity::delete_many().exec(db).await?;
+    report_text::Entity::delete_many().exec(db).await?;
     phrase::Entity::delete_many().exec(db).await?;
     report_type::Entity::delete_many().exec(db).await?;
     observation::Entity::delete_many().exec(db).await?;
@@ -783,6 +788,10 @@ const FREE_NOTES: [&str; 2] = [
     "Telefonat mit den Eltern: Praktikum in einer Schreinerei ist geplant.",
     "Möchte im zweiten Halbjahr am Wettbewerb teilnehmen.",
 ];
+
+/// The group whose first students have a report text, and how many of them.
+const REPORT_TEXT_GROUP: &str = "7a Technik";
+const REPORT_TEXTS: usize = 2;
 
 /// Ratings of the recorded blocks with a learning unit, with a few notes.
 /// The first two competencies of the unit take turns with the following
@@ -1038,6 +1047,12 @@ async fn fill(db: &impl ConnectionTrait, today: NaiveDate) -> Result<String> {
     let date = today.min(year.start_date + Duration::days(20));
     for (&student_id, text) in students_of[FREE_NOTES_CLASS].iter().zip(FREE_NOTES) {
         add_note(db, student_id, date, text, today).await?;
+    }
+    // The first two students of a group already have their text.
+    let group_id = group_ids[REPORT_TEXT_GROUP];
+    let members = members_on(db, group_id, year.start_date).await?;
+    for student in members.iter().take(REPORT_TEXTS) {
+        save_suggestion(db, group_id, report_types["Jahreszeugnis"], student.id).await?;
     }
 
     Ok(year.name)

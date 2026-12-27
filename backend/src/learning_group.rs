@@ -23,8 +23,8 @@ use crate::{
     distribution::{GroupPlan, plans_of},
     entity::{
         absence, enrollment, group_membership, learning_group, learning_unit, lesson_block,
-        lesson_record, note, observation, school_year, student::FormOfAddress, subject,
-        timetable_entry,
+        lesson_record, note, observation, report_text, school_year, student::FormOfAddress,
+        subject, timetable_entry,
     },
     error::ApiError,
     lesson_block::hint_counts,
@@ -501,7 +501,8 @@ async fn find_membership(
 
 /// Ends all memberships of a student in the learning groups of a school
 /// year. Called when the student is removed from that school year. Refused
-/// once there are absences, observations or notes (concept P6).
+/// once there are absences, observations, notes or report texts (concept
+/// P6).
 pub async fn remove_student_from_year(
     db: &impl ConnectionTrait,
     year_id: i32,
@@ -518,13 +519,20 @@ pub async fn remove_student_from_year(
         .filter(enrollment::Column::StudentId.eq(student_id))
         .count(db)
         .await?;
+    let texts = report_text::Entity::find()
+        .inner_join(enrollment::Entity)
+        .filter(enrollment::Column::SchoolYearId.eq(year_id))
+        .filter(enrollment::Column::StudentId.eq(student_id))
+        .count(db)
+        .await?;
     if notes > 0
+        || texts > 0
         || !blocks_with_entries(db, &group_ids, student_id)
             .await?
             .is_empty()
     {
         return Err(ApiError::conflict(
-            "Der Schüler hat in diesem Schuljahr Fehlzeiten, Bewertungen oder Notizen. Er lässt sich deshalb nur noch vollständig löschen.",
+            "Der Schüler hat in diesem Schuljahr Fehlzeiten, Bewertungen, Notizen oder Zeugnistexte. Er lässt sich deshalb nur noch vollständig löschen.",
         ));
     }
     group_membership::Entity::delete_many()

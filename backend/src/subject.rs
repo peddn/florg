@@ -15,7 +15,7 @@ use serde::{Deserialize, Serialize};
 use crate::{
     AppState,
     db::now,
-    entity::{learning_group, subject},
+    entity::{learning_group, report_text, subject},
     error::ApiError,
     validate::{clean_name, same_name},
 };
@@ -175,6 +175,16 @@ async fn remove(
     if in_use > 0 {
         return Err(ApiError::conflict(
             "Das Fach wird noch von einer Lerngruppe genutzt.",
+        ));
+    }
+    // Texts outlive a group that was deleted or got another subject.
+    let texts = report_text::Entity::find()
+        .filter(report_text::Column::SubjectId.eq(id))
+        .count(&state.db)
+        .await?;
+    if texts > 0 {
+        return Err(ApiError::conflict(
+            "Zu diesem Fach gibt es gespeicherte Zeugnistexte.",
         ));
     }
     subject::Entity::delete_by_id(id).exec(&state.db).await?;

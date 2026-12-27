@@ -38,6 +38,7 @@ const details = computed(() => {
     countOf(counts.absences, 'Fehlzeit', 'Fehlzeiten'),
     countOf(counts.observations, 'Beobachtung mit Sternen', 'Beobachtungen mit Sternen'),
     countOf(counts.notes, 'Notiz', 'Notizen'),
+    countOf(counts.report_texts, 'Zeugnistext', 'Zeugnistexte'),
     countOf(counts.free_periods, 'unterrichtsfreie Zeit', 'unterrichtsfreie Zeiten'),
   ]
 })

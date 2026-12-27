@@ -375,7 +375,7 @@ async fn the_overview_shows_everything_about_one_student() {
             "first_name": "Anna", "last_name": null, "form_of_address": "name_only",
             "years": [
                 { "id": 2, "name": "neu", "school_class_name": "8a", "memberships": [],
-                    "absences": [], "sections": [], "notes": [] },
+                    "absences": [], "sections": [], "report_texts": [], "notes": [] },
                 { "id": 1, "name": "kurz", "school_class_name": null,
                     "memberships": [
                         { "learning_group_name": "7a", "joined_on": null, "left_on": null }
@@ -400,6 +400,7 @@ async fn the_overview_shows_everything_about_one_student() {
                             ] },
                         ] },
                     ],
+                    "report_texts": [],
                     "notes": [] },
             ]
         })

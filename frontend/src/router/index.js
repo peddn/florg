@@ -14,6 +14,7 @@ import LoginView from '../views/LoginView.vue'
 import OwnCompetenciesView from '../views/OwnCompetenciesView.vue'
 import PhrasesView from '../views/PhrasesView.vue'
 import RatingView from '../views/RatingView.vue'
+import ReportTextsView from '../views/ReportTextsView.vue'
 import SchoolClassesView from '../views/SchoolClassesView.vue'
 import SchoolYearsView from '../views/SchoolYearsView.vue'
 import SchoolYearView from '../views/SchoolYearView.vue'
@@ -72,6 +73,13 @@ const router = createRouter({
       path: '/schuljahre/:yearId(\\d+)/lerngruppen/:groupId(\\d+)/nachweise',
       name: 'lessonRecords',
       component: LessonRecordsView,
+    },
+    {
+      // The report type and the student stand in the query as `art` and
+      // `schueler`.
+      path: '/schuljahre/:yearId(\\d+)/lerngruppen/:groupId(\\d+)/zeugnistexte',
+      name: 'reportTexts',
+      component: ReportTextsView,
     },
     {
       // Without a date the week of today or of the next school day opens.

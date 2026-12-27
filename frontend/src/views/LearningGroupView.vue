@@ -281,6 +281,12 @@ function periodText(member) {
           >
             Nachweise
           </RouterLink>
+          <RouterLink
+            :to="{ name: 'reportTexts', params: route.params }"
+            class="rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium hover:bg-slate-100"
+          >
+            Zeugnistexte
+          </RouterLink>
           <button
             type="button"
             class="rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium hover:bg-slate-100"

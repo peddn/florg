@@ -12,6 +12,7 @@ import LearningGroupView from '../views/LearningGroupView.vue'
 import LessonRecordsView from '../views/LessonRecordsView.vue'
 import LoginView from '../views/LoginView.vue'
 import OwnCompetenciesView from '../views/OwnCompetenciesView.vue'
+import RatingView from '../views/RatingView.vue'
 import SchoolClassesView from '../views/SchoolClassesView.vue'
 import SchoolYearsView from '../views/SchoolYearsView.vue'
 import SchoolYearView from '../views/SchoolYearView.vue'
@@ -68,6 +69,11 @@ const router = createRouter({
       path: '/schuljahre/:yearId(\\d+)/woche/:date(\\d{4}-\\d{2}-\\d{2})?',
       name: 'week',
       component: WeekView,
+    },
+    {
+      path: '/schuljahre/:yearId(\\d+)/bloecke/:blockId(\\d+)/bewertung',
+      name: 'rating',
+      component: RatingView,
     },
     {
       path: '/schuljahre/:yearId(\\d+)/stundenplan',

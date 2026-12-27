@@ -24,7 +24,8 @@ use crate::{
     AppState,
     entity::{
         absence, enrollment, group_membership, learning_group, learning_unit, lesson_block,
-        lesson_record, school_free_period, school_year, student, timetable, timetable_entry,
+        lesson_record, observation, school_free_period, school_year, student, timetable,
+        timetable_entry,
     },
     error::ApiError,
     school_year::find_year,
@@ -47,6 +48,8 @@ struct StudentExtent {
     /// Number of learning groups the student is or was a member of.
     learning_groups: usize,
     absences: u64,
+    /// Single stars, one per student, block and competency.
+    observations: u64,
 }
 
 /// What the deletion of a school year covers.
@@ -62,6 +65,7 @@ struct YearExtent {
     lesson_blocks: u64,
     lesson_records: u64,
     absences: u64,
+    observations: u64,
     free_periods: u64,
 }
 
@@ -91,6 +95,10 @@ async fn ensure_student_exists(db: &impl ConnectionTrait, id: i32) -> Result<(),
 
 /// Deletes a student with all data from all school years.
 pub async fn delete_student(db: &impl ConnectionTrait, id: i32) -> Result<(), ApiError> {
+    observation::Entity::delete_many()
+        .filter(observation::Column::StudentId.eq(id))
+        .exec(db)
+        .await?;
     absence::Entity::delete_many()
         .filter(absence::Column::StudentId.eq(id))
         .exec(db)
@@ -159,6 +167,17 @@ async fn delete_year(db: &impl ConnectionTrait, year_id: i32) -> Result<(), ApiE
 
     // Techniques and absences of a record go with it.
     let block_ids = block_ids_of(db, &group_ids).await?;
+    let record_ids: Vec<i32> = lesson_record::Entity::find()
+        .filter(lesson_record::Column::LessonBlockId.is_in(block_ids.iter().copied()))
+        .all(db)
+        .await?
+        .into_iter()
+        .map(|record| record.id)
+        .collect();
+    observation::Entity::delete_many()
+        .filter(observation::Column::LessonRecordId.is_in(record_ids))
+        .exec(db)
+        .await?;
     lesson_record::Entity::delete_many()
         .filter(lesson_record::Column::LessonBlockId.is_in(block_ids))
         .exec(db)
@@ -237,6 +256,10 @@ async fn student_extent(
             .filter(absence::Column::StudentId.eq(id))
             .count(&state.db)
             .await?,
+        observations: observation::Entity::find()
+            .filter(observation::Column::StudentId.eq(id))
+            .count(&state.db)
+            .await?,
     }))
 }
 
@@ -278,6 +301,11 @@ async fn year_extent(
             .count(db)
             .await?,
         absences: absence::Entity::find()
+            .inner_join(lesson_record::Entity)
+            .filter(lesson_record::Column::LessonBlockId.is_in(block_ids.iter().copied()))
+            .count(db)
+            .await?,
+        observations: observation::Entity::find()
             .inner_join(lesson_record::Entity)
             .filter(lesson_record::Column::LessonBlockId.is_in(block_ids))
             .count(db)

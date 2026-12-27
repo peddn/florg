@@ -23,15 +23,16 @@ use crate::{
     entity::{
         absence, catalog, competency, enrollment, group_membership, learning_group,
         learning_unit::{self, Kind},
-        lesson_block, lesson_record, school_class, school_free_period, school_year, section,
-        student,
+        lesson_block, lesson_record, observation, school_class, school_free_period, school_year,
+        section, student,
         student::FormOfAddress,
         subject, technique, timetable, timetable_entry, topic_area,
     },
     learning_group::{add_period, insert as insert_group, insert_members, members_on, set_period},
-    learning_unit::{UnitInput, insert as insert_unit},
+    learning_unit::{UnitInput, competencies_of, insert as insert_unit},
     lesson_block::{cancel_block, insert_manual, reconcile, split_block},
-    lesson_record::{RecordInput, save as save_record},
+    lesson_record::{RecordInput, absences_of, save as save_record},
+    observation::{Stars, save as save_rating},
     own_competency::{insert_competency, insert_section},
     school_class::insert as insert_class,
     school_year::insert_with_free_periods,
@@ -353,6 +354,9 @@ const SPECIAL_RECORDS: (&str, [RecordSpec; 4]) = (
 /// Every n-th past block has a missing student, every second one of them two.
 const ABSENCE_EVERY: usize = 4;
 
+/// Of n records with a learning unit, the last one has no rating (B1a).
+const UNRATED_EVERY: usize = 3;
+
 /// Number of past blocks without a record.
 const OPEN_RECORDS: usize = 4;
 
@@ -475,6 +479,7 @@ pub struct Counts {
     pub learning_units: u64,
     pub lesson_records: u64,
     pub absences: u64,
+    pub observations: u64,
 }
 
 impl Counts {
@@ -491,7 +496,7 @@ impl std::fmt::Display for Counts {
              {} Kataloge mit {} Kompetenzen, {} Schüler, \
              {} Lerngruppen mit {} Mitgliedschaften, {} Stundenpläne mit {} Einträgen, \
              {} Unterrichtsblöcke, {} Themenbereiche, {} Arbeitstechniken, {} Lerneinheiten, \
-             {} Nachweise mit {} Fehlzeiten",
+             {} Nachweise mit {} Fehlzeiten und {} Beobachtungen",
             self.school_years,
             self.free_periods,
             self.subjects,
@@ -508,7 +513,8 @@ impl std::fmt::Display for Counts {
             self.techniques,
             self.learning_units,
             self.lesson_records,
-            self.absences
+            self.absences,
+            self.observations
         )
     }
 }
@@ -542,6 +548,7 @@ async fn count(db: &impl ConnectionTrait) -> Result<Counts> {
         learning_units: learning_unit::Entity::find().count(db).await?,
         lesson_records: lesson_record::Entity::find().count(db).await?,
         absences: absence::Entity::find().count(db).await?,
+        observations: observation::Entity::find().count(db).await?,
     })
 }
 
@@ -549,6 +556,7 @@ async fn count(db: &impl ConnectionTrait) -> Result<Counts> {
 async fn clear(db: &impl ConnectionTrait) -> Result<()> {
     // Dependent rows first. Assigned competencies and techniques go with
     // their learning unit, topic area or record, absences with their record.
+    observation::Entity::delete_many().exec(db).await?;
     lesson_record::Entity::delete_many().exec(db).await?;
     learning_unit::Entity::delete_many().exec(db).await?;
     topic_area::Entity::delete_many().exec(db).await?;
@@ -695,6 +703,57 @@ async fn insert_records(
             ..Default::default()
         };
         save_record(db, block, input, today).await?;
+    }
+    Ok(())
+}
+
+/// The stars of a student in a rating. Most stay at 3 (B5); the others lean
+/// to the same side for the same student, so that strengths become visible.
+fn example_stars(student: usize, competency: usize, block: usize) -> i32 {
+    match (student * 5 + competency * 3 + block) % 7 {
+        0 if student.is_multiple_of(3) => 5,
+        0 | 1 if !student.is_multiple_of(4) => 4,
+        2 if student % 4 == 1 => 1,
+        2 if student.is_multiple_of(4) => 2,
+        _ => 3,
+    }
+}
+
+/// Ratings of the recorded blocks with a learning unit. The first two
+/// competencies of the unit take turns with the following ones.
+async fn insert_ratings(db: &impl ConnectionTrait, group_ids: &HashMap<&str, i32>) -> Result<()> {
+    let plans = plans_of(db, group_ids.values().copied().collect()).await?;
+    for (group, _, _) in GROUPS {
+        let plan = &plans[&group_ids[group]];
+        let competencies = competencies_of(db, &plan.units).await?;
+        let recorded = plan
+            .blocks
+            .iter()
+            .filter_map(|block| Some((block, plan.records.get(&block.id)?)))
+            .filter_map(|(block, record)| Some((block, record.id, record.learning_unit_id?)));
+        for (index, (block, record_id, unit_id)) in recorded.enumerate() {
+            if index % UNRATED_EVERY == UNRATED_EVERY - 1 {
+                continue;
+            }
+            let absent = absences_of(db, vec![record_id]).await?;
+            let absent = absent.get(&record_id).map_or(&[][..], Vec::as_slice);
+            let members = members_on(db, block.learning_group_id, block.date).await?;
+            let ids = competencies.get(&unit_id).map_or(&[][..], Vec::as_slice);
+            let focus = ids.iter().cycle().skip(index / 4).take(ids.len().min(2));
+            let mut observations = Vec::new();
+            for (place, &competency_id) in focus.enumerate() {
+                for (student, row) in members.iter().enumerate() {
+                    if !absent.contains(&row.id) {
+                        observations.push(Stars {
+                            student_id: row.id,
+                            competency_id,
+                            stars: example_stars(student, place, index),
+                        });
+                    }
+                }
+            }
+            save_rating(db, block, observations).await?;
+        }
     }
     Ok(())
 }
@@ -879,6 +938,7 @@ async fn fill(db: &impl ConnectionTrait, today: NaiveDate) -> Result<String> {
     }
 
     insert_records(db, &group_ids, &techniques, today).await?;
+    insert_ratings(db, &group_ids).await?;
 
     Ok(year.name)
 }

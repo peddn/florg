@@ -229,7 +229,7 @@ async fn a_record_keeps_its_content_and_can_be_changed() {
     assert_eq!(
         block["record"],
         value!({ "remark": "Vertretung", "technique_ids": [technique], "techniques": ["Sägen"],
-            "absent_student_ids": [] })
+            "absent_student_ids": [], "rated_student_ids": [] })
     );
     assert_eq!(block["open"], false);
     // The other four are over and open. The oldest comes first.
@@ -256,7 +256,8 @@ async fn a_record_keeps_its_content_and_can_be_changed() {
     assert_eq!(block["unplanned"], false);
     assert_eq!(
         block["record"],
-        value!({ "remark": null, "technique_ids": [], "techniques": [], "absent_student_ids": [] })
+        value!({ "remark": null, "technique_ids": [], "techniques": [], "absent_student_ids": [],
+            "rated_student_ids": [] })
     );
     f.ok("DELETE", &unit, Value::Null).await;
     f.ok("DELETE", &technique, Value::Null).await;

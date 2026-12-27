@@ -2,7 +2,7 @@
 
 Stand: 26.12.2026
 
-Dieses Dokument leitet das Datenmodell aus `docs/konzept.md` ab. Teil 1 zeigt alle Objekte grob über alle sieben Stufen. Teil 2 legt Tabellen und Felder für Stufe 1 fest, Teil 3 für Stufe 2, Teil 4 für Stufe 3. Die Details der späteren Stufen entstehen jeweils vor deren Umsetzung.
+Dieses Dokument leitet das Datenmodell aus `docs/konzept.md` ab. Teil 1 zeigt alle Objekte grob über alle sieben Stufen. Teil 2 legt Tabellen und Felder für Stufe 1 fest, Teil 3 für Stufe 2, Teil 4 für Stufe 3, Teil 5 für die Sternebewertung aus Stufe 4. Die Details der späteren Stufen entstehen jeweils vor deren Umsetzung.
 
 Bezeichner folgen dem Glossar in `docs/konzept.md`, Abschnitt 2.
 
@@ -16,7 +16,7 @@ Bezeichner folgen dem Glossar in `docs/konzept.md`, Abschnitt 2.
 - D6: Aufzählungswerte (z. B. Status) werden als englischer Text gespeichert und im Code als Enum geführt.
 - D7: Schemaänderungen laufen ausschließlich über Migrationen.
 - D8: Es gibt genau ein Konto je Instanz. Tabellen tragen deshalb keinen Besitzer.
-- D9: Vollständig gelöscht wird nur je Schüler und je Schuljahr (`docs/konzept.md`, P6 und P7). Die Löschsperren in Teil 2 gelten nicht für diese beiden Wege. Jede Tabelle mit Schülerdaten außer `student` selbst hat deshalb einen eindeutigen Bezug zu Schüler und Schuljahr, direkt oder über einen Block oder eine Lerngruppe. Das ist vor Stufe 4 für Notizen ohne Block und vor Stufe 5 für Zeugnistexte festzulegen.
+- D9: Vollständig gelöscht wird nur je Schüler und je Schuljahr (`docs/konzept.md`, P6 und P7). Die Löschsperren in Teil 2 gelten nicht für diese beiden Wege. Jede Tabelle mit Schülerdaten außer `student` selbst hat deshalb einen eindeutigen Bezug zu Schüler und Schuljahr, direkt oder über einen Block oder eine Lerngruppe. Das ist vor den Notizen (4C) für Notizen ohne Block und vor Stufe 5 für Zeugnistexte festzulegen.
 - D10: Der Befehl `florg backup` (`docs/konzept.md`, P1) nutzt eine Funktion von SQLite. Bei einem Wechsel zu PostgreSQL ersetzt ihn `pg_dump`.
 
 ## Teil 1: Gesamtmodell (grob)
@@ -52,7 +52,7 @@ erDiagram
     learning_unit ||--o{ lesson_record : gehalten_in
     lesson_record ||--o{ absence : verzeichnet
     student ||--o{ absence : fehlt
-    lesson_block ||--o{ observation : liefert
+    lesson_record ||--o{ observation : liefert
     student ||--o{ observation : erhaelt
     competency ||--o{ observation : betrifft
     student ||--o{ note : erhaelt
@@ -80,7 +80,7 @@ erDiagram
 | 1 Zeitgerüst | `account`, `login_token`, `session`, `school_year`, `school_free_period`, `subject`, `school_class`, `student`, `enrollment`, `learning_group`, `group_membership`, `timetable`, `timetable_entry`, `lesson_block` | – |
 | 2 Jahresplanung | `catalog`, `section`, `competency`, `topic_area`, `technique`, `learning_unit` sowie die Zuordnungen von Kompetenzen und Arbeitstechniken zu Themenbereich und Lerneinheit | `learning_group`, `lesson_block` |
 | 3 Unterrichtsnachweis | `lesson_record`, `lesson_record_technique`, `absence` | `lesson_block`, `student` |
-| 4 Beobachtung | `observation`, `note` | `lesson_block`, `student`, `competency` |
+| 4 Beobachtung | `observation`, `note` | `lesson_record`, `lesson_block`, `student`, `competency` |
 | 5 Zeugnisbemerkungen | `report_type`, `phrase`, `report_text` | `section`, `student`, `learning_group` |
 | 6 Noten | `assessment_type`, `assessment`, `grading_scale`, `rubric` mit Kriterien, `assessment_result` mit Kriterienpunkten, Zeugnisnote | `learning_group`, `learning_unit`, `student`, `report_type` |
 | 7 Kosten | `material`, `material_price`, `bill_of_materials_item` | `learning_unit`, `school_year` |
@@ -389,14 +389,14 @@ Die feste ID einer Kompetenz (K3) besteht aus `catalog.key`, `section.number` un
 - D-K3: Ein Fehler ist: ein leerer oder zu langer Text, eine doppelte Abschnittsnummer, ein Abschnitt ohne Unterabschnitte und Kompetenzen, oder ein Katalog, dessen `key` es schon gibt.
 - D-K4: Eine Datei ist höchstens 1 MB groß.
 - D-K5: Ein importierter Katalog lässt sich nicht ändern, auch nicht durch einen zweiten Import (K8).
-- D-K6: Ein Katalog lässt sich nur löschen, solange keine seiner Kompetenzen in einem Themenbereich oder einer Lerneinheit steht.
+- D-K6: Ein Katalog lässt sich nur löschen, solange keine seiner Kompetenzen in einem Themenbereich oder einer Lerneinheit steht oder bewertet ist (D-O7).
 - D-K10: Mitgelieferte Lehrpläne (K8) sind in das Programm eingebaute Dateien im selben Format. Sie durchlaufen dieselbe Vorschau und dieselben Prüfungen. `key`, Abschnittsnummern und Reihenfolge einer mitgelieferten Datei ändern sich nie; eine neue Fassung bekommt einen neuen `key`.
 
 ### Regeln zu eigenen Kompetenzen
 
 - D-K7: Eigene Abschnitte und Kompetenzen (K7) liegen in denselben Tabellen, in genau einem Katalog mit dem festen `key` "own". Er entsteht mit dem ersten eigenen Abschnitt. Eine Datei mit diesem `key` wird nicht importiert. Nur dieser Katalog lässt sich ändern.
 - D-K8: Eigene Abschnitte haben keine Unterabschnitte. florg nummeriert sie fortlaufend als "E1", "E2" und so weiter. Die Nummer bleibt beim Umbenennen und beim Löschen anderer Abschnitte gleich. Der Titel ist eindeutig ohne Rücksicht auf Groß- und Kleinschreibung.
-- D-K9: Eine eigene Kompetenz lässt sich nur löschen, solange kein Themenbereich und keine Lerneinheit sie nutzt. Ein Abschnitt wird mit seinen Kompetenzen gelöscht, wenn das für alle gilt.
+- D-K9: Eine eigene Kompetenz lässt sich nur löschen, solange kein Themenbereich und keine Lerneinheit sie nutzt und sie nirgends bewertet ist. Ein Abschnitt wird mit seinen Kompetenzen gelöscht, wenn das für alle gilt.
 
 ### topic_area
 
@@ -506,3 +506,31 @@ Je Nachweis und Schüler gibt es höchstens eine Fehlzeit. Sie hängt am Nachwei
 - D-N11: Wird ein Schüler rückwirkend Mitglied, gilt er in schon vorhandenen Nachweisen als anwesend.
 - D-N12: Die Nachweisliste (W7) wird bei jeder Abfrage berechnet und nicht gespeichert. Ein Zeitraum über das Schuljahr hinaus wird darauf gekürzt. Ein Block von heute steht erst darin, wenn er einen Nachweis hat oder ausgefallen ist.
 - D-N13: Die Stunden einer Lerneinheit in der Liste sind die Dauern aller Blöcke im Zeitraum, deren Nachweis sie nennt.
+
+## Teil 5: Stufe 4 im Detail
+
+Festgelegt ist bisher die Sternebewertung (4A). Die Notizen folgen vor ihrer Umsetzung (4C).
+
+### observation
+
+Die Sterne eines Schülers zu einer Kompetenz in einem gehaltenen Block (B1 bis B6).
+
+| Feld | Typ | Pflicht | Bedeutung |
+| --- | --- | --- | --- |
+| `id` | Ganzzahl | ja | Primärschlüssel |
+| `lesson_record_id` | Fremdschlüssel | ja | Nachweis des Blocks |
+| `student_id` | Fremdschlüssel | ja | Schüler, der in diesem Block da war |
+| `competency_id` | Fremdschlüssel | ja | Fokus-Kompetenz |
+| `stars` | Ganzzahl | ja | 1 bis 5 |
+
+Je Nachweis, Schüler und Kompetenz gibt es höchstens eine Beobachtung. Sie hängt wie die Fehlzeit am Nachweis: Ohne ihn wäre nicht bekannt, wer da war und welche Lerneinheit dran war.
+
+### Regeln zur Sternebewertung
+
+- D-O1: Bewertet ist ein Block, wenn sein Nachweis Beobachtungen hat. Seine Fokus-Kompetenzen sind die Kompetenzen dieser Beobachtungen. Beides wird nicht zusätzlich gespeichert.
+- D-O2: Eine Bewertung wird immer als Ganzes gespeichert und ersetzt die vorige. Sie enthält für jede ihrer 1 bis 3 Fokus-Kompetenzen genau eine Beobachtung je anwesendem Schüler. Anwesend ist, wer am Tag des Blocks Mitglied der Lerngruppe ist und nicht als fehlend eingetragen ist. Hat sich das seit dem Öffnen der Seite geändert, weist florg das Speichern ab.
+- D-O3: Zur Wahl stehen die Kompetenzen der Lerneinheit im Nachweis und die, die in diesem Block schon bewertet sind. So bleibt eine Bewertung änderbar, auch wenn eine Kompetenz inzwischen aus der Lerneinheit genommen ist.
+- D-O4: Vorbelegt sind die Fokus-Kompetenzen des letzten bewerteten Blocks derselben Lerneinheit vor diesem Block, soweit sie noch zur Wahl stehen.
+- D-O5: Solange ein Block bewertet ist, lässt sich sein Nachweis nicht entfernen und seine Lerneinheit nicht ändern (W8). Wird ein Schüler im Nachweis als fehlend eingetragen, werden seine Beobachtungen in diesem Block gelöscht (B2).
+- D-O6: Wer nachträglich als anwesend gilt, hat in einem bewerteten Block zunächst keine Beobachtung. Die Bewertungsseite weist darauf hin; die nächste Speicherung ergänzt sie.
+- D-O7: Lägen Beobachtungen nach einer Änderung außerhalb der Mitgliedschaften, weist florg die Änderung ab, wie bei Fehlzeiten (D-N10). Eine Kompetenz mit Beobachtungen lässt sich nicht löschen.

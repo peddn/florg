@@ -10,12 +10,15 @@ use florg::{
     demo_data,
     entity::{
         absence, catalog, enrollment, group_membership, learning_group, learning_unit,
-        lesson_block, lesson_record, school_class, school_free_period, school_year, student,
-        subject, technique, timetable, timetable_entry, topic_area,
+        lesson_block, lesson_record, observation, school_class, school_free_period, school_year,
+        student, subject, technique, timetable, timetable_entry, topic_area,
     },
 };
 use sea_orm::{ColumnTrait, EntityTrait, PaginatorTrait, QueryFilter};
 use serde_json::{Value, json as value};
+
+/// Number of observations in the example data.
+const ALL: u64 = 690;
 
 struct Fixture {
     app: TestApp,
@@ -157,7 +160,8 @@ async fn student_is_deleted_from_all_school_years() {
         .await;
     assert_eq!(
         extent,
-        value!({ "school_years": ["2028/29", "2027/28"], "learning_groups": 2, "absences": 0 })
+        value!({ "school_years": ["2028/29", "2027/28"], "learning_groups": 2, "absences": 0,
+            "observations": 0 })
     );
 
     f.send("DELETE", &uri, None, StatusCode::NO_CONTENT).await;
@@ -177,7 +181,7 @@ async fn student_is_deleted_from_all_school_years() {
 }
 
 #[tokio::test]
-async fn absences_go_with_their_student() {
+async fn absences_and_observations_go_with_their_student() {
     let mut f = Fixture::new().await;
     let absence = absence::Entity::find().one(&f.app.db).await.unwrap();
     let uri = format!("/api/students/{}", absence.unwrap().student_id);
@@ -186,8 +190,11 @@ async fn absences_go_with_their_student() {
         .await;
     let absences = extent["absences"].as_u64().unwrap();
     assert!(absences > 0);
+    let observations = extent["observations"].as_u64().unwrap();
+    assert!(observations > 0);
     f.send("DELETE", &uri, None, StatusCode::NO_CONTENT).await;
     assert_eq!(rows!(f, absence), 33 - absences);
+    assert_eq!(rows!(f, observation), ALL - observations);
     // The records themselves stay.
     assert_eq!(rows!(f, lesson_record), 100);
 }
@@ -250,6 +257,7 @@ async fn school_year_is_deleted_with_everything_in_it() {
             "lesson_blocks": 409,
             "lesson_records": 100,
             "absences": 33,
+            "observations": ALL,
             "free_periods": 18,
         })
     );
@@ -269,6 +277,7 @@ async fn school_year_is_deleted_with_everything_in_it() {
     assert_eq!(rows!(f, school_year), 1);
     assert_eq!(rows!(f, lesson_record), 0);
     assert_eq!(rows!(f, absence), 0);
+    assert_eq!(rows!(f, observation), 0);
     assert_eq!(rows!(f, enrollment), 1);
     assert_eq!(rows!(f, learning_group), 1);
     assert_eq!(rows!(f, group_membership), 1);

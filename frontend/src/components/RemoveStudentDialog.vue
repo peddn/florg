@@ -38,11 +38,12 @@ const message = computed(() => {
 })
 
 const details = computed(() => {
-  const { school_years: years, learning_groups: groups, absences } = extent.value
+  const { school_years: years, learning_groups: groups, absences, observations } = extent.value
   return [
     `${years.length === 1 ? 'Eintrag im Schuljahr' : 'Einträge in den Schuljahren'} ${years.join(', ')}`,
     `Mitgliedschaft in ${countOf(groups, 'Lerngruppe', 'Lerngruppen')}`,
     countOf(absences, 'Fehlzeit', 'Fehlzeiten'),
+    countOf(observations, 'Beobachtung mit Sternen', 'Beobachtungen mit Sternen'),
   ]
 })
 

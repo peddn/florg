@@ -23,6 +23,8 @@ const emit = defineEmits(['hold', 'edit'])
 const techniques = computed(
   () => (props.block.record ?? props.block.learning_unit)?.techniques ?? [],
 )
+// Only that it is rated: stars must not show on a projector (B7a).
+const rated = computed(() => props.block.record?.rated_student_ids.length > 0)
 const absentCount = computed(() => props.block.record?.absent_student_ids.length ?? 0)
 </script>
 
@@ -42,7 +44,9 @@ const absentCount = computed(() => props.block.record?.absent_student_ids.length
     >
       <p class="flex justify-between text-xs">
         {{ periodRange(block) }}
-        <span v-if="block.record" class="font-semibold">✓ gehalten</span>
+        <span v-if="block.record" class="font-semibold">
+          ✓ {{ rated ? 'bewertet' : 'gehalten' }}
+        </span>
         <span
           v-else-if="block.open"
           class="rounded-sm bg-amber-100 px-1.5 font-semibold text-amber-900"
@@ -97,7 +101,7 @@ const absentCount = computed(() => props.block.record?.absent_student_ids.length
       </p>
     </div>
     <footer v-if="block.recordable" class="border-t border-slate-100 px-3 py-2">
-      <div class="flex flex-wrap gap-2">
+      <div class="flex flex-wrap gap-x-4 gap-y-2">
         <BusyButton
           v-if="!block.record"
           class="min-h-10 grow rounded-lg bg-teal-700 px-3 py-1.5 font-medium text-white hover:bg-teal-800"
@@ -121,6 +125,13 @@ const absentCount = computed(() => props.block.record?.absent_student_ids.length
         >
           {{ block.record ? 'Nachweis ändern' : 'Anders …' }}
         </button>
+        <RouterLink
+          v-if="block.record && block.learning_unit"
+          :to="{ name: 'rating', params: { yearId, blockId: block.id } }"
+          class="-mx-2 rounded-lg px-2 py-1 font-medium text-teal-800 hover:bg-teal-50"
+        >
+          {{ rated ? 'Bewertung ändern' : 'Bewerten' }}
+        </RouterLink>
       </div>
       <p v-if="error" class="mt-2 text-red-700" role="alert">{{ error }}</p>
     </footer>

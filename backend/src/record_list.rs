@@ -16,7 +16,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::{
     AppState,
-    catalog::{SectionNode, load_trees},
+    catalog::{ListedCompetency, listed_competencies},
     distribution::plans_of,
     entity::{
         learning_unit,
@@ -92,26 +92,19 @@ struct Unit {
     competencies: Vec<Competency>,
 }
 
-#[derive(Clone, Serialize)]
+#[derive(Serialize)]
 struct Competency {
-    #[serde(skip)]
-    id: i32,
     /// Number of its section, e.g. "1.5.2".
     number: String,
     text: String,
 }
 
-/// Adds the competencies of sections and everything below, in order.
-fn collect(sections: &[SectionNode], list: &mut Vec<Competency>) {
-    for section in sections {
-        for competency in &section.competencies {
-            list.push(Competency {
-                id: competency.id.unwrap_or_default(),
-                number: section.number.clone(),
-                text: competency.text.clone(),
-            });
+impl From<&ListedCompetency> for Competency {
+    fn from(competency: &ListedCompetency) -> Self {
+        Self {
+            number: competency.number.clone(),
+            text: competency.text.clone(),
         }
-        collect(&section.sections, list);
     }
 }
 
@@ -121,10 +114,7 @@ async fn units_of(
 ) -> Result<Vec<Unit>, ApiError> {
     let models: Vec<_> = held.iter().map(|(unit, _)| unit.clone()).collect();
     let assigned = competencies_of(db, &models).await?;
-    let mut all = Vec::new();
-    for tree in load_trees(db, true).await? {
-        collect(&tree.sections, &mut all);
-    }
+    let all = listed_competencies(db).await?;
     Ok(held
         .into_iter()
         .map(|(unit, lessons)| {
@@ -133,7 +123,7 @@ async fn units_of(
                 competencies: all
                     .iter()
                     .filter(|competency| ids.contains(&competency.id))
-                    .cloned()
+                    .map(Competency::from)
                     .collect(),
                 id: unit.id,
                 name: unit.name,

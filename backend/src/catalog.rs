@@ -18,7 +18,9 @@ use serde::{Deserialize, Serialize};
 use crate::{
     AppState,
     db::now,
-    entity::{catalog, competency, learning_unit_competency, section, topic_area_competency},
+    entity::{
+        catalog, competency, learning_unit_competency, observation, section, topic_area_competency,
+    },
     error::ApiError,
 };
 
@@ -492,6 +494,40 @@ pub async fn load_trees(
     Ok(trees)
 }
 
+/// A competency with the section it belongs to.
+#[derive(Clone, Serialize)]
+pub struct ListedCompetency {
+    pub id: i32,
+    /// Number of its section, e.g. "1.5.2".
+    pub number: String,
+    pub section_title: String,
+    pub text: String,
+}
+
+/// All competencies of all catalogs, in their order.
+pub async fn listed_competencies(
+    db: &impl ConnectionTrait,
+) -> Result<Vec<ListedCompetency>, ApiError> {
+    fn collect(sections: Vec<SectionNode>, list: &mut Vec<ListedCompetency>) {
+        for section in sections {
+            for competency in section.competencies {
+                list.push(ListedCompetency {
+                    id: competency.id.unwrap_or_default(),
+                    number: section.number.clone(),
+                    section_title: section.title.clone(),
+                    text: competency.text,
+                });
+            }
+            collect(section.sections, list);
+        }
+    }
+    let mut list = Vec::new();
+    for tree in load_trees(db, true).await? {
+        collect(tree.sections, &mut list);
+    }
+    Ok(list)
+}
+
 /// Lists the imported catalogs.
 async fn list(State(state): State<AppState>) -> Result<Json<Vec<CatalogSummary>>, ApiError> {
     let trees = load_trees(&state.db, false).await?;
@@ -555,7 +591,7 @@ pub async fn checked_competencies(
 }
 
 /// Rejects a deletion while one of the competencies in question is still
-/// assigned (D-K6, D-K9).
+/// assigned or rated (D-K6, D-K9).
 pub async fn ensure_unused(
     db: &impl ConnectionTrait,
     competencies: impl IntoCondition,
@@ -575,12 +611,21 @@ pub async fn ensure_unused(
         ));
     }
     let in_areas = topic_area_competency::Entity::find()
-        .filter(topic_area_competency::Column::CompetencyId.in_subquery(competencies))
+        .filter(topic_area_competency::Column::CompetencyId.in_subquery(competencies.clone()))
         .count(db)
         .await?;
     if in_areas > 0 {
         return Err(ApiError::conflict(
             "Löschen ist nicht möglich: Mindestens ein Themenbereich nutzt das noch.",
+        ));
+    }
+    let rated = observation::Entity::find()
+        .filter(observation::Column::CompetencyId.in_subquery(competencies))
+        .count(db)
+        .await?;
+    if rated > 0 {
+        return Err(ApiError::conflict(
+            "Löschen ist nicht möglich: Mindestens eine Bewertung nutzt das noch.",
         ));
     }
     Ok(())

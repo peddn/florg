@@ -42,8 +42,10 @@ Die Module bauen aufeinander auf: Zeitgerüst → Jahresplanung → Wochenplanun
 | Arbeitstechnik | `technique` | Verfahren, das im Unterricht vorkommt, z. B. Sägen. Wird nicht bewertet |
 | Lerneinheit | `learning_unit` | Werkstück, Kurs oder Themenschwerpunkt einer Lerngruppe, gehört zu einem Themenbereich |
 | Stundenkontingent | `lesson_quota` | Geplante Unterrichtsstunden einer Lerneinheit |
-| Beobachtung | `observation` | Sternebewertung (1 bis 5) eines Schülers zu einer Kompetenz in einem Block |
-| Notiz | `note` | Freitext zu einem Schüler, optional an Block oder Kompetenz gebunden |
+| Beobachtung | `observation` | Sterne (1 bis 5) eines Schülers zu einer Kompetenz in einem Block |
+| Bewertung | `rating` | Alle Beobachtungen eines Blocks zusammen. Sie wird als Ganzes gespeichert und entfernt |
+| Fokus-Kompetenz | `focus_competency` | Eine der höchstens 3 Kompetenzen, die in einem Block bewertet werden |
+| Notiz | `note` | Freitext zu einem Schüler mit Datum, optional an einen Block gebunden |
 | Zeugnisart | `report_type` | Konfigurierbare Art von Zeugnis mit Zeitraum und Zielzahl an Sätzen |
 | Satzbaustein | `phrase` | Satz zu einem Abschnitt in einer Stufe für eine Zeugnisart |
 | Leistungsnachweis | `assessment` | Benotete Leistung eines frei definierbaren Typs |
@@ -92,7 +94,7 @@ Alle drei stammen aus der PDF-Sammlung von lehrplanplus.bayern.de (Abruf 23.11.2
 - K5: Eine eigene Kompetenzauswahl je Lerngruppe gibt es nicht. Beim Zuordnen stehen immer alle Kompetenzen aller Kataloge zur Wahl. Eine Stichwortsuche grenzt die Liste ein; sie durchsucht den Text der Kompetenz sowie Nummern und Überschriften ihrer Abschnitte.
 - K6: Entwicklungsbezogene Kompetenzen (Motorik und Wahrnehmung, Denken und Lernstrategien, Kommunikation und Sprache, Emotionen und soziales Handeln) bewertet die Klassleitung. Sie sind nicht Teil des Startkatalogs und werden nicht bewertet.
 - K7: Eigene Kompetenzen legt der Lehrer in eigenen Abschnitten an. Sie stehen getrennt von den Lehrplänen unter "Eigene Kompetenzen" und lassen sich überall wie andere Kompetenzen zuordnen. Ein geänderter Text gilt überall, wo die Kompetenz zugeordnet ist. In Abschnitte eines Lehrplans lassen sich keine eigenen Kompetenzen einfügen, damit der amtliche Wortlaut erkennbar bleibt.
-- K8: Kataloge werden als Datei importiert. florg liefert amtliche Lehrpläne mit, damit alle Lehrer dieselbe Fassung mit denselben IDs (K3) nutzen. Der Lehrer wählt aus, welche davon er importiert; von selbst legt florg keinen an. Eigene Katalogdateien lassen sich ebenso importieren. Vor dem Import zeigt florg eine Vorschau. Ein importierter Katalog ist unveränderlich; eine neue Fassung ist ein neuer Katalog. Löschen lässt er sich, solange nichts seine Kompetenzen nutzt.
+- K8: Kataloge werden als Datei importiert. florg liefert amtliche Lehrpläne mit, damit alle Lehrer dieselbe Fassung mit denselben IDs (K3) nutzen. Der Lehrer wählt aus, welche davon er importiert; von selbst legt florg keinen an. Eigene Katalogdateien lassen sich ebenso importieren. Vor dem Import zeigt florg eine Vorschau. Ein importierter Katalog ist unveränderlich; eine neue Fassung ist ein neuer Katalog. Löschen lässt er sich, solange nichts seine Kompetenzen nutzt, auch keine Bewertung.
 - K9: Verfahren wie Bohren oder Sägen sind keine Kompetenzen, sondern Arbeitstechniken (J9). Material wie Massivholz steht in der Beschreibung der Lerneinheit. Bewertet werden nur Kompetenzen.
 - K10: Eine Lerneinheit kann Kompetenzen aus mehreren Katalogen mischen.
 - K11 (später): Kompetenzen können als verwandt verknüpft werden, damit eine Beobachtung nicht mehrfach erfasst werden muss.
@@ -174,24 +176,26 @@ Nicht im Startkatalog: 1.1 und alle weiteren entwicklungsbezogenen Abschnitte, 1
 - W5a: Ist eine Lerneinheit früher fertig, setzt das Häkchen "Lerneinheit ist fertig" im Nachweis ihr Stundenkontingent auf die gehaltenen Stunden. War sie schon länger als geplant, bleibt es, wie es ist. Einen Status "fertig" gibt es nicht. Das Kontingent bleibt im Jahresplan änderbar.
 - W6: Der Nachweis enthält Datum, Gruppe, Dauer, Lerneinheit, Fehlende und optional eine Bemerkung. Freiwillig lassen sich Arbeitstechniken der Lerneinheit antippen, die dran waren.
 - W6a: Angetippt wird nur, wer fehlt. Gezeigt werden die Schüler, die an diesem Tag zur Lerngruppe gehören. Einen Grund speichert florg nicht, weil Krankheit eine Gesundheitsangabe ist. "Zu spät" gibt es nicht. Die Wochenansicht zeigt nur, wie viele fehlen, damit am Beamer keine Namen stehen.
-- W6b: Eine Fehlzeit geht nie unbemerkt verloren. Endet eine Mitgliedschaft rückwirkend vor einer Fehlzeit, weist florg die Änderung ab und nennt die Tage. Dann wird zuerst der Nachweis geändert. Wer rückwirkend in die Lerngruppe kommt, gilt in vorhandenen Nachweisen als anwesend.
+- W6b: Eine Fehlzeit geht nie unbemerkt verloren. Endet eine Mitgliedschaft rückwirkend vor einer Fehlzeit, weist florg die Änderung ab und nennt die Tage. Dann wird zuerst der Nachweis geändert. Dasselbe gilt für Bewertungen. Wer rückwirkend in die Lerngruppe kommt, gilt in vorhandenen Nachweisen als anwesend.
 - W7: Der Nachweis ist je Gruppe und Zeitraum als Liste ausgebbar, zum Drucken, als PDF und als Text. Bei vergangenen Blöcken ohne Nachweis steht dort "kein Nachweis". Ausfälle stehen mit ihrem Grund darin, kommende Blöcke nicht. Vorbelegt ist der Zeitraum vom ersten Schultag bis heute.
 - W7a: Die Liste nennt oben die gehaltenen, die ausgefallenen und die Stunden ohne Nachweis. Darunter stehen die Blöcke, nach Monaten gegliedert, mit Lerneinheit, Arbeitstechniken, Bemerkung und den Namen der Fehlenden. Am Ende stehen die gehaltenen Lerneinheiten mit ihren Stunden und Kompetenzen, danach eine Zeile für Datum und Unterschrift.
 - W7b: Sind im Nachweis keine Arbeitstechniken angetippt, nennt die Liste alle der Lerneinheit. Kompetenzen stehen nur bei der Lerneinheit, weil sie nicht je Block festgehalten werden.
 - W7c: In der Liste lässt sich nichts bearbeiten. Das Datum führt zum Block in der Wochenansicht. Gedruckt wird über den Browser, der auch das PDF erzeugt.
-- W8: Ein Block mit Nachweis ist geschützt. Teilen und als Ausfall markieren lässt er sich erst, wenn der Nachweis entfernt ist. Eine Lerneinheit mit Nachweisen lässt sich nicht löschen.
+- W8: Ein Block mit Nachweis ist geschützt. Teilen und als Ausfall markieren lässt er sich erst, wenn der Nachweis entfernt ist. Ist der Block bewertet, lässt sich der Nachweis erst entfernen oder auf eine andere Lerneinheit ändern, wenn die Bewertung entfernt ist. Eine Lerneinheit mit Nachweisen lässt sich nicht löschen.
 
 ## 7 Modul Beobachtung
 
-- B1: Bewertet wird einmal je Block, nicht je Einzelstunde.
-- B2: Die Anwesenheit kommt aus dem Unterrichtsnachweis (W6a). Fehlende Schüler erhalten keine Bewertung, auch keine implizite.
-- B3: Je Block sind höchstens 3 Fokus-Kompetenzen aktiv. Die Lerneinheit liefert die Kandidaten.
+- B1: Bewertet wird einmal je Block, nicht je Einzelstunde, und zwar nach dem Block in einem Zug. Voraussetzung ist der Nachweis.
+- B1a: Bewerten ist freiwillig. Ein Block ohne Bewertung gilt nicht als offen.
+- B2: Die Anwesenheit kommt aus dem Unterrichtsnachweis (W6a). Fehlende Schüler erhalten keine Bewertung, auch keine implizite. Wird ein Schüler nachträglich als fehlend eingetragen, entfallen seine Sterne für diesen Block. Der Nachweis sagt das vor dem Speichern.
+- B3: Je Block gibt es 1 bis 3 Fokus-Kompetenzen. Zur Wahl stehen die Kompetenzen der Lerneinheit im Nachweis. Vorbelegt ist die Wahl des letzten bewerteten Blocks dieser Lerneinheit. Blöcke "Ohne Lerneinheit" (W4) lassen sich nicht bewerten.
 - B4: Die Skala hat 5 Sterne. Der Standardwert ist 3.
 - B5: Erfassung nach dem Ausnahmeprinzip: Der Lehrer tippt nur bei abweichenden Schülern auf mehr oder weniger Sterne.
-- B6: Erst der Abschluss des Blocks speichert die Beobachtungen, auch die unveränderten 3 Sterne. So bleibt "unauffällig" von "nicht beobachtet" unterscheidbar.
-- B7: Die Ansicht zeigt eine Kompetenz oben und darunter die Schülerliste mit Sternen. Wischen wechselt zur nächsten Kompetenz.
-- B8: Notizen sind je Schüler jederzeit möglich, optional an Block oder Kompetenz gebunden. Die Spracheingabe der Handytastatur genügt.
-- B9: Abgeschlossene Blöcke lassen sich nachträglich korrigieren.
+- B6: Erst "Bewertung speichern" speichert die Beobachtungen, alle auf einmal, auch die unveränderten 3 Sterne. So bleibt "unauffällig" von "nicht beobachtet" unterscheidbar.
+- B7: Am Handy zeigt die Ansicht eine Kompetenz oben und darunter die Schülerliste mit Sternen. Knöpfe wechseln zur nächsten Kompetenz, gespeichert wird bei der letzten. Am Desktop stehen alle Kompetenzen nebeneinander.
+- B7a: Die Wochenansicht zeigt nur, dass ein Block bewertet ist, damit am Beamer keine Sterne stehen.
+- B8: Notizen sind je Schüler jederzeit möglich. Jede hat ein Datum. Wer sie im Block schreibt, bindet sie damit an den Block. An eine Kompetenz wird sie nicht gebunden. Die Spracheingabe der Handytastatur genügt.
+- B9: Eine Bewertung lässt sich jederzeit ändern oder ganz entfernen, ohne Frist.
 - B10: Beobachtungen laufen über Schuljahre weiter und bleiben dem Schüler zugeordnet.
 
 ## 8 Modul Zeugnisbemerkungen
@@ -281,7 +285,7 @@ Nicht im Startkatalog: 1.1 und alle weiteren entwicklungsbezogenen Abschnitte, 1
 
 - Die Daten liegen auf einem vom Lehrer privat gemieteten Server. Ob das für Schülerdaten zulässig ist, klärt jeder Nutzer mit Schulleitung oder Datenschutzbeauftragtem. Dieses Dokument trifft dazu keine rechtliche Aussage.
 - florg unterstützt datensparsames Arbeiten: Kürzel statt Klarnamen als Option, verschlüsselte Übertragung, eine vollständige Übersicht je Schüler (P5) und die vollständige Löschung je Schüler und je Schuljahr (P6 bis P9).
-- P5: Je Schüler zeigt eine Übersicht alle über ihn gespeicherten Daten aus allen Schuljahren, als Text kopierbar und als PDF druckbar. Sie nennt keine anderen Schüler. Freitext in Notizen kann florg darauf nicht prüfen; die Übersicht weist darauf hin. Für Gruppen genügen die Listen aus W7, S13 und N13, für ein ganzes Schuljahr die Datensicherung.
+- P5: Je Schüler zeigt eine Übersicht alle über ihn gespeicherten Daten aus allen Schuljahren, als Text kopierbar und als PDF druckbar. Sie nennt keine anderen Schüler. Freitext in Notizen kann florg darauf nicht prüfen; die Übersicht weist darauf hin. Zu den Sternen steht oben je Abschnitt, wie oft bewertet wurde und wie oft davon abweichend von 3 Sternen. Darunter steht jede Beobachtung mit Datum. Für Gruppen genügen die Listen aus W7, S13 und N13, für ein ganzes Schuljahr die Datensicherung.
 - P6: Ein Schüler lässt sich mit allen Daten aus allen Schuljahren löschen. "Aus dem Schuljahr entfernen" ist nur für Korrekturen da: Hängen in diesem Schuljahr schon Daten am Schüler, verweigert florg das und verweist auf das vollständige Löschen. Beides beginnt mit demselben Knopf "Entfernen". Steht der Schüler in mehreren Schuljahren, wird im Modal dazwischen gewählt. Steht er nur in einem, wird er immer vollständig gelöscht.
 - P7: Ein Schuljahr lässt sich mit allem löschen, was daran hängt: unterrichtsfreie Zeiten, Lerngruppen, Stundenpläne, Unterrichtsblöcke und deren Daten. Schüler ohne weiteres Schuljahr werden mitgelöscht. Einen anderen Weg, ein Schuljahr zu löschen, gibt es nicht, auch nicht für ein leeres. Fächer, Klassen, Kataloge, Themenbereiche und Arbeitstechniken bleiben. Eine einzelne Lerngruppe mit Stundenplan oder Blöcken lässt sich nur so löschen.
 - P8: Vor P6 und P7 zeigt florg in einem Modal, wie viel gelöscht wird, bei P7 auch, wie viele Schüler mitgelöscht werden und wie viele in anderen Schuljahren bleiben. Bei P7 wird zusätzlich der Name des Schuljahres eingetippt. Der Server prüft ihn.
@@ -329,8 +333,9 @@ Nicht im Startkatalog: 1.1 und alle weiteren entwicklungsbezogenen Abschnitte, 1
 4. Format der Importdatei für Satzsammlungen. Das Format der Kataloge steht in `docs/datenmodell.md` (D-K1 bis D-K6).
 5. Die 130 Satzbausteine für den Startkatalog müssen geschrieben werden.
 6. Welche Kompetenzen des Startkatalogs werden für die 7. Klasse tatsächlich ausgewählt?
-7. Datenmodell: steht in `docs/datenmodell.md`, im Detail für Stufe 1 bis 3.
+7. Datenmodell: steht in `docs/datenmodell.md`, im Detail für Stufe 1 bis 3 und für die Sternebewertung aus Stufe 4.
 8. Wer die Adresse des Kontos kennt, kann die Grenze aus L7 ausschöpfen, so neue Anmeldungen blockieren und Mails auslösen; bestehende Sitzungen sind nicht betroffen. Eine Adresse, die Schüler nicht kennen, erschwert das. Ob zusätzlich bekannte Geräte ein eigenes Kontingent bekommen, ist offen.
+9. Stufe eines Abschnitts (S8): Weil unauffällige Schüler immer 3 Sterne bekommen (B6), zieht der Durchschnitt fast alle auf Stufe 3. Beispiel: 12 Beobachtungen, davon zweimal 5 Sterne und sonst 3, ergeben 3,3. Die Rechenregel ist vor Stufe 5 zu klären. Die gespeicherten Sterne reichen für jede Lösung.
 
 ## 14 Umsetzungsreihenfolge
 
@@ -389,6 +394,14 @@ Stufe 1 wäre als ein einziger Pull Request zu groß zum Testen. Sie wird deshal
 | 3B | Unterrichtsnachweis ohne Fehlende, Verteilung nach gehaltenen Stunden, offene Nachweise (W3 bis W6, W8) | Blöcke bestätigen und Abweichungen eintragen, die Planung folgt | erledigt |
 | 3C | Fehlende (W6a) | Im Nachweis antippen, wer fehlt | erledigt |
 | 3D | Nachweisliste (W7) | Die Nachweise einer Lerngruppe drucken | erledigt |
+
+### Aufteilung von Stufe 4
+
+| Nr. | Inhalt | Was danach testbar ist | Stand |
+| --- | --- | --- | --- |
+| 4A | Sternebewertung (B1 bis B7, B9) | Einen Block mit Nachweis bewerten und die Bewertung ändern | erledigt |
+| 4B | Schülerübersicht (P5) | Alles zu einem Schüler sehen, drucken und kopieren | offen |
+| 4C | Notizen (B8) | Eine Notiz im Block und in der Übersicht schreiben | offen |
 
 ## 15 Arbeitsregeln für die Umsetzung
 

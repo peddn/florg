@@ -11,8 +11,9 @@ use axum::{
 };
 use chrono::NaiveDate;
 use sea_orm::{
-    ActiveModelTrait, ColumnTrait, ConnectionTrait, EntityTrait, IntoActiveModel, JoinType,
-    PaginatorTrait, QueryFilter, QueryOrder, QuerySelect, RelationTrait, Set, TransactionTrait,
+    ActiveModelTrait, ColumnTrait, Condition, ConnectionTrait, EntityTrait, IntoActiveModel,
+    JoinType, PaginatorTrait, QueryFilter, QueryOrder, QuerySelect, QueryTrait, RelationTrait, Set,
+    TransactionTrait,
 };
 use serde::{Deserialize, Serialize};
 
@@ -22,7 +23,7 @@ use crate::{
     distribution::{GroupPlan, plans_of},
     entity::{
         absence, group_membership, learning_group, learning_unit, lesson_block, lesson_record,
-        school_year, student::FormOfAddress, subject, timetable_entry,
+        observation, school_year, student::FormOfAddress, subject, timetable_entry,
     },
     error::ApiError,
     lesson_block::hint_counts,
@@ -283,6 +284,40 @@ pub async fn members_on(
     Ok(students)
 }
 
+/// The blocks of learning groups in which a student was missing or rated, in
+/// the order they took place.
+async fn blocks_with_entries(
+    db: &impl ConnectionTrait,
+    group_ids: &[i32],
+    student_id: i32,
+) -> Result<Vec<lesson_block::Model>, ApiError> {
+    let missing = absence::Entity::find()
+        .select_only()
+        .column(absence::Column::LessonRecordId)
+        .filter(absence::Column::StudentId.eq(student_id))
+        .into_query();
+    let rated = observation::Entity::find()
+        .select_only()
+        .column(observation::Column::LessonRecordId)
+        .filter(observation::Column::StudentId.eq(student_id))
+        .into_query();
+    Ok(lesson_block::Entity::find()
+        .join(
+            JoinType::InnerJoin,
+            lesson_record::Relation::LessonBlock.def().rev(),
+        )
+        .filter(lesson_block::Column::LearningGroupId.is_in(group_ids.iter().copied()))
+        .filter(
+            Condition::any()
+                .add(lesson_record::Column::Id.in_subquery(missing))
+                .add(lesson_record::Column::Id.in_subquery(rated)),
+        )
+        .order_by_asc(lesson_block::Column::Date)
+        .order_by_asc(lesson_block::Column::FirstPeriod)
+        .all(db)
+        .await?)
+}
+
 fn covers(
     year: &school_year::Model,
     membership: &group_membership::Model,
@@ -292,10 +327,10 @@ fn covers(
     (first..=last).contains(&date)
 }
 
-/// Refuses a change of memberships that leaves absences of the student
-/// outside of them (D-N10). Called after the change, within its
+/// Refuses a change of memberships that leaves absences or observations of
+/// the student outside of them (D-N10, D-O7). Called after the change, within its
 /// transaction.
-async fn ensure_absences_covered(
+async fn ensure_entries_covered(
     db: &impl ConnectionTrait,
     group_id: i32,
     student_id: i32,
@@ -303,19 +338,7 @@ async fn ensure_absences_covered(
     let group = find_group(db, group_id).await?;
     let year = find_year(db, group.school_year_id).await?;
     let memberships = memberships_of(db, vec![group_id]).await?;
-    let mut dates: Vec<NaiveDate> = lesson_block::Entity::find()
-        .join(
-            JoinType::InnerJoin,
-            lesson_record::Relation::LessonBlock.def().rev(),
-        )
-        .join(
-            JoinType::InnerJoin,
-            absence::Relation::LessonRecord.def().rev(),
-        )
-        .filter(lesson_block::Column::LearningGroupId.eq(group_id))
-        .filter(absence::Column::StudentId.eq(student_id))
-        .order_by_asc(lesson_block::Column::Date)
-        .all(db)
+    let mut dates: Vec<NaiveDate> = blocks_with_entries(db, &[group_id], student_id)
         .await?
         .into_iter()
         .map(|block| block.date)
@@ -334,8 +357,8 @@ async fn ensure_absences_covered(
         .map(|date| date.format("%d.%m.%Y").to_string())
         .collect();
     Err(ApiError::conflict_with(format!(
-        "Der Schüler ist an Tagen als fehlend eingetragen, an denen er dann nicht mehr zur \
-         Lerngruppe gehört: {}. Ändere zuerst die Nachweise dieser Tage.",
+        "Der Schüler hat Fehlzeiten oder Bewertungen an Tagen, an denen er dann nicht mehr zur \
+         Lerngruppe gehört: {}. Ändere zuerst die Nachweise oder Bewertungen dieser Tage.",
         days.join(", ")
     )))
 }
@@ -427,7 +450,7 @@ pub async fn set_period(
     membership.left_on = Set(left_on);
     membership.updated_at = Set(now());
     let membership = membership.update(db).await?;
-    ensure_absences_covered(db, group.id, membership.student_id).await?;
+    ensure_entries_covered(db, group.id, membership.student_id).await?;
     Ok(membership)
 }
 
@@ -477,7 +500,7 @@ async fn find_membership(
 
 /// Ends all memberships of a student in the learning groups of a school
 /// year. Called when the student is removed from that school year. Refused
-/// once there are absences (concept P6).
+/// once there are absences or observations (concept P6).
 pub async fn remove_student_from_year(
     db: &impl ConnectionTrait,
     year_id: i32,
@@ -488,19 +511,12 @@ pub async fn remove_student_from_year(
         .into_iter()
         .map(|group| group.id)
         .collect();
-    let absences = absence::Entity::find()
-        .join(JoinType::InnerJoin, absence::Relation::LessonRecord.def())
-        .join(
-            JoinType::InnerJoin,
-            lesson_record::Relation::LessonBlock.def(),
-        )
-        .filter(lesson_block::Column::LearningGroupId.is_in(group_ids.iter().copied()))
-        .filter(absence::Column::StudentId.eq(student_id))
-        .count(db)
-        .await?;
-    if absences > 0 {
+    if !blocks_with_entries(db, &group_ids, student_id)
+        .await?
+        .is_empty()
+    {
         return Err(ApiError::conflict(
-            "Der Schüler hat in diesem Schuljahr Fehlzeiten. Er lässt sich deshalb nur noch vollständig löschen.",
+            "Der Schüler hat in diesem Schuljahr Fehlzeiten oder Bewertungen. Er lässt sich deshalb nur noch vollständig löschen.",
         ));
     }
     group_membership::Entity::delete_many()
@@ -748,7 +764,7 @@ async fn remove_membership(
     group_membership::Entity::delete_by_id(id)
         .exec(&transaction)
         .await?;
-    ensure_absences_covered(
+    ensure_entries_covered(
         &transaction,
         membership.learning_group_id,
         membership.student_id,

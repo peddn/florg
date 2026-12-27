@@ -369,3 +369,30 @@ async fn deleting_a_school_year_deletes_its_free_periods() {
     // The name is free again.
     session.create_2026_27().await;
 }
+
+#[tokio::test]
+async fn first_term_ends_on_the_suggested_or_the_given_day() {
+    let mut session = Session::new().await;
+    let uri = "/api/school-years";
+    let mut body =
+        value!({ "name": "2026/27", "start_date": "2026-09-15", "end_date": "2027-07-30" });
+    let response = session.request("POST", uri, Some(body.clone())).await;
+    let year = json(response).await;
+    assert_eq!(year["first_term_end"], "2027-02-19");
+    let uri = format!("{uri}/{}", year["id"]);
+
+    body["first_term_end"] = value!("2027-02-12");
+    let response = session.request("PUT", &uri, Some(body.clone())).await;
+    let changed = json(response).await;
+    assert_eq!(changed["first_term_end"], "2027-02-12");
+    for outside in ["2026-09-14", "2027-07-31"] {
+        body["first_term_end"] = value!(outside);
+        let response = session.request("PUT", &uri, Some(body.clone())).await;
+        assert_eq!(
+            response.status(),
+            StatusCode::UNPROCESSABLE_ENTITY,
+            "{outside}"
+        );
+    }
+    assert_eq!(session.get(&uri).await["first_term_end"], "2027-02-12");
+}

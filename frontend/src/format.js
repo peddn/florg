@@ -156,6 +156,19 @@ export function addressLabel(value) {
   return FORMS_OF_ADDRESS.find((entry) => entry.value === value)?.label ?? value
 }
 
+// Levels of a section in a report, from 1 to 5 like the stars (concept S2).
+export const LEVEL_LABELS = ['1 Stern', '2 Sterne', '3 Sterne', '4 Sterne', '5 Sterne']
+
+// Labels of `report_type.period` (concept S3).
+export const REPORT_PERIODS = [
+  { value: 'first_term', label: 'erstes Halbjahr' },
+  { value: 'school_year', label: 'ganzes Schuljahr' },
+]
+
+export function reportPeriodLabel(value) {
+  return REPORT_PERIODS.find((entry) => entry.value === value)?.label ?? value
+}
+
 // "Anna Huber", or just the first name if there is no last name.
 export function fullName(student) {
   return [student.first_name, student.last_name].filter(Boolean).join(' ')

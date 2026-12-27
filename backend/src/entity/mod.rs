@@ -16,6 +16,8 @@ pub mod lesson_record_technique;
 pub mod login_token;
 pub mod note;
 pub mod observation;
+pub mod phrase;
+pub mod report_type;
 pub mod school_class;
 pub mod school_free_period;
 pub mod school_year;

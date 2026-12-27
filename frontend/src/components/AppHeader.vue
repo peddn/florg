@@ -21,6 +21,7 @@ const generalLinks = [
   { name: 'topicAreas', label: 'Themenbereiche', below: [] },
   { name: 'techniques', label: 'Arbeitstechniken', below: [] },
   { name: 'catalogs', label: 'Kataloge', below: ['catalog', 'ownCompetencies'] },
+  { name: 'phrases', label: 'Zeugnissätze', below: [] },
 ]
 
 // Second row: pages of the active school year. Their routes carry its id

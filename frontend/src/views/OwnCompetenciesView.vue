@@ -5,6 +5,7 @@ import { computed, onMounted, ref } from 'vue'
 import BusyButton from '../components/BusyButton.vue'
 import ConfirmDialog from '../components/ConfirmDialog.vue'
 import ModalDialog from '../components/ModalDialog.vue'
+import { countOf } from '../format'
 import { useOwnCompetenciesStore } from '../stores/ownCompetencies'
 
 const store = useOwnCompetenciesStore()
@@ -36,8 +37,12 @@ const deleteMessage = computed(() => {
   if (type === 'deleteCompetency') {
     return `„${competency.text}“ wird gelöscht.`
   }
-  return section?.competencies.length
-    ? `„${section.title}“ wird mit allen Kompetenzen darin gelöscht.`
+  const contents = [
+    section?.competencies.length && 'allen Kompetenzen darin',
+    section?.phrase_count && countOf(section.phrase_count, 'Zeugnissatz', 'Zeugnissätzen'),
+  ].filter(Boolean)
+  return contents.length
+    ? `„${section.title}“ wird mit ${contents.join(' und ')} gelöscht.`
     : `„${section?.title}“ wird gelöscht.`
 })
 

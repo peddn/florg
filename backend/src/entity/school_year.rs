@@ -14,6 +14,8 @@ pub struct Model {
     pub start_date: Date,
     /// Last school day.
     pub end_date: Date,
+    /// Last day of the first term.
+    pub first_term_end: Date,
     pub created_at: DateTimeUtc,
     pub updated_at: DateTimeUtc,
 }

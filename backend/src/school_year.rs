@@ -51,6 +51,7 @@ struct SchoolYearSummary {
     name: String,
     start_date: NaiveDate,
     end_date: NaiveDate,
+    first_term_end: NaiveDate,
 }
 
 #[derive(Serialize)]
@@ -59,6 +60,7 @@ struct SchoolYearDetail {
     name: String,
     start_date: NaiveDate,
     end_date: NaiveDate,
+    first_term_end: NaiveDate,
     /// Number of school days (D-F6).
     school_days: u32,
     free_periods: Vec<FreePeriod>,
@@ -78,6 +80,8 @@ struct SchoolYearInput {
     name: String,
     start_date: NaiveDate,
     end_date: NaiveDate,
+    /// Last day of the first term. If missing, the suggested one is used.
+    first_term_end: Option<NaiveDate>,
 }
 
 #[derive(Deserialize)]
@@ -95,6 +99,7 @@ impl From<school_year::Model> for SchoolYearSummary {
             name: year.name,
             start_date: year.start_date,
             end_date: year.end_date,
+            first_term_end: year.first_term_end,
         }
     }
 }
@@ -124,7 +129,18 @@ impl SchoolYearInput {
                 "Ein Schuljahr darf höchstens 400 Tage lang sein.",
             ));
         }
+        let term_end = self.first_term_end();
+        if term_end < self.start_date || term_end > self.end_date {
+            return Err(ApiError::invalid(
+                "Das Ende des ersten Halbjahres liegt nicht im Schuljahr.",
+            ));
+        }
         Ok(Self { name, ..self })
+    }
+
+    fn first_term_end(&self) -> NaiveDate {
+        self.first_term_end
+            .unwrap_or_else(|| calendar::suggested_first_term_end(self.start_date, self.end_date))
     }
 }
 
@@ -209,6 +225,7 @@ async fn load_detail(db: &impl ConnectionTrait, id: i32) -> Result<SchoolYearDet
         name: year.name,
         start_date: year.start_date,
         end_date: year.end_date,
+        first_term_end: year.first_term_end,
         school_days: calendar::count_school_days(year.start_date, year.end_date, &ranges),
         free_periods: periods.into_iter().map(FreePeriod::from).collect(),
     })
@@ -235,6 +252,7 @@ pub async fn insert_with_free_periods(
     name: String,
     start_date: NaiveDate,
     end_date: NaiveDate,
+    first_term_end: NaiveDate,
 ) -> Result<school_year::Model, ApiError> {
     let now = now();
     ensure_name_is_free(db, &name, None).await?;
@@ -242,6 +260,7 @@ pub async fn insert_with_free_periods(
         name: Set(name),
         start_date: Set(start_date),
         end_date: Set(end_date),
+        first_term_end: Set(first_term_end),
         created_at: Set(now),
         updated_at: Set(now),
         ..Default::default()
@@ -297,10 +316,17 @@ async fn create(
     Json(input): Json<SchoolYearInput>,
 ) -> Result<(StatusCode, Json<SchoolYearDetail>), ApiError> {
     let input = input.validated()?;
+    let first_term_end = input.first_term_end();
 
     let transaction = state.db.begin().await?;
-    let year = insert_with_free_periods(&transaction, input.name, input.start_date, input.end_date)
-        .await?;
+    let year = insert_with_free_periods(
+        &transaction,
+        input.name,
+        input.start_date,
+        input.end_date,
+        first_term_end,
+    )
+    .await?;
     let detail = load_detail(&transaction, year.id).await?;
     transaction.commit().await?;
     Ok((StatusCode::CREATED, Json(detail)))
@@ -324,6 +350,7 @@ async fn update(
     Json(input): Json<SchoolYearInput>,
 ) -> Result<Json<WithBlockChanges<SchoolYearDetail>>, ApiError> {
     let input = input.validated()?;
+    let first_term_end = input.first_term_end();
 
     let transaction = state.db.begin().await?;
     let year = find_year(&transaction, id).await?;
@@ -354,6 +381,7 @@ async fn update(
     year.name = Set(input.name);
     year.start_date = Set(input.start_date);
     year.end_date = Set(input.end_date);
+    year.first_term_end = Set(first_term_end);
     year.updated_at = Set(now());
     year.update(&transaction).await?;
     ensure_timetables_fit(&transaction, id).await?;

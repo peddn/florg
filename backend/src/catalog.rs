@@ -19,7 +19,8 @@ use crate::{
     AppState,
     db::now,
     entity::{
-        catalog, competency, learning_unit_competency, observation, section, topic_area_competency,
+        catalog, competency, learning_unit_competency, observation, phrase, section,
+        topic_area_competency,
     },
     error::ApiError,
 };
@@ -89,6 +90,8 @@ struct CatalogSummary {
     /// Sections that contain competencies.
     section_count: usize,
     competency_count: usize,
+    /// Phrases that would be deleted with the catalog.
+    phrase_count: usize,
 }
 
 /// A curriculum that comes with florg.
@@ -106,9 +109,9 @@ struct IncludedCatalog {
 #[derive(Serialize)]
 pub struct CatalogTree {
     /// `None` in the preview of an import.
-    id: Option<i32>,
-    title: String,
-    version: String,
+    pub id: Option<i32>,
+    pub title: String,
+    pub version: String,
     source: String,
     section_count: usize,
     competency_count: usize,
@@ -118,9 +121,11 @@ pub struct CatalogTree {
 #[derive(Serialize)]
 pub struct SectionNode {
     /// `None` in the preview of an import.
-    id: Option<i32>,
+    pub id: Option<i32>,
     pub number: String,
-    title: String,
+    pub title: String,
+    /// Phrases of this section alone, over all report types.
+    pub phrase_count: usize,
     pub sections: Vec<SectionNode>,
     pub competencies: Vec<CompetencyNode>,
 }
@@ -179,12 +184,21 @@ fn count(sections: &[SectionNode]) -> (usize, usize) {
     })
 }
 
+/// Number of phrases of the sections and all below.
+fn count_phrases(sections: &[SectionNode]) -> usize {
+    sections
+        .iter()
+        .map(|section| section.phrase_count + count_phrases(&section.sections))
+        .sum()
+}
+
 impl From<SectionInput> for SectionNode {
     fn from(section: SectionInput) -> Self {
         Self {
             id: None,
             number: section.number,
             title: section.title,
+            phrase_count: 0,
             sections: section.sections.into_iter().map(Into::into).collect(),
             competencies: section
                 .competencies
@@ -419,14 +433,16 @@ fn build(
     parent_id: Option<i32>,
     sections: &mut HashMap<Option<i32>, Vec<section::Model>>,
     competencies: &mut HashMap<i32, Vec<CompetencyNode>>,
+    phrases: &HashMap<i32, usize>,
 ) -> Vec<SectionNode> {
     sections
         .remove(&parent_id)
         .unwrap_or_default()
         .into_iter()
         .map(|section| SectionNode {
-            sections: build(Some(section.id), sections, competencies),
+            sections: build(Some(section.id), sections, competencies, phrases),
             competencies: competencies.remove(&section.id).unwrap_or_default(),
+            phrase_count: phrases.get(&section.id).copied().unwrap_or_default(),
             id: Some(section.id),
             number: section.number,
             title: section.title,
@@ -458,11 +474,22 @@ pub async fn load_tree(
                 text: row.text,
             });
     }
+    let mut phrases: HashMap<i32, usize> = HashMap::new();
+    let phrase_sections: Vec<i32> = phrase::Entity::find()
+        .select_only()
+        .column(phrase::Column::SectionId)
+        .filter(phrase::Column::SectionId.is_in(rows.iter().map(|row| row.id)))
+        .into_tuple()
+        .all(db)
+        .await?;
+    for section_id in phrase_sections {
+        *phrases.entry(section_id).or_default() += 1;
+    }
     let mut sections: HashMap<Option<i32>, Vec<section::Model>> = HashMap::new();
     for row in rows {
         sections.entry(row.parent_id).or_default().push(row);
     }
-    let tree = build(None, &mut sections, &mut competencies);
+    let tree = build(None, &mut sections, &mut competencies, &phrases);
     Ok(CatalogTree::new(
         Some(catalog.id),
         catalog.title,
@@ -541,6 +568,7 @@ async fn list(State(state): State<AppState>) -> Result<Json<Vec<CatalogSummary>>
         source: tree.source,
         section_count: tree.section_count,
         competency_count: tree.competency_count,
+        phrase_count: count_phrases(&tree.sections),
     });
     Ok(Json(summaries.collect()))
 }

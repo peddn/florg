@@ -1,8 +1,8 @@
 # florg – Datenmodell
 
-Stand: 26.12.2026
+Stand: 27.12.2026
 
-Dieses Dokument leitet das Datenmodell aus `docs/konzept.md` ab. Teil 1 zeigt alle Objekte grob über alle sieben Stufen. Teil 2 legt Tabellen und Felder für Stufe 1 fest, Teil 3 für Stufe 2, Teil 4 für Stufe 3, Teil 5 für die Sternebewertung aus Stufe 4. Die Details der späteren Stufen entstehen jeweils vor deren Umsetzung.
+Dieses Dokument leitet das Datenmodell aus `docs/konzept.md` ab. Teil 1 zeigt alle Objekte grob über alle sieben Stufen. Teil 2 legt Tabellen und Felder für Stufe 1 fest, Teil 3 für Stufe 2, Teil 4 für Stufe 3, Teil 5 für Stufe 4, Teil 6 für die Satzbausteine aus Stufe 5. Die Details der späteren Stufen entstehen jeweils vor deren Umsetzung.
 
 Bezeichner folgen dem Glossar in `docs/konzept.md`, Abschnitt 2.
 
@@ -16,7 +16,7 @@ Bezeichner folgen dem Glossar in `docs/konzept.md`, Abschnitt 2.
 - D6: Aufzählungswerte (z. B. Status) werden als englischer Text gespeichert und im Code als Enum geführt.
 - D7: Schemaänderungen laufen ausschließlich über Migrationen.
 - D8: Es gibt genau ein Konto je Instanz. Tabellen tragen deshalb keinen Besitzer.
-- D9: Vollständig gelöscht wird nur je Schüler und je Schuljahr (`docs/konzept.md`, P6 und P7). Die Löschsperren in Teil 2 gelten nicht für diese beiden Wege. Jede Tabelle mit Schülerdaten außer `student` selbst hat deshalb einen eindeutigen Bezug zu Schüler und Schuljahr, direkt oder über einen Block oder eine Lerngruppe. Bei Notizen ist es die Zuordnung zum Schuljahr (`enrollment`). Für Zeugnistexte ist das vor Stufe 5 festzulegen.
+- D9: Vollständig gelöscht wird nur je Schüler und je Schuljahr (`docs/konzept.md`, P6 und P7). Die Löschsperren in Teil 2 gelten nicht für diese beiden Wege. Jede Tabelle mit Schülerdaten außer `student` selbst hat deshalb einen eindeutigen Bezug zu Schüler und Schuljahr, direkt oder über einen Block oder eine Lerngruppe. Bei Notizen ist es die Zuordnung zum Schuljahr (`enrollment`). Zeugnistexte gehören ebenfalls zum Schuljahreseintrag, dazu zu Fach und Zeugnisart.
 - D10: Der Befehl `florg backup` (`docs/konzept.md`, P1) nutzt eine Funktion von SQLite. Bei einem Wechsel zu PostgreSQL ersetzt ihn `pg_dump`.
 
 ## Teil 1: Gesamtmodell (grob)
@@ -143,8 +143,9 @@ Eine angemeldete Sitzung auf einem Gerät.
 | `name` | Text | ja | z. B. "2026/27", eindeutig |
 | `start_date` | Datum | ja | Erster Schultag |
 | `end_date` | Datum | ja | Letzter Schultag |
+| `first_term_end` | Datum | ja | Letzter Tag des ersten Halbjahres (Z1b) |
 
-Der erste Schultag liegt nicht nach dem letzten, und ein Schuljahr ist höchstens 400 Tage lang. Die Sommerferien gehören zu keinem Schuljahr: Sie liegen zwischen dem letzten Schultag des einen und dem ersten Schultag des nächsten.
+Der erste Schultag liegt nicht nach dem letzten, und ein Schuljahr ist höchstens 400 Tage lang. Das Ende des ersten Halbjahres liegt im Schuljahr. Wird es nicht angegeben, setzt florg den Freitag der zweiten vollen Unterrichtswoche im Februar, also der zweiten Woche mit fünf Schultagen nach der Ferienordnung. Gibt es keine solche Woche, nimmt florg die Mitte des Schuljahres. Die Sommerferien gehören zu keinem Schuljahr: Sie liegen zwischen dem letzten Schultag des einen und dem ersten Schultag des nächsten.
 
 ### school_free_period
 
@@ -558,3 +559,40 @@ Eine Notiz zu einem Schüler (B8).
 
 - D-O8: Die Schülerübersicht (P5) wird bei jeder Abfrage berechnet und nicht gespeichert. Fehlzeiten und Beobachtungen gehören zu dem Schuljahr, in dem die Lerngruppe ihres Blocks liegt.
 - D-O9: Jede neue Tabelle mit Schülerdaten wird in die Übersicht und in die vollständige Löschung (D9) aufgenommen.
+
+## Teil 6: Stufe 5 im Detail
+
+Bisher nur Zeugnisarten und Satzbausteine. Zeugnistexte (`report_text`) folgen vor ihrer Umsetzung.
+
+### report_type
+
+Eine Zeugnisart (S3). Sie gilt für alle Schuljahre.
+
+| Feld | Typ | Pflicht | Bedeutung |
+| --- | --- | --- | --- |
+| `id` | Ganzzahl | ja | Primärschlüssel |
+| `name` | Text | ja | z. B. "Jahreszeugnis", eindeutig ohne Rücksicht auf Groß- und Kleinschreibung |
+| `period` | Text | ja | `first_term` oder `school_year` |
+| `sentence_count` | Ganzzahl | ja | Zielzahl an Sätzen, 1 bis 20 |
+| `min_observations` | Ganzzahl | ja | Ab so vielen Beobachtungen wird ein Abschnitt vorgeschlagen (S9), 1 bis 50 |
+
+### phrase
+
+Ein Satzbaustein (S1, S2, S4).
+
+| Feld | Typ | Pflicht | Bedeutung |
+| --- | --- | --- | --- |
+| `id` | Ganzzahl | ja | Primärschlüssel |
+| `report_type_id` | Fremdschlüssel | ja | Zeugnisart |
+| `section_id` | Fremdschlüssel | ja | Abschnitt eines Katalogs, auch ein eigener |
+| `level` | Ganzzahl | ja | Stufe 1 bis 5 |
+| `text` | Text | ja | Satz mit Platzhaltern (S7), höchstens 500 Zeichen |
+
+### Regeln zu Zeugnisarten und Satzbausteinen
+
+- D-Z1: Je Zeugnisart, Abschnitt und Stufe gibt es höchstens einen Satz. Ein leerer Satz wird nicht gespeichert, sondern gelöscht.
+- D-Z2: Die fünf Sätze eines Abschnitts werden zusammen gespeichert. Ist einer fehlerhaft, wird keiner gespeichert.
+- D-Z3: Sätze werden mit ihrer Zeugnisart, ihrem Katalog oder ihrem eigenen Abschnitt gelöscht. Sie sperren keine Löschung.
+- D-Z4: Angezeigt werden die Abschnitte, die selbst Kompetenzen oder schon Sätze haben, in der Reihenfolge der Kataloge.
+- D-Z5: Gespeichert wird der Satz mit seinen Platzhaltern. Eingesetzt werden sie nur im Backend, auch für die Vorschau, damit es die Regeln aus S7 nur einmal gibt.
+- D-Z6: Zwischenzeugnis und Jahreszeugnis legt die Migration an. Sie lassen sich ändern und löschen.

@@ -23,8 +23,8 @@ use crate::{
     entity::{
         absence, catalog, competency, enrollment, group_membership, learning_group,
         learning_unit::{self, Kind},
-        lesson_block, lesson_record, note, observation, school_class, school_free_period,
-        school_year, section, student,
+        lesson_block, lesson_record, note, observation, phrase, report_type, school_class,
+        school_free_period, school_year, section, student,
         student::FormOfAddress,
         subject, technique, timetable, timetable_entry, topic_area,
     },
@@ -35,6 +35,8 @@ use crate::{
     note::{add as add_note, add_to_block},
     observation::{Stars, save as save_rating},
     own_competency::{insert_competency, insert_section},
+    phrase::replace as replace_phrases,
+    report_type::ensure_presets,
     school_class::insert as insert_class,
     school_year::insert_with_free_periods,
     student::insert_student,
@@ -76,6 +78,32 @@ const OWN_COMPETENCIES: [(&str, &[&str]); 2] = [
     (
         "Umgang mit Material",
         &["suchen nach Resten, bevor sie neues Material anschneiden."],
+    ),
+];
+
+/// Phrases for the "Jahreszeugnis" by section number, from level 1 to 5
+/// (S1). "E1" lacks two, so that gaps can be seen, and all other sections
+/// have none.
+const PHRASES: [(&str, [Option<&str>; 5]); 2] = [
+    (
+        "1.5.2",
+        [
+            Some("{Name} braucht beim Arbeiten mit Werkzeugen und Maschinen durchgehend Hilfe."),
+            Some("Mit Unterstützung arbeitet {Name} an {seinen/ihren/den} Werkstücken."),
+            Some("{Name} stellt einfache Werkstücke nach Anleitung sorgfältig her."),
+            Some("{Name} nutzt Maschinen sicher und prüft {sein/ihr/das} Werkstück regelmäßig."),
+            Some("Selbständig und sehr genau fertigt {Name} auch anspruchsvolle Werkstücke."),
+        ],
+    ),
+    (
+        "E1",
+        [
+            None,
+            Some("{Name} muss oft daran erinnert werden, {seinen/ihren} Arbeitsplatz aufzuräumen."),
+            Some("{Name} räumt {seinen/ihren/den} Arbeitsplatz zuverlässig auf."),
+            Some("{Name} beginnt zügig und hält {seinen/ihren/den} Arbeitsplatz in Ordnung."),
+            None,
+        ],
     ),
 ];
 
@@ -482,11 +510,18 @@ pub struct Counts {
     pub absences: u64,
     pub observations: u64,
     pub notes: u64,
+    pub report_types: u64,
+    pub phrases: u64,
 }
 
 impl Counts {
+    /// Report types do not count, because the migration creates some (D-Z6).
     fn is_empty(&self) -> bool {
-        *self == Self::default()
+        *self
+            == Self {
+                report_types: self.report_types,
+                ..Self::default()
+            }
     }
 }
 
@@ -498,7 +533,8 @@ impl std::fmt::Display for Counts {
              {} Kataloge mit {} Kompetenzen, {} Schüler, \
              {} Lerngruppen mit {} Mitgliedschaften, {} Stundenpläne mit {} Einträgen, \
              {} Unterrichtsblöcke, {} Themenbereiche, {} Arbeitstechniken, {} Lerneinheiten, \
-             {} Nachweise mit {} Fehlzeiten und {} Beobachtungen, {} Notizen",
+             {} Nachweise mit {} Fehlzeiten und {} Beobachtungen, {} Notizen, \
+             {} Zeugnisarten mit {} Sätzen",
             self.school_years,
             self.free_periods,
             self.subjects,
@@ -517,7 +553,9 @@ impl std::fmt::Display for Counts {
             self.lesson_records,
             self.absences,
             self.observations,
-            self.notes
+            self.notes,
+            self.report_types,
+            self.phrases
         )
     }
 }
@@ -553,6 +591,8 @@ async fn count(db: &impl ConnectionTrait) -> Result<Counts> {
         absences: absence::Entity::find().count(db).await?,
         observations: observation::Entity::find().count(db).await?,
         notes: note::Entity::find().count(db).await?,
+        report_types: report_type::Entity::find().count(db).await?,
+        phrases: phrase::Entity::find().count(db).await?,
     })
 }
 
@@ -561,6 +601,8 @@ async fn clear(db: &impl ConnectionTrait) -> Result<()> {
     // Dependent rows first. Assigned competencies and techniques go with
     // their learning unit, topic area or record, absences with their record.
     note::Entity::delete_many().exec(db).await?;
+    phrase::Entity::delete_many().exec(db).await?;
+    report_type::Entity::delete_many().exec(db).await?;
     observation::Entity::delete_many().exec(db).await?;
     lesson_record::Entity::delete_many().exec(db).await?;
     learning_unit::Entity::delete_many().exec(db).await?;
@@ -817,6 +859,7 @@ async fn fill(db: &impl ConnectionTrait, today: NaiveDate) -> Result<String> {
         template.name.clone(),
         template.first_school_day,
         template.last_school_day,
+        calendar::suggested_first_term_end(template.first_school_day, template.last_school_day),
     )
     .await?;
 
@@ -832,6 +875,24 @@ async fn fill(db: &impl ConnectionTrait, today: NaiveDate) -> Result<String> {
         for text in texts {
             insert_competency(db, section.id, text).await?;
         }
+    }
+
+    let section_ids: HashMap<String, i32> = section::Entity::find()
+        .all(db)
+        .await?
+        .into_iter()
+        .map(|section| (section.number, section.id))
+        .collect();
+    let report_types = ensure_presets(db).await?;
+    for (number, texts) in PHRASES {
+        let texts = texts.map(|text| text.map(str::to_owned));
+        replace_phrases(
+            db,
+            report_types["Jahreszeugnis"],
+            section_ids[number],
+            texts,
+        )
+        .await?;
     }
 
     // Students of each class in the order they were created.

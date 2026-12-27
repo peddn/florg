@@ -12,6 +12,7 @@ import LearningGroupView from '../views/LearningGroupView.vue'
 import LessonRecordsView from '../views/LessonRecordsView.vue'
 import LoginView from '../views/LoginView.vue'
 import OwnCompetenciesView from '../views/OwnCompetenciesView.vue'
+import PhrasesView from '../views/PhrasesView.vue'
 import RatingView from '../views/RatingView.vue'
 import SchoolClassesView from '../views/SchoolClassesView.vue'
 import SchoolYearsView from '../views/SchoolYearsView.vue'
@@ -95,6 +96,7 @@ const router = createRouter({
     { path: '/kataloge', name: 'catalogs', component: CatalogsView },
     { path: '/kataloge/eigene', name: 'ownCompetencies', component: OwnCompetenciesView },
     { path: '/kataloge/:catalogId(\\d+)', name: 'catalog', component: CatalogView },
+    { path: '/zeugnissaetze', name: 'phrases', component: PhrasesView },
     { path: '/konto', name: 'account', component: AccountView },
     { path: '/anmelden', name: 'login', component: LoginView, meta: { public: true } },
     // The path is part of every login link. Keep it in step with the backend.

@@ -44,6 +44,14 @@ impl ApiError {
         Self::new(StatusCode::UNPROCESSABLE_ENTITY, "invalid", message)
     }
 
+    /// Like `invalid`, with a message that names the data in question.
+    pub fn invalid_with(message: String) -> Self {
+        Self {
+            message: Cow::Owned(message),
+            ..Self::invalid("")
+        }
+    }
+
     /// The request collides with existing data.
     pub const fn conflict(message: &'static str) -> Self {
         Self::new(StatusCode::CONFLICT, "conflict", message)

@@ -11,7 +11,7 @@ use tower_http::{
 
 use crate::{
     AppState, auth, catalog, deletion, learning_group, learning_unit, learning_unit_file,
-    lesson_block, lesson_record, observation, own_competency, record_list, school_class,
+    lesson_block, lesson_record, note, observation, own_competency, record_list, school_class,
     school_year, student, student_overview, subject, technique, timetable, topic_area, week,
 };
 
@@ -41,6 +41,7 @@ pub fn router(state: AppState, frontend_dir: Option<&Path>) -> Router {
         .merge(lesson_block::routes())
         .merge(lesson_record::routes())
         .merge(observation::routes())
+        .merge(note::routes())
         .merge(record_list::routes())
         .merge(week::routes())
         .merge(deletion::routes());

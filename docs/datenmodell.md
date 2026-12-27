@@ -16,7 +16,7 @@ Bezeichner folgen dem Glossar in `docs/konzept.md`, Abschnitt 2.
 - D6: Aufzählungswerte (z. B. Status) werden als englischer Text gespeichert und im Code als Enum geführt.
 - D7: Schemaänderungen laufen ausschließlich über Migrationen.
 - D8: Es gibt genau ein Konto je Instanz. Tabellen tragen deshalb keinen Besitzer.
-- D9: Vollständig gelöscht wird nur je Schüler und je Schuljahr (`docs/konzept.md`, P6 und P7). Die Löschsperren in Teil 2 gelten nicht für diese beiden Wege. Jede Tabelle mit Schülerdaten außer `student` selbst hat deshalb einen eindeutigen Bezug zu Schüler und Schuljahr, direkt oder über einen Block oder eine Lerngruppe. Das ist vor den Notizen (4C) für Notizen ohne Block und vor Stufe 5 für Zeugnistexte festzulegen.
+- D9: Vollständig gelöscht wird nur je Schüler und je Schuljahr (`docs/konzept.md`, P6 und P7). Die Löschsperren in Teil 2 gelten nicht für diese beiden Wege. Jede Tabelle mit Schülerdaten außer `student` selbst hat deshalb einen eindeutigen Bezug zu Schüler und Schuljahr, direkt oder über einen Block oder eine Lerngruppe. Bei Notizen ist es die Zuordnung zum Schuljahr (`enrollment`). Für Zeugnistexte ist das vor Stufe 5 festzulegen.
 - D10: Der Befehl `florg backup` (`docs/konzept.md`, P1) nutzt eine Funktion von SQLite. Bei einem Wechsel zu PostgreSQL ersetzt ihn `pg_dump`.
 
 ## Teil 1: Gesamtmodell (grob)
@@ -55,7 +55,7 @@ erDiagram
     lesson_record ||--o{ observation : liefert
     student ||--o{ observation : erhaelt
     competency ||--o{ observation : betrifft
-    student ||--o{ note : erhaelt
+    enrollment ||--o{ note : erhaelt
 
     report_type ||--o{ phrase : hat
     section ||--o{ phrase : hat
@@ -80,7 +80,7 @@ erDiagram
 | 1 Zeitgerüst | `account`, `login_token`, `session`, `school_year`, `school_free_period`, `subject`, `school_class`, `student`, `enrollment`, `learning_group`, `group_membership`, `timetable`, `timetable_entry`, `lesson_block` | – |
 | 2 Jahresplanung | `catalog`, `section`, `competency`, `topic_area`, `technique`, `learning_unit` sowie die Zuordnungen von Kompetenzen und Arbeitstechniken zu Themenbereich und Lerneinheit | `learning_group`, `lesson_block` |
 | 3 Unterrichtsnachweis | `lesson_record`, `lesson_record_technique`, `absence` | `lesson_block`, `student` |
-| 4 Beobachtung | `observation`, `note` | `lesson_record`, `lesson_block`, `student`, `competency` |
+| 4 Beobachtung | `observation`, `note` | `lesson_record`, `lesson_block`, `student`, `enrollment`, `competency` |
 | 5 Zeugnisbemerkungen | `report_type`, `phrase`, `report_text` | `section`, `student`, `learning_group` |
 | 6 Noten | `assessment_type`, `assessment`, `grading_scale`, `rubric` mit Kriterien, `assessment_result` mit Kriterienpunkten, Zeugnisnote | `learning_group`, `learning_unit`, `student`, `report_type` |
 | 7 Kosten | `material`, `material_price`, `bill_of_materials_item` | `learning_unit`, `school_year` |
@@ -509,7 +509,7 @@ Je Nachweis und Schüler gibt es höchstens eine Fehlzeit. Sie hängt am Nachwei
 
 ## Teil 5: Stufe 4 im Detail
 
-Festgelegt sind bisher die Sternebewertung (4A) und die Schülerübersicht (4B). Die Notizen folgen vor ihrer Umsetzung (4C).
+Sternebewertung (4A), Schülerübersicht (4B) und Notizen (4C).
 
 ### observation
 
@@ -534,6 +534,25 @@ Je Nachweis, Schüler und Kompetenz gibt es höchstens eine Beobachtung. Sie hä
 - D-O5: Solange ein Block bewertet ist, lässt sich sein Nachweis nicht entfernen und seine Lerneinheit nicht ändern (W8). Wird ein Schüler im Nachweis als fehlend eingetragen, werden seine Beobachtungen in diesem Block gelöscht (B2).
 - D-O6: Wer nachträglich als anwesend gilt, hat in einem bewerteten Block zunächst keine Beobachtung. Die Bewertungsseite weist darauf hin; die nächste Speicherung ergänzt sie.
 - D-O7: Lägen Beobachtungen nach einer Änderung außerhalb der Mitgliedschaften, weist florg die Änderung ab, wie bei Fehlzeiten (D-N10). Eine Kompetenz mit Beobachtungen lässt sich nicht löschen.
+
+### note
+
+Eine Notiz zu einem Schüler (B8).
+
+| Feld | Typ | Pflicht | Bedeutung |
+| --- | --- | --- | --- |
+| `id` | Ganzzahl | ja | Primärschlüssel |
+| `enrollment_id` | Fremdschlüssel | ja | Schüler in dem Schuljahr, zu dem die Notiz gehört (D9) |
+| `lesson_record_id` | Fremdschlüssel | nein | Nachweis des Blocks, in dem sie geschrieben ist |
+| `date` | Datum | ja | Tag der Notiz, im Block der Tag des Blocks |
+| `text` | Text | ja | Höchstens 2000 Zeichen |
+
+### Regeln zu Notizen
+
+- D-O10: Eine Notiz im Block gibt es nur zu einem Schüler, der am Tag des Blocks Mitglied der Lerngruppe ist. Sie sperrt nichts: Wird der Nachweis entfernt, wird `lesson_record_id` leer. Ändern sich die Mitgliedschaften, bleibt sie, wie sie ist.
+- D-O11: Eine Notiz ohne Block gehört zum letzten Schuljahr des Schülers, das an ihrem Datum schon begonnen hat, sonst zu seinem ersten. So haben auch Notizen aus den Sommerferien ein Schuljahr. Ändert sich das Datum, wird das Schuljahr neu bestimmt.
+- D-O12: Solange eine Notiz an einem Block hängt, lässt sich ihr Datum nicht ändern.
+- D-O13: Der Bezug zu den Sternen wird nicht gespeichert, weil jedes Speichern einer Bewertung ihre Beobachtungen ersetzt (D-O2). Er ergibt sich aus Schüler und Nachweis.
 
 ### Regeln zur Schülerübersicht
 

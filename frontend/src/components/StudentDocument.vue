@@ -10,14 +10,18 @@ import {
   periodRange,
   today,
 } from '../format'
-import { absencesText, classText, membershipText, starsText } from '../overviewText'
+import { absencesText, classText, membershipText, noteStars, starsText } from '../overviewText'
 
 defineProps({
   // The overview as the backend answers it.
   overview: { type: Object, required: true },
   // Whether to show every single observation.
   details: { type: Boolean, required: true },
+  // Whether to show the notes.
+  notes: { type: Boolean, required: true },
 })
+// Both carry a note.
+const emit = defineEmits(['editNote', 'removeNote'])
 
 function weekLink(year, entry) {
   return {
@@ -127,6 +131,55 @@ const labelClass = 'mt-4 break-after-avoid font-bold'
           </div>
         </template>
       </div>
+
+      <template v-if="notes">
+        <h3 :class="labelClass">Notizen</h3>
+        <p v-if="year.notes.length === 0" class="text-slate-600">Keine Notizen.</p>
+        <div
+          v-for="note in year.notes"
+          :key="note.id"
+          class="break-inside-avoid border-b border-slate-200 py-2 last:border-0"
+          data-testid="overview-note"
+        >
+          <div class="flex flex-wrap items-baseline justify-between gap-x-3">
+            <p class="text-slate-600">
+              <RouterLink
+                v-if="note.block_id !== null"
+                :to="weekLink(year, note)"
+                class="hover:underline"
+                title="In der Wochenansicht zeigen"
+              >
+                {{ formatDate(note.date) }}, {{ note.learning_group_name }}
+              </RouterLink>
+              <template v-else>{{ formatDate(note.date) }}</template>
+            </p>
+            <p class="-mx-2 flex gap-1 text-sm font-medium print:hidden">
+              <button
+                type="button"
+                class="rounded-lg px-2 py-1 text-teal-800 hover:bg-teal-50"
+                @click="emit('editNote', note)"
+              >
+                Ändern
+              </button>
+              <button
+                type="button"
+                class="rounded-lg px-2 py-1 text-red-700 hover:bg-red-50"
+                @click="emit('removeNote', note)"
+              >
+                Löschen
+              </button>
+            </p>
+          </div>
+          <p
+            v-for="line in noteStars(year, note)"
+            :key="line"
+            class="text-[0.95em] wrap-anywhere text-slate-600"
+          >
+            {{ line }}
+          </p>
+          <p class="whitespace-pre-line wrap-anywhere">{{ note.text }}</p>
+        </div>
+      </template>
     </section>
   </article>
 </template>

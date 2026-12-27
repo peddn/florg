@@ -22,6 +22,7 @@ pub mod lesson_block;
 pub mod lesson_record;
 pub mod mail;
 pub mod migration;
+pub mod note;
 pub mod observation;
 pub mod own_competency;
 pub mod record_list;

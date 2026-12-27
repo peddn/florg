@@ -56,8 +56,35 @@ export function starsText(section) {
   return `${all.length}-mal bewertet: ${parts.join(', ')}`
 }
 
+// What stars other than 3 a student got in the block of a note (B8c):
+// "1 Stern bei 1.5.2 Arbeiten: führen …"
+export function noteStars(year, note) {
+  if (note.block_id === null) {
+    return []
+  }
+  return year.sections.flatMap((section) =>
+    section.competencies.flatMap(({ text, observations }) =>
+      observations
+        .filter(({ block_id: id, stars }) => id === note.block_id && stars !== USUAL_STARS)
+        .map(
+          ({ stars }) =>
+            `${countOf(stars, 'Stern', 'Sterne')} bei ${section.number} ${section.title}: ${text}`,
+        ),
+    ),
+  )
+}
+
+function noteLines(year) {
+  return year.notes.flatMap((note) => [
+    [formatDate(note.date), note.learning_group_name].filter(Boolean).join(', '),
+    ...noteStars(year, note),
+    note.text,
+    '',
+  ])
+}
+
 function sectionLines(section, details) {
-  const lines = [`${section.number} ${section.title}: ${starsText(section)}`]
+  const lines = [`${section.number} ${section.title}, ${starsText(section)}`]
   if (details) {
     for (const { text, observations } of section.competencies) {
       const stars = observations.map((observation) => {
@@ -70,7 +97,7 @@ function sectionLines(section, details) {
   return lines
 }
 
-function yearLines(year, details) {
+function yearLines(year, { details, notes }) {
   return [
     '',
     `Schuljahr ${year.name}, ${classText(year)}`,
@@ -90,14 +117,20 @@ function yearLines(year, details) {
     ...(year.sections.length
       ? year.sections.flatMap((section) => sectionLines(section, details))
       : ['Keine Bewertungen.']),
+    ...(notes
+      ? ['', 'Notizen', ...(year.notes.length ? noteLines(year) : ['Keine Notizen.'])]
+      : []),
   ]
 }
 
-// `details` adds every single observation (P5b).
-export function overviewText(overview, details) {
+// `shown.details` adds every single observation, `shown.notes` the notes
+// (P5b).
+export function overviewText(overview, shown) {
   return [
     `Schülerübersicht ${fullName(overview)}`,
     `Anrede: ${addressLabel(overview.form_of_address)}, Stand ${formatShortDate(today(), true)}`,
-    ...overview.years.flatMap((year) => yearLines(year, details)),
-  ].join('\n')
+    ...overview.years.flatMap((year) => yearLines(year, shown)),
+  ]
+    .join('\n')
+    .trimEnd()
 }

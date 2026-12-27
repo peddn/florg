@@ -195,7 +195,10 @@ Nicht im Startkatalog: 1.1 und alle weiteren entwicklungsbezogenen Abschnitte, 1
 - B6: Erst "Bewertung speichern" speichert die Beobachtungen, alle auf einmal, auch die unveränderten 3 Sterne. So bleibt "unauffällig" von "nicht beobachtet" unterscheidbar.
 - B7: Am Handy zeigt die Ansicht eine Kompetenz oben und darunter die Schülerliste mit Sternen. Knöpfe wechseln zur nächsten Kompetenz, gespeichert wird bei der letzten. Am Desktop stehen alle Kompetenzen nebeneinander.
 - B7a: Die Wochenansicht zeigt nur, dass ein Block bewertet ist, damit am Beamer keine Sterne stehen.
-- B8: Notizen sind je Schüler jederzeit möglich. Jede hat ein Datum. Wer sie im Block schreibt, bindet sie damit an den Block. An eine Kompetenz wird sie nicht gebunden. Die Spracheingabe der Handytastatur genügt.
+- B8: Notizen sind je Schüler jederzeit möglich, auch zu fehlenden. Jede hat ein Datum, das nicht in der Zukunft liegt. An eine Kompetenz wird sie nicht gebunden. Die Spracheingabe der Handytastatur genügt. Notizen lassen sich ohne Frist ändern und löschen.
+- B8a: Wer eine Notiz im Block schreibt, bindet sie damit an den Block. Voraussetzung ist der Nachweis, weil florg Blöcke ohne Nachweis löschen kann (Z3). Wird der Nachweis später entfernt, bleibt die Notiz mit ihrem Datum erhalten und verliert nur den Bezug zum Block.
+- B8b: Die Wochenansicht zeigt nur, wie viele Notizen ein Block hat, damit am Beamer keine Texte stehen. Ohne Block schreibt man Notizen in der Schülerübersicht.
+- B8c: Weicht ein Schüler bei einer Kompetenz von 3 Sternen ab, bietet die Bewertungsseite in seiner Zeile eine Notiz an. Vor dem Speichern nennt sie, wie viele Schüler mit Abweichung noch keine haben. Eine Pflicht ist das nicht, damit niemand 3 Sterne vergibt, um sich das Schreiben zu sparen. Die Notiz wird sofort und unabhängig von den Sternen gespeichert. Der Bezug zu den Sternen ergibt sich aus Schüler und Block: Die Übersicht zeigt neben der Notiz alle Abweichungen des Schülers in diesem Block.
 - B9: Eine Bewertung lässt sich jederzeit ändern oder ganz entfernen, ohne Frist.
 - B10: Beobachtungen laufen über Schuljahre weiter und bleiben dem Schüler zugeordnet.
 
@@ -287,9 +290,9 @@ Nicht im Startkatalog: 1.1 und alle weiteren entwicklungsbezogenen Abschnitte, 1
 - Die Daten liegen auf einem vom Lehrer privat gemieteten Server. Ob das für Schülerdaten zulässig ist, klärt jeder Nutzer mit Schulleitung oder Datenschutzbeauftragtem. Dieses Dokument trifft dazu keine rechtliche Aussage.
 - florg unterstützt datensparsames Arbeiten: Kürzel statt Klarnamen als Option, verschlüsselte Übertragung, eine vollständige Übersicht je Schüler (P5) und die vollständige Löschung je Schüler und je Schuljahr (P6 bis P9).
 - P5: Je Schüler zeigt eine Übersicht alle über ihn gespeicherten Daten aus allen Schuljahren, als Text kopierbar und als PDF druckbar. Sie nennt keine anderen Schüler. Freitext in Notizen kann florg darauf nicht prüfen; die Übersicht weist darauf hin. Für Gruppen genügen die Listen aus W7, S13 und N13, für ein ganzes Schuljahr die Datensicherung.
-- P5a: Die Übersicht ist nach Schuljahren gegliedert, das neueste zuerst. Je Schuljahr stehen darin Klasse, Lerngruppen mit Zeitraum, Fehlzeiten mit Datum und die Sterne. Dazu nennt sie je Abschnitt, wie oft bewertet wurde und wie oft es wie viele Sterne waren. Einen Durchschnitt nennt sie nicht, weil die Rechenregel (S8) offen ist.
-- P5b: Die einzelnen Beobachtungen mit Datum sind anfangs ausgeblendet und lassen sich einblenden. Gedruckt und kopiert wird, was zu sehen ist: die kurze Fassung etwa fürs Elterngespräch, die vollständige für eine Datenauskunft.
-- P5c: In der Übersicht lassen sich diese Daten nicht bearbeiten. Das Datum führt zum Block in der Wochenansicht.
+- P5a: Die Übersicht ist nach Schuljahren gegliedert, das neueste zuerst. Je Schuljahr stehen darin Klasse, Lerngruppen mit Zeitraum, Fehlzeiten mit Datum, die Sterne und die Notizen. Zu den Sternen nennt sie je Abschnitt, wie oft bewertet wurde und wie oft es wie viele Sterne waren. Einen Durchschnitt nennt sie nicht, weil die Rechenregel (S8) offen ist.
+- P5b: Die einzelnen Beobachtungen mit Datum und die Notizen sind anfangs ausgeblendet und lassen sich getrennt einblenden. Gedruckt und kopiert wird, was zu sehen ist: die kurze Fassung etwa fürs Elterngespräch, die vollständige für eine Datenauskunft. Wie viele Notizen es gibt, steht nur am Schalter und nicht im Ausdruck.
+- P5c: In der Übersicht lassen sich diese Daten nicht bearbeiten. Das Datum führt zum Block in der Wochenansicht. Ausnahme sind die Notizen: Sie lassen sich hier schreiben, ändern und löschen, weil es für sie ohne Block keinen anderen Ort gibt.
 - P6: Ein Schüler lässt sich mit allen Daten aus allen Schuljahren löschen. "Aus dem Schuljahr entfernen" ist nur für Korrekturen da: Hängen in diesem Schuljahr schon Daten am Schüler, verweigert florg das und verweist auf das vollständige Löschen. Beides beginnt mit demselben Knopf "Entfernen". Steht der Schüler in mehreren Schuljahren, wird im Modal dazwischen gewählt. Steht er nur in einem, wird er immer vollständig gelöscht.
 - P7: Ein Schuljahr lässt sich mit allem löschen, was daran hängt: unterrichtsfreie Zeiten, Lerngruppen, Stundenpläne, Unterrichtsblöcke und deren Daten. Schüler ohne weiteres Schuljahr werden mitgelöscht. Einen anderen Weg, ein Schuljahr zu löschen, gibt es nicht, auch nicht für ein leeres. Fächer, Klassen, Kataloge, Themenbereiche und Arbeitstechniken bleiben. Eine einzelne Lerngruppe mit Stundenplan oder Blöcken lässt sich nur so löschen.
 - P8: Vor P6 und P7 zeigt florg in einem Modal, wie viel gelöscht wird, bei P7 auch, wie viele Schüler mitgelöscht werden und wie viele in anderen Schuljahren bleiben. Bei P7 wird zusätzlich der Name des Schuljahres eingetippt. Der Server prüft ihn.
@@ -405,7 +408,7 @@ Stufe 1 wäre als ein einziger Pull Request zu groß zum Testen. Sie wird deshal
 | --- | --- | --- | --- |
 | 4A | Sternebewertung (B1 bis B7, B9) | Einen Block mit Nachweis bewerten und die Bewertung ändern | erledigt |
 | 4B | Schülerübersicht (P5 bis P5c) | Alles zu einem Schüler sehen, drucken und kopieren | erledigt |
-| 4C | Notizen (B8) | Eine Notiz im Block und in der Übersicht schreiben | offen |
+| 4C | Notizen (B8 bis B8c) | Eine Notiz im Block, beim Bewerten und in der Übersicht schreiben | erledigt |
 
 ## 15 Arbeitsregeln für die Umsetzung
 

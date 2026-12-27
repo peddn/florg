@@ -4,6 +4,7 @@
 import { computed, nextTick, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 
+import BlockNotesDialog from '../components/BlockNotesDialog.vue'
 import ConfirmDialog from '../components/ConfirmDialog.vue'
 import LessonRecordForm from '../components/LessonRecordForm.vue'
 import ModalDialog from '../components/ModalDialog.vue'
@@ -22,8 +23,8 @@ const dayElements = ref([])
 
 const week = computed(() => store.week)
 
-// The open window, or null: { type, block } with the types 'record' and
-// 'remove'.
+// The open window, or null: { type, block } with the types 'record',
+// 'remove' and 'notes'.
 const dialog = ref(null)
 const busy = ref(false)
 const error = ref(null)
@@ -154,6 +155,13 @@ function blockText(block) {
   return `${block.learning_group_name}, ${formatDate(day.date)}, ${periodRange(block)}`
 }
 
+function removeText(block) {
+  const text = `${blockText(block)}: Der Nachweis wird mit Fehlenden und Bemerkung gelöscht.`
+  return block.record?.note_count
+    ? `${text} Notizen bleiben in der Schülerübersicht, aber ohne Bezug zum Block.`
+    : text
+}
+
 function emptyText(day) {
   if (!day.in_school_year) {
     return 'Außerhalb des Schuljahres'
@@ -266,6 +274,7 @@ const stepClass =
             :error="holdErrors[block.id]"
             @hold="hold(block)"
             @edit="show('record', block)"
+            @notes="show('notes', block)"
           />
         </section>
       </div>
@@ -289,12 +298,18 @@ const stepClass =
         />
       </ModalDialog>
 
+      <BlockNotesDialog
+        v-if="dialog?.type === 'notes'"
+        :block-id="dialog.block.id"
+        :description="blockText(dialog.block)"
+        @changed="store.reload()"
+        @close="setOpen(false)"
+      />
+
       <ConfirmDialog
         :open="dialog?.type === 'remove'"
         title="Nachweis entfernen?"
-        :message="
-          dialog ? `${blockText(dialog.block)}: Der Nachweis wird mit Fehlenden und Bemerkung gelöscht.` : ''
-        "
+        :message="dialog ? removeText(dialog.block) : ''"
         confirm-label="Entfernen"
         :busy="busy"
         :error="error"

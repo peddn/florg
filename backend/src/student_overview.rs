@@ -21,7 +21,7 @@ use crate::{
     AppState,
     catalog::{ListedCompetency, listed_competencies},
     entity::{
-        absence, enrollment, group_membership, learning_group, lesson_block, lesson_record,
+        absence, enrollment, group_membership, learning_group, lesson_block, lesson_record, note,
         observation, school_class, school_year,
         student::{self, FormOfAddress},
     },
@@ -52,6 +52,18 @@ struct Year {
     absences: Vec<Absence>,
     /// Sections with observations, in the order of the catalogs.
     sections: Vec<Section>,
+    /// By date.
+    notes: Vec<Note>,
+}
+
+#[derive(Serialize)]
+struct Note {
+    id: i32,
+    date: NaiveDate,
+    text: String,
+    /// The block the note was written for, if any.
+    block_id: Option<i32>,
+    learning_group_name: Option<String>,
 }
 
 #[derive(Serialize)]
@@ -142,12 +154,13 @@ async fn load(db: &impl ConnectionTrait, id: i32) -> Result<Overview, ApiError> 
         .one(db)
         .await?
         .ok_or(ApiError::NOT_FOUND)?;
-    let enrollments: HashMap<i32, Option<i32>> = enrollment::Entity::find()
+    // By school year.
+    let enrollments: HashMap<i32, enrollment::Model> = enrollment::Entity::find()
         .filter(enrollment::Column::StudentId.eq(id))
         .all(db)
         .await?
         .into_iter()
-        .map(|entry| (entry.school_year_id, entry.school_class_id))
+        .map(|entry| (entry.school_year_id, entry))
         .collect();
     let years = school_year::Entity::find()
         .filter(school_year::Column::Id.is_in(enrollments.keys().copied()))
@@ -155,7 +168,13 @@ async fn load(db: &impl ConnectionTrait, id: i32) -> Result<Overview, ApiError> 
         .all(db)
         .await?;
     let classes: HashMap<i32, String> = school_class::Entity::find()
-        .filter(school_class::Column::Id.is_in(enrollments.values().copied().flatten()))
+        .filter(
+            school_class::Column::Id.is_in(
+                enrollments
+                    .values()
+                    .filter_map(|entry| entry.school_class_id),
+            ),
+        )
         .all(db)
         .await?
         .into_iter()
@@ -180,10 +199,17 @@ async fn load(db: &impl ConnectionTrait, id: i32) -> Result<Overview, ApiError> 
         .filter(observation::Column::StudentId.eq(id))
         .all(db)
         .await?;
+    let notes = note::Entity::find()
+        .filter(note::Column::EnrollmentId.is_in(enrollments.values().map(|entry| entry.id)))
+        .order_by_asc(note::Column::Date)
+        .order_by_asc(note::Column::Id)
+        .all(db)
+        .await?;
     let record_ids = absences
         .iter()
         .map(|row| row.lesson_record_id)
-        .chain(observations.iter().map(|row| row.lesson_record_id));
+        .chain(observations.iter().map(|row| row.lesson_record_id))
+        .chain(notes.iter().filter_map(|row| row.lesson_record_id));
     let blocks = blocks_of(db, record_ids).await?;
     let competencies = listed_competencies(db).await?;
 
@@ -223,8 +249,25 @@ async fn load(db: &impl ConnectionTrait, id: i32) -> Result<Overview, ApiError> 
                         });
                 }
             }
+            let entry = &enrollments[&year.id];
+            let notes = notes
+                .iter()
+                .filter(|row| row.enrollment_id == entry.id)
+                .map(|row| {
+                    let place = row.lesson_record_id.and_then(block_in_year);
+                    Note {
+                        id: row.id,
+                        date: row.date,
+                        text: row.text.clone(),
+                        block_id: place.map(|(block, _)| block.id),
+                        learning_group_name: place.map(|(_, group)| group.name.clone()),
+                    }
+                })
+                .collect();
             Year {
-                school_class_name: enrollments[&year.id].and_then(|id| classes.get(&id).cloned()),
+                school_class_name: entry
+                    .school_class_id
+                    .and_then(|id| classes.get(&id).cloned()),
                 memberships: own
                     .into_iter()
                     .map(|(row, group)| Membership {
@@ -244,6 +287,7 @@ async fn load(db: &impl ConnectionTrait, id: i32) -> Result<Overview, ApiError> 
                     })
                     .collect(),
                 sections: sections_of(&competencies, stars),
+                notes,
                 id: year.id,
                 name: year.name,
             }
